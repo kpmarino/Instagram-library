@@ -17,6 +17,8 @@ Planning records intent and decisions; technical references record implemented b
 | [11 Migration](11_MIGRATION_STRATEGY.md)                 | Cloud-context consolidation boundary         |
 | [12 Capabilities](12_CAPABILITY_INVENTORY.md)            | Implemented versus planned features          |
 
+- [13 Personal Archive Capture](13_PERSONAL_ARCHIVE_CAPTURE.md): user constraints and proposed retrieval acceptance gates.
+
 ## Decisions
 
 - [ADR 001: TanStack Start](ADR-001-tanstack-start.md)

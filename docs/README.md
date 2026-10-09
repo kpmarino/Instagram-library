@@ -10,6 +10,7 @@ These documents describe the current implementation. Future intent lives in [Pla
 
 - [Set Up Development](how-to/how-to-setup-development.md)
 - [Maintain Documentation](how-to/how-to-maintain-documentation.md)
+- [Prepare Visible Links with AI](how-to/how-to-copy-visible-links-with-ai.md)
 
 ## Understand
 
