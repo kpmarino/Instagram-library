@@ -5,7 +5,7 @@
 From the UI implementation worktree:
 
 ```bash
-cd /Users/KevinM/Projects/instagram-library/.worktrees/bulk-links
+cd /Users/KevinM/Projects/instagram-library/.worktrees/library-navigation
 npm ci
 npm run local:setup
 npm run auth:setup
@@ -17,6 +17,10 @@ npm run dev
 Open `http://127.0.0.1:3000/`. Read the private password locally with `cat .local-login`, then enter it at Sign in. Do not paste credentials into chat or commit them. Setup preserves existing environment configuration and never prints the password. The generated password file is mode 600 and ignored by Git.
 
 If Colima is stopped, start your native runtime first; see [Local Development Runbook](../runbooks/runbook-local-development.md). The database volume is shared across worktrees through the stable Compose project name.
+
+## Browse Your Library
+
+The home page is your Library. Choose Library in the header to return to the newest saved links and clear any search or pagination. Open a saved URL to view the original source in a separate tab. Media previews are not yet implemented.
 
 ## Capture and Annotate
 
@@ -40,6 +44,6 @@ Choose Bulk add. Paste one URL per line, then Import links. The app accepts plai
 
 A batch can contain up to 100 nonblank entries and 20,000 characters, within the endpoint's 32 KiB UTF-8 JSON body limit. Blank lines are ignored. The preview shows valid and invalid counts. Each result is labelled Saved, Already saved, Invalid or Failed with its original line number. Existing titles and notes are kept.
 
-Choose Edit list to correct invalid lines. Retry failed links prepares a list containing only failed URLs; choose Import links to submit it. Each URL saves independently, so earlier successful entries remain saved if a later one fails. Repeating a batch after an interruption is safe: duplicates preserve existing data.
+Choose View library after import to close the results and browse your saved links. Choose Edit list to correct invalid lines. Retry failed links prepares a list containing only failed URLs; choose Import links to submit it. Each URL saves independently, so earlier successful entries remain saved if a later one fails. Repeating a batch after an interruption is safe: duplicates preserve existing data.
 
 AI extraction takes place in your own external tool. The app does not access that AI, fetch source pages or download media.

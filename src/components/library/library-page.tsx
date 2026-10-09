@@ -35,6 +35,13 @@ export function LibraryPage() {
   const [dialog, setDialog] = useState<LinkItem | null | undefined>(undefined)
   const [signingOut, setSigningOut] = useState(false)
   const [bulkOpen, setBulkOpen] = useState(false)
+  function viewLibrary() {
+    setBulkOpen(false)
+    setDialog(undefined)
+    setQuery('')
+    setPage(0)
+    setRevision((r) => r + 1)
+  }
   function expire() {
     setAuthenticated(false)
     setItems([])
@@ -100,29 +107,34 @@ export function LibraryPage() {
   )
   return (
     <main className="mx-auto flex max-w-6xl flex-col gap-8 px-5 py-8 sm:px-10 sm:py-10">
-      <header className="flex items-center justify-between gap-4">
+      <header className="flex flex-wrap items-center justify-between gap-4">
         <p className="text-xl font-semibold tracking-tight sm:text-2xl">
           Personal Library
         </p>
         {authenticated && (
-          <Button
-            variant="outline"
-            disabled={signingOut}
-            onClick={async () => {
-              setSigningOut(true)
-              try {
-                await libraryRequest('', { action: 'logout' })
-                expire()
-              } catch (e) {
-                if (e instanceof ApiError && e.status === 401) expire()
-                else setError('Unable to sign out. Try again.')
-              } finally {
-                setSigningOut(false)
-              }
-            }}
-          >
-            Sign out
-          </Button>
+          <nav aria-label="Main navigation" className="flex items-center gap-2">
+            <Button variant="secondary" onClick={viewLibrary}>
+              Library
+            </Button>
+            <Button
+              variant="outline"
+              disabled={signingOut}
+              onClick={async () => {
+                setSigningOut(true)
+                try {
+                  await libraryRequest('', { action: 'logout' })
+                  expire()
+                } catch (e) {
+                  if (e instanceof ApiError && e.status === 401) expire()
+                  else setError('Unable to sign out. Try again.')
+                } finally {
+                  setSigningOut(false)
+                }
+              }}
+            >
+              Sign out
+            </Button>
+          </nav>
         )}
       </header>
       <Separator />
@@ -139,12 +151,18 @@ export function LibraryPage() {
           aria-labelledby="library-heading"
         >
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-            <h1
-              id="library-heading"
-              className="text-3xl font-semibold tracking-tight"
-            >
-              Saved links
-            </h1>
+            <div className="flex flex-col gap-2">
+              <h1
+                id="library-heading"
+                className="text-3xl font-semibold tracking-tight"
+              >
+                Library
+              </h1>
+              <p className="text-sm text-muted-foreground">
+                Your saved links and notes. Open a link to view the original
+                post.
+              </p>
+            </div>
             <div className="flex flex-col gap-2 sm:flex-row">
               <Button
                 variant="outline"
@@ -324,6 +342,7 @@ export function LibraryPage() {
       {bulkOpen && authenticated && (
         <BulkDialog
           onClose={() => setBulkOpen(false)}
+          onViewLibrary={viewLibrary}
           onExpired={expire}
           onImported={() => {
             setQuery('')

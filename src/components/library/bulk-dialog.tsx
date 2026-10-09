@@ -23,10 +23,12 @@ import { libraryRequest, ApiError } from './api'
 export function BulkDialog({
   onClose,
   onImported,
+  onViewLibrary,
   onExpired,
 }: {
   onClose: () => void
   onImported: () => void
+  onViewLibrary: () => void
   onExpired: () => void
 }) {
   const [text, setText] = useState('')
@@ -198,8 +200,8 @@ export function BulkDialog({
                     Retry failed links
                   </Button>
                 )}
-                <Button type="button" onClick={onClose}>
-                  Done
+                <Button type="button" onClick={onViewLibrary}>
+                  View library
                 </Button>
               </>
             ) : (
