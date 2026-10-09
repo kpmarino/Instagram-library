@@ -32,6 +32,25 @@ function json(body: unknown, status = 200, cookie?: string) {
   })
 }
 
+export async function hasOwnerSession(
+  request: Request,
+  database: ReturnType<typeof getDb>,
+) {
+  const token = cookieToken(request)
+  if (!/^[a-f0-9]{64}$/.test(token)) return false
+  const [session] = await database
+    .select()
+    .from(ownerSessions)
+    .where(
+      and(
+        eq(ownerSessions.tokenHash, digest(token)),
+        gt(ownerSessions.expiresAt, new Date()),
+      ),
+    )
+    .limit(1)
+  return !!session
+}
+
 // Single-owner process-wide throttle. A shared limiter is required before multi-process deployment.
 let loginWindow = { start: 0, attempts: 0 }
 export async function handleLibrary(

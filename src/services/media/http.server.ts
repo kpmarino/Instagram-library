@@ -1,0 +1,251 @@
+import { createHash } from 'node:crypto'
+import { asc, eq, sql } from 'drizzle-orm'
+import { z } from 'zod'
+import type { getDb } from '../../db/client.server'
+import { archivedAssets, savedItems } from '../../db/schema'
+import { hasOwnerSession } from '../auth/library-http.server'
+import {
+  MAX_ASSETS,
+  MAX_CAPTURE_BYTES,
+  MAX_FILE_BYTES,
+  mediaType,
+} from '../../domain/media/files'
+import type { MediaStore } from './storage.server'
+const json = (body: unknown, status = 200) =>
+  Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
+class InputError extends Error {
+  constructor(
+    message: string,
+    public status = 400,
+  ) {
+    super(message)
+  }
+}
+async function limitedForm(request: Request) {
+  if (!request.headers.get('content-type')?.startsWith('multipart/form-data;'))
+    throw new InputError('Choose media files.', 415)
+  const reader = request.body?.getReader()
+  const chunks: Uint8Array[] = []
+  let size = 0
+  const deadline = Date.now() + 120000
+  if (reader)
+    while (true) {
+      const remaining = deadline - Date.now()
+      if (remaining <= 0) {
+        await reader.cancel()
+        throw new InputError('Upload timed out.', 408)
+      }
+      let timer: ReturnType<typeof setTimeout> | undefined
+      const part = await Promise.race([
+        reader.read(),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => {
+            void reader.cancel()
+            reject(new InputError('Upload timed out.', 408))
+          }, remaining)
+        }),
+      ]).finally(() => clearTimeout(timer))
+      if (part.done) break
+      size += part.value.byteLength
+      if (size > MAX_CAPTURE_BYTES + 65536) {
+        await reader.cancel()
+        throw new InputError('Capture exceeds 128 MiB.', 413)
+      }
+      chunks.push(part.value)
+    }
+  try {
+    return await new Response(Buffer.concat(chunks), {
+      headers: { 'content-type': request.headers.get('content-type')! },
+    }).formData()
+  } catch {
+    throw new InputError('Invalid media upload.')
+  }
+}
+export async function handleMedia(
+  request: Request,
+  database: ReturnType<typeof getDb>,
+  getStore: () => MediaStore,
+) {
+  try {
+    if (!(await hasOwnerSession(request, database)))
+      return json({ error: 'Sign in to continue.' }, 401)
+    const params = new URL(request.url).searchParams
+    if (request.method === 'GET') {
+      if (params.has('asset')) {
+        const id = z.uuid().parse(params.get('asset'))
+        const [asset] = await database
+          .select()
+          .from(archivedAssets)
+          .where(eq(archivedAssets.id, id))
+          .limit(1)
+        if (!asset) return json({ error: 'Media not found.' }, 404)
+        const range = request.headers.get('range') || undefined
+        if (range && !/^bytes=\d*-\d*$/.test(range))
+          return json({ error: 'Unsupported range.' }, 416)
+        const data = await getStore().get(asset.bucket, asset.objectKey, range)
+        return new Response(data.body, {
+          status: data.range ? 206 : 200,
+          headers: {
+            'Content-Type': asset.mimeType,
+            'Cache-Control': 'private, no-store',
+            'X-Content-Type-Options': 'nosniff',
+            'Content-Disposition': 'inline',
+            'Accept-Ranges': 'bytes',
+            ...(data.length !== undefined
+              ? { 'Content-Length': String(data.length) }
+              : {}),
+            ...(data.range ? { 'Content-Range': data.range } : {}),
+          },
+        })
+      }
+      const itemId = z.uuid().parse(params.get('item'))
+      const [item] = await database
+        .select({ status: savedItems.archiveStatus })
+        .from(savedItems)
+        .where(eq(savedItems.id, itemId))
+      if (!item) return json({ error: 'Link not found.' }, 404)
+      const assets = await database
+        .select({
+          id: archivedAssets.id,
+          mimeType: archivedAssets.mimeType,
+          position: archivedAssets.position,
+          byteSize: archivedAssets.byteSize,
+        })
+        .from(archivedAssets)
+        .where(eq(archivedAssets.itemId, itemId))
+        .orderBy(asc(archivedAssets.position), asc(archivedAssets.id))
+      return json({ ...item, assets })
+    }
+    if (request.headers.get('origin') !== new URL(request.url).origin)
+      return json({ error: 'Request origin rejected.' }, 403)
+    const itemId = z.uuid().parse(params.get('item'))
+    const store = getStore()
+    return await database.transaction(async (tx) => {
+      const lock = await tx.execute(
+        sql`select pg_try_advisory_xact_lock(741920) as acquired`,
+      )
+      if (!lock.rows[0]?.acquired)
+        return json(
+          { error: 'Another post is being captured. Wait for it to finish.' },
+          409,
+        )
+      const [item] = await tx
+        .select()
+        .from(savedItems)
+        .where(eq(savedItems.id, itemId))
+      if (!item) return json({ error: 'Link not found.' }, 404)
+      const form = await limitedForm(request)
+      const files = form.getAll('files')
+      if (
+        !files.length ||
+        files.length > MAX_ASSETS ||
+        files.some((f) => typeof f === 'string')
+      )
+        throw new InputError('Choose 1–20 media files.')
+      const expectedRaw = form.get('expectedCount')
+      const expectedCount = expectedRaw
+        ? z.coerce.number().int().min(1).max(MAX_ASSETS).parse(expectedRaw)
+        : null
+      let total = 0
+      const entries = []
+      for (const file of files as File[]) {
+        if (file.size <= 0 || file.size > MAX_FILE_BYTES)
+          throw new InputError(
+            'Each file must be between 1 byte and 64 MiB.',
+            413,
+          )
+        total += file.size
+        if (total > MAX_CAPTURE_BYTES)
+          throw new InputError('Capture exceeds 128 MiB.', 413)
+        const bytes = new Uint8Array(await file.arrayBuffer())
+        let mime: string
+        try {
+          mime = mediaType(bytes)
+        } catch (e) {
+          throw new InputError((e as Error).message)
+        }
+        entries.push({
+          bytes,
+          mime,
+          hash: createHash('sha256').update(bytes).digest('hex'),
+        })
+      }
+      const existing = await tx
+        .select()
+        .from(archivedAssets)
+        .where(eq(archivedAssets.itemId, itemId))
+      const hashes = new Set(existing.map((a) => a.sha256))
+      const distinct = new Set([...hashes, ...entries.map((e) => e.hash)]).size
+      if (
+        distinct > MAX_ASSETS ||
+        (expectedCount !== null && expectedCount < distinct)
+      )
+        throw new InputError(
+          'The expected count must include all distinct attached files, up to 20.',
+        )
+      let position = Math.max(-1, ...existing.map((a) => a.position)) + 1
+      let saved = 0,
+        duplicate = 0,
+        failed = 0
+      for (const entry of entries) {
+        if (hashes.has(entry.hash)) {
+          duplicate++
+          continue
+        }
+        const key = `items/${itemId}/${entry.hash}`
+        try {
+          await store.put(key, entry.bytes, entry.mime)
+        } catch {
+          failed++
+          continue
+        }
+        // A database failure aborts the transaction. Deterministic keys make retries safe.
+        await tx.insert(archivedAssets).values({
+          itemId,
+          bucket: store.bucket,
+          objectKey: key,
+          role: 'original',
+          mimeType: entry.mime,
+          byteSize: entry.bytes.byteLength,
+          sha256: entry.hash,
+          position: position++,
+        })
+        hashes.add(entry.hash)
+        saved++
+      }
+      const status = failed
+        ? hashes.size
+          ? 'partial'
+          : 'failed'
+        : expectedCount !== null && hashes.size === expectedCount
+          ? 'archived'
+          : item.archiveStatus === 'archived' && saved === 0
+            ? 'archived'
+            : 'partial'
+      await tx
+        .update(savedItems)
+        .set({ archiveStatus: status })
+        .where(eq(savedItems.id, itemId))
+      return json({ saved, duplicate, failed, status, assetCount: hashes.size })
+    })
+  } catch (e) {
+    if (e instanceof InputError) return json({ error: e.message }, e.status)
+    if (e instanceof z.ZodError)
+      return json({ error: 'Invalid item or expected media count.' }, 400)
+    if (
+      e &&
+      typeof e === 'object' &&
+      '$metadata' in e &&
+      (e.$metadata as { httpStatusCode?: number }).httpStatusCode === 416
+    )
+      return json({ error: 'Range not satisfiable.' }, 416)
+    console.error('Media request failed')
+    return json(
+      {
+        error:
+          'Media storage unavailable. Retry this selection; existing media is retained.',
+      },
+      503,
+    )
+  }
+}

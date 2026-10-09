@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/table'
 import { Login } from './login'
 import { BulkDialog } from './bulk-dialog'
+import { MediaDialog } from './media-dialog'
 import { LinkDialog, type LinkItem } from './link-dialog'
 import { ApiError, libraryRequest } from './api'
 export function LibraryPage() {
@@ -35,7 +36,9 @@ export function LibraryPage() {
   const [dialog, setDialog] = useState<LinkItem | null | undefined>(undefined)
   const [signingOut, setSigningOut] = useState(false)
   const [bulkOpen, setBulkOpen] = useState(false)
+  const [mediaItem, setMediaItem] = useState<LinkItem | null>(null)
   function viewLibrary() {
+    setMediaItem(null)
     setBulkOpen(false)
     setDialog(undefined)
     setQuery('')
@@ -43,6 +46,7 @@ export function LibraryPage() {
     setRevision((r) => r + 1)
   }
   function expire() {
+    setMediaItem(null)
     setAuthenticated(false)
     setItems([])
     setDialog(undefined)
@@ -94,16 +98,25 @@ export function LibraryPage() {
       day: 'numeric',
     })
   const edit = (item: LinkItem) => (
-    <Button
-      variant="outline"
-      aria-label={`Edit ${item.title || item.canonicalUrl}`}
-      onClick={() => {
-        setNotice('')
-        setDialog(item)
-      }}
-    >
-      Edit
-    </Button>
+    <div className="flex gap-2">
+      <Button
+        variant="outline"
+        onClick={() => setMediaItem(item)}
+        aria-label={`Media for ${item.title || item.canonicalUrl}`}
+      >
+        Media
+      </Button>
+      <Button
+        variant="outline"
+        aria-label={`Edit ${item.title || item.canonicalUrl}`}
+        onClick={() => {
+          setNotice('')
+          setDialog(item)
+        }}
+      >
+        Edit
+      </Button>
+    </div>
   )
   return (
     <main className="mx-auto flex max-w-6xl flex-col gap-8 px-5 py-8 sm:px-10 sm:py-10">
@@ -338,6 +351,13 @@ export function LibraryPage() {
             </nav>
           )}
         </section>
+      )}
+      {mediaItem && authenticated && (
+        <MediaDialog
+          item={mediaItem}
+          onClose={() => setMediaItem(null)}
+          onExpired={expire}
+        />
       )}
       {bulkOpen && authenticated && (
         <BulkDialog

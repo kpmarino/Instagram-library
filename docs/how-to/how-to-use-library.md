@@ -5,7 +5,7 @@
 From the UI implementation worktree:
 
 ```bash
-cd /Users/KevinM/Projects/instagram-library/.worktrees/library-navigation
+cd /Users/KevinM/Projects/instagram-library/.worktrees/media-capture
 npm ci
 npm run local:setup
 npm run auth:setup
@@ -20,13 +20,13 @@ If Colima is stopped, start your native runtime first; see [Local Development Ru
 
 ## Browse Your Library
 
-The home page is your Library. Choose Library in the header to return to the newest saved links and clear any search or pagination. Open a saved URL to view the original source in a separate tab. Media previews are not yet implemented.
+The home page is your Library. Choose Library in the header to return to the newest saved links and clear any search or pagination. Open a saved URL to view the original source in a separate tab. Choose Media beside a saved link to view attached files or add images/videos you already have.
 
 ## Capture and Annotate
 
 Choose Add link. Enter an HTTP(S) URL, an optional title and notes, then Save link. Duplicate captures show a notice and keep your existing title and notes. Choose Edit to update them explicitly. Search matches title, notes or canonical URL; Previous/Next browse additional pages.
 
-Captured URLs are links only. Media retrieval is not implemented.
+Captured URLs do not automatically fetch media. The Media action attaches local files; automatic Instagram retrieval is not implemented.
 
 ## Reset Local Login
 
@@ -47,3 +47,9 @@ A batch can contain up to 100 nonblank entries and 20,000 characters, within the
 Choose View library after import to close the results and browse your saved links. Choose Edit list to correct invalid lines. Retry failed links prepares a list containing only failed URLs; choose Import links to submit it. Each URL saves independently, so earlier successful entries remain saved if a later one fails. Repeating a batch after an interruption is safe: duplicates preserve existing data.
 
 AI extraction takes place in your own external tool. The app does not access that AI, fetch source pages or download media.
+
+## Attach and View Media
+
+Run `npm run media:setup` and `npm run media:up` in the media implementation worktree, then restart the dev server. Choose Media beside a saved post, select its images/videos, and adjust the upload order with Up/Down. Choose Attach media. New files append to that same post; duplicate bytes are kept once.
+
+Enter the total number of files only if you checked the entire original post. Without this confirmation the archive remains partial. Images display in order and videos have playback controls. Back to library closes the viewer. This flow makes no Instagram requests; it requires files you supply. See [Media Reference](../reference/reference-media-capture.md) for supported formats and limits.

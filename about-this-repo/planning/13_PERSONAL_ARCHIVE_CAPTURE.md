@@ -7,11 +7,11 @@
 
 ## Origin and Review State
 
-Kevin directly requested a personal archive that treats a post containing several images or videos as one capture, avoids mass collection and unusual upstream activity, and includes a prompt for an external browser assistant to copy links. These are user requirements. The future scheduling and stop rules below are proposed implementation constraints pending human review; no media retrieval implementation or logged-in scraping is authorized by this document.
+Kevin directly requested a personal archive that treats a post containing several images or videos as one capture, avoids mass collection and unusual upstream activity, and includes a prompt for an external browser assistant to copy links. These are user requirements. The future scheduling and stop rules below are proposed implementation constraints pending human review; automatic Instagram retrieval and logged-in scraping are not authorized by this document. Kevin subsequently requested media capture; the supplied-file storage/viewer phase and research are documented in [Acquisition Options](14_INSTAGRAM_ACQUISITION_OPTIONS.md).
 
 ## Current Behavior
 
-Bulk paste validates and saves supplied URLs to PostgreSQL. It does not visit Instagram, fetch metadata, download media, access an Instagram account or start background retrieval. See the [browser contract](../../docs/reference/reference-browser-library.md) and [capability inventory](12_CAPABILITY_INVENTORY.md).
+The Media action can attach owner-supplied files to an existing post and view them through private S3-compatible storage; see the [media contract](../../docs/reference/reference-media-capture.md). Bulk paste validates and saves supplied URLs to PostgreSQL. It does not visit Instagram, fetch metadata, download media, access an Instagram account or start background retrieval. See the [browser contract](../../docs/reference/reference-browser-library.md) and [capability inventory](12_CAPABILITY_INVENTORY.md).
 
 ## Capture Unit
 

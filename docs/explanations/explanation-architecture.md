@@ -32,3 +32,9 @@ pgvector is enabled by the initial migration. No model-specific embedding dimens
 ## Browser Library
 
 Session and origin checks gate the internal library endpoint. Route files delegate to server services; list/edit query logic stays outside routing. The browser receives only list fields, never password hashes, session digests or ingestion credentials. The official shadcn/ui Base UI Nova components are the default UI system. See [Browser Library Reference](../reference/reference-browser-library.md).
+
+## Media Storage and Source Boundary
+
+The authenticated media route delegates to the media service, which validates supplied files, takes a shared PostgreSQL transaction advisory lock and writes objects sequentially through the server-only S3 SDK. Existing archived_assets metadata carries stable bucket/key, SHA-256 and order; binaries stay outside PostgreSQL. Authenticated streaming supports video byte ranges. No schema migration was required for this phase.
+
+The local provider is SeaweedFS through an optional Compose profile, not a production storage selection. User metadata is untouched. Object and metadata commits are not atomic; deterministic keys allow retries, while orphan cleanup remains deferred. No Instagram fetching, cookie reuse, random-delay scheduling or Saved-collection feed was added. See the [media contract](../reference/reference-media-capture.md) and [acquisition research](../../about-this-repo/planning/14_INSTAGRAM_ACQUISITION_OPTIONS.md).

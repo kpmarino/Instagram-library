@@ -19,6 +19,8 @@ Planning records intent and decisions; technical references record implemented b
 
 - [13 Personal Archive Capture](13_PERSONAL_ARCHIVE_CAPTURE.md): user constraints and proposed retrieval acceptance gates.
 
+- [14 Instagram Acquisition Options](14_INSTAGRAM_ACQUISITION_OPTIONS.md): verified alternatives and unresolved source access.
+
 ## Decisions
 
 - [ADR 001: TanStack Start](ADR-001-tanstack-start.md)

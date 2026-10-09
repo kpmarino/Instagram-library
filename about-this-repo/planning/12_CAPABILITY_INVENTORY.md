@@ -27,7 +27,7 @@ Routes -> domain validation -> ingestion service -> Drizzle/PostgreSQL. Asset me
 | Bearer HTTP endpoint                 | Implemented       | `src/routes/api.v1.items.ts`                                             |
 | Race-safe duplicate saves            | Implemented       | Service and persistence tests                                            |
 | Tags/collections/custom metadata     | Schema only       | `src/db/schema/index.ts`                                                 |
-| Assets/checksum/archive statuses     | Schema only       | Migration and schema                                                     |
+| Assets/checksum/archive statuses     | Implemented       | [Media contract](../../docs/reference/reference-media-capture.md)        |
 | pgvector                             | Extension enabled | Migration integration test                                               |
 | Private browse/edit/substring search | Implemented       | Browser library and session tests                                        |
 | PWA/Shortcut/import/export           | Planned           | Requirements                                                             |
@@ -55,3 +55,7 @@ Cloud requirements and useful planning are consolidated locally. Chat containers
 ## Open Questions
 
 See [Requirements](02_PRODUCT_REQUIREMENTS.md) for provider/retention decisions.
+
+## Media Delivery Boundary
+
+Owner-supplied media upload, sequential S3 writes, ordered image/video viewing and a shared PostgreSQL capture lock are implemented. Automatic Instagram retrieval, official API setup and Saved-collection sync remain unimplemented. See [Acquisition Options](14_INSTAGRAM_ACQUISITION_OPTIONS.md).

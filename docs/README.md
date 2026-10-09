@@ -20,6 +20,7 @@ These documents describe the current implementation. Future intent lives in [Pla
 
 - [Ingestion API](reference/reference-ingestion-api.md)
 - [Database](reference/reference-database.md)
+- [Media Capture and Viewing](reference/reference-media-capture.md)
 - [Environment and Commands](reference/reference-environment-and-commands.md)
 
 ## Operate and Recover
