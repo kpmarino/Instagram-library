@@ -1,6 +1,6 @@
-import { desc, eq, or, ilike, sql } from 'drizzle-orm'
+import { desc, eq, or, ilike, sql, and } from 'drizzle-orm'
 import { z } from 'zod'
-import { savedItems } from '../../db/schema'
+import { savedItems, collections, itemCollections } from '../../db/schema'
 import type { getDb } from '../../db/client.server'
 
 export const editInput = z
@@ -14,9 +14,11 @@ export async function listItems(
   db: ReturnType<typeof getDb>,
   query: string,
   page: number,
+  collection = 'all',
+  hashtag = '',
 ) {
   const pattern = `%${query.replace(/[\\%_]/g, '\\$&')}%`
-  const where = query
+  const search = query
     ? or(
         ilike(savedItems.title, pattern),
         ilike(savedItems.notes, pattern),
@@ -25,6 +27,19 @@ export async function listItems(
         ilike(savedItems.caption, pattern),
       )
     : undefined
+  // Derive source hashtags from stored captions; no Instagram requests or new schema.
+  const hashtags = sql<
+    string[]
+  >`ARRAY(SELECT DISTINCT lower(m[2]) FROM regexp_matches(coalesce(saved_items.caption, ''), '(^|[^[:alnum:]_])#([[:alnum:]_]+)', 'g') AS m ORDER BY lower(m[2]))`
+  const where = and(
+    search,
+    collection === 'all'
+      ? undefined
+      : collection === 'unfiled'
+        ? sql`NOT EXISTS (SELECT 1 FROM item_collections WHERE item_id = ${savedItems.id})`
+        : sql`EXISTS (SELECT 1 FROM item_collections WHERE item_id = ${savedItems.id} AND collection_id = ${collection}::uuid)`,
+    hashtag ? sql`lower(${hashtag}) = ANY(${hashtags})` : undefined,
+  )
   const rows = await db
     .select({
       id: savedItems.id,
@@ -35,6 +50,12 @@ export async function listItems(
       creator: savedItems.creator,
       caption: savedItems.caption,
       archiveStatus: savedItems.archiveStatus,
+      hashtags,
+      assetCount: sql<number>`(select count(*)::int from archived_assets where item_id = saved_items.id)`,
+      videoCount: sql<number>`(select count(*)::int from archived_assets where item_id = saved_items.id and mime_type like 'video/%')`,
+      collections: sql<
+        { id: string; name: string }[]
+      >`coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'name', c.name) order by c.name) from item_collections ic join collections c on c.id = ic.collection_id where ic.item_id = saved_items.id), '[]'::jsonb)`,
       previewAssetId: sql<
         string | null
       >`(select id from archived_assets where item_id = saved_items.id and mime_type like 'image/%' order by position, id limit 1)`,
@@ -44,7 +65,36 @@ export async function listItems(
     .orderBy(desc(savedItems.savedAt), desc(savedItems.id))
     .limit(26)
     .offset(page * 25)
-  return { items: rows.slice(0, 25), hasMore: rows.length > 25 }
+  const folders = await db
+    .select({
+      id: collections.id,
+      name: collections.name,
+      count: sql<number>`count(${itemCollections.itemId})::int`,
+    })
+    .from(collections)
+    .leftJoin(itemCollections, eq(collections.id, itemCollections.collectionId))
+    .groupBy(collections.id)
+    .orderBy(collections.name)
+  const [totals] = await db
+    .select({
+      all: sql<number>`count(*)::int`,
+      unfiled: sql<number>`count(*) filter (where not exists (select 1 from item_collections where item_id = saved_items.id))::int`,
+    })
+    .from(savedItems)
+  const facets = await db
+    .select({ tag: sql<string>`h.tag`, count: sql<number>`count(*)::int` })
+    .from(savedItems)
+    .innerJoin(sql`lateral unnest(${hashtags}) as h(tag)`, sql`true`)
+    .groupBy(sql`h.tag`)
+    .orderBy(sql`h.tag`)
+    .limit(100)
+  return {
+    items: rows.slice(0, 25),
+    hasMore: rows.length > 25,
+    collections: folders,
+    hashtags: facets,
+    totals,
+  }
 }
 export async function editItem(db: ReturnType<typeof getDb>, raw: unknown) {
   const { id, title, notes } = editInput.parse(raw)

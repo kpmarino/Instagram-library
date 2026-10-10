@@ -20,7 +20,7 @@ Archive statuses: pending, fetching, archived, partial, unavailable, failed. Pro
 
 ## Save Semantics
 
-The service inserts with conflict-do-nothing on canonical URL, then reads an existing duplicate. User title/notes/save date are preserved. No tag/collection/metadata mutation endpoints exist.
+The service inserts with conflict-do-nothing on canonical URL, then reads an existing duplicate. User title/notes/save date are preserved. The owner-session library API creates collections and explicitly moves item memberships. Manual tag/custom-metadata editing remains unimplemented. Bulk ingestion can atomically file newly created items into one selected collection; duplicates retain their existing memberships. Caption hashtags are derived on read and are separate from the manual tags tables. No schema change or migration was needed.
 
 ## Limitations
 

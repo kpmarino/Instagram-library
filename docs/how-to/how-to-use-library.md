@@ -5,7 +5,7 @@
 From the UI implementation worktree:
 
 ```bash
-cd /Users/KevinM/Projects/instagram-library/.worktrees/instagram-post-test
+cd /Users/KevinM/Projects/instagram-library/.worktrees/collections
 npm ci
 npm run local:setup
 npm run auth:setup
@@ -20,13 +20,13 @@ If Colima is stopped, start your native runtime first; see [Local Development Ru
 
 ## Browse Your Library
 
-The home page is your Library. Choose Library in the header to return to the newest saved links and clear any search or pagination. Open a saved URL to view the original source in a separate tab. Choose Media beside a saved link to view attached files or add images/videos you already have.
+The home page is your Library. Choose Library in the header to return to the newest saved links and clear any search or pagination. Open a saved URL to view the original source in a separate tab. Choose Details beside a saved link to view attached files or add images/videos you already have.
 
 ## Capture and Annotate
 
 Choose Add link. Enter an HTTP(S) URL, an optional title and notes, then Save link. Duplicate captures show a notice and keep your existing title and notes. Choose Edit to update them explicitly. Search matches title, notes or canonical URL; Previous/Next browse additional pages.
 
-Captured URLs do not automatically fetch media. The Media action attaches local files; automatic Instagram retrieval is not implemented.
+Captured URLs do not automatically fetch media. The Details action attaches local files; automatic Instagram retrieval is not implemented.
 
 ## Reset Local Login
 
@@ -50,10 +50,22 @@ AI extraction takes place in your own external tool. The app does not access tha
 
 ## Attach and View Media
 
-Run `npm run media:setup` and `npm run media:up` in the media implementation worktree, then restart the dev server. Choose Media beside a saved post, select its images/videos, and adjust the upload order with Up/Down. Choose Attach media. New files append to that same post; duplicate bytes are kept once.
+Run `npm run media:setup` and `npm run media:up` in the media implementation worktree, then restart the dev server. Choose Details beside a saved post, select its images/videos, and adjust the upload order with Up/Down. Choose Attach media. New files append to that same post; duplicate bytes are kept once.
 
 Enter the total number of files only if you checked the entire original post. Without this confirmation the archive remains partial. Images display in order and videos have playback controls. Back to library closes the viewer. This flow makes no Instagram requests; it requires files you supply. See [Media Reference](../reference/reference-media-capture.md) for supported formats and limits.
 
 ## View the Tested Instagram Capture
 
-The saved `swaggy_nailbox` post with ID `DdpyCRfAWhg` now has one archived image and its observed creator/caption. Search that post ID or creator and choose Media. The preview and image are served from local archive storage. Choose Open original on Instagram to inspect the post or manually remove its save there; the library does not unsave posts. This capture is partial, so check the full original post before relying on it as a complete backup.
+The saved `swaggy_nailbox` post with ID `DdpyCRfAWhg` now has one archived image and its observed creator/caption. Search that post ID or creator and choose Details. The preview and image are served from local archive storage. Choose Open original on Instagram to inspect the post or manually remove its save there; the library does not unsave posts. This capture is partial, so check the full original post before relying on it as a complete backup.
+
+## Organize Collections and Filter Hashtags
+
+Choose New collection, enter a name such as Nails, and choose Create, then Done. Select its name in the collection navigation to browse it. All items shows your complete library; Unfiled shows posts without a collection.
+
+Choose Move on a card, select a collection and confirm Move. You can also create a destination in that dialog. Choose Unfiled to remove its collection placement. Move keeps the post's media, source information, notes and saved date together.
+
+During Bulk add, select an existing collection or enter a New collection name and choose Create before importing. The new collection is automatically selected. New links are filed there. Already-saved links retain their previous collection placement; use Move if you want to change it explicitly. Creating a collection saves it immediately, even if you cancel the batch.
+
+Use Filter by hashtag to match hashtags from captured captions. It combines with the selected collection and search. A link with no captured caption will not have source hashtags yet. Hashtags do not assign a collection automatically.
+
+Hover over a photo card for its creator, caption, hashtags, collection, notes, archive status and saved date. Keyboard focus also opens the box. Choose Details or tap the image to view the same information with its archived images/videos. Cards without an archived image show a placeholder. These local collections are independent of Instagram Saved collections; organizing this library does not change Instagram saves.

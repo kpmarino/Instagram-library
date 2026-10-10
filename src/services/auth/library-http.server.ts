@@ -7,6 +7,14 @@ import { verifyPassword } from './password.server'
 import { saveItem } from '../ingestion/save-item'
 import { listItems, editItem } from '../library/items.server'
 import { bulkSave } from '../ingestion/bulk-save'
+import {
+  createCollection,
+  moveItem,
+  saveToCollection,
+  collectionIdInput,
+  LibraryInputError,
+} from '../library/collections.server'
+import { collections } from '../../db/schema'
 import { parseBulkLinks } from '../../domain/items/bulk'
 
 const COOKIE = 'library_session'
@@ -149,7 +157,14 @@ export async function handleLibrary(
         .min(0)
         .max(10000)
         .parse(url.searchParams.get('page') ?? 0)
-      return json(await listItems(database, query, page))
+      const collection = z
+        .union([z.literal('all'), z.literal('unfiled'), z.uuid()])
+        .parse(url.searchParams.get('collection') ?? 'all')
+      const hashtag = z
+        .string()
+        .max(200)
+        .parse(url.searchParams.get('hashtag') ?? '')
+      return json(await listItems(database, query, page, collection, hashtag))
     }
     if (body.action === 'logout') {
       await database
@@ -161,7 +176,25 @@ export async function handleLibrary(
       const result = await saveItem(database, body.input)
       return json({ created: result.created }, result.created ? 201 : 200)
     }
+    if (body.action === 'create-collection')
+      return json(
+        { collection: await createCollection(database, body.input) },
+        201,
+      )
+    if (body.action === 'move-item') {
+      await moveItem(database, body.input)
+      return json({ saved: true })
+    }
     if (body.action === 'bulk-capture') {
+      const collectionId = collectionIdInput.parse(body.collectionId ?? null)
+      if (collectionId) {
+        const [target] = await database
+          .select()
+          .from(collections)
+          .where(eq(collections.id, collectionId))
+          .limit(1)
+        if (!target) throw new LibraryInputError('Collection no longer exists.')
+      }
       try {
         parseBulkLinks(body.text)
       } catch {
@@ -174,7 +207,9 @@ export async function handleLibrary(
         )
       }
       return json(
-        await bulkSave(body.text, (input) => saveItem(database, input)),
+        await bulkSave(body.text, (input) =>
+          saveToCollection(database, input, collectionId),
+        ),
       )
     }
     if (body.action === 'edit') {
@@ -185,6 +220,8 @@ export async function handleLibrary(
     }
     return json({ error: 'Unknown action.' }, 400)
   } catch (error) {
+    if (error instanceof LibraryInputError)
+      return json({ error: error.message }, 400)
     if (error instanceof z.ZodError)
       return json({ error: error.issues[0]?.message ?? 'Invalid input.' }, 400)
     console.error('Library request failed')

@@ -42,3 +42,9 @@ The local provider is SeaweedFS through an optional Compose profile, not a produ
 ## Source Metadata from the Browser Test
 
 The single-post test imports browser-selected creator/caption and capture provenance through a validated multipart sourceInfo field. It matches the saved Instagram post identity, preserves owner fields, and records visible-only completeness as partial. Existing creator/caption/sourceMetadata columns are reused without a migration. Private image previews and source-text search support local browsing; automatic acquisition and unsaving remain unimplemented.
+
+## Photo Library Organization
+
+The library service queries local collection memberships and derives caption hashtag facets in PostgreSQL. Collection mutations live in a separate server service. An explicit move locks the item and replaces its memberships in a transaction. Bulk ingestion adds a membership only when the canonical item was newly created, in the same per-item transaction. Existing duplicates are read without altering their filing or metadata. Collection-name creation uses a transaction advisory lock to reject case-insensitive application collisions.
+
+The browser composes shadcn Card, HoverCard and NativeSelect into a photo grid, collection navigation and bulk picker. The hover surface shares its details content with the accessible media dialog. Cards load only private archived images. Local organization neither contacts Instagram nor modifies its Saved collections. These behaviors reuse the existing schema and migrations.

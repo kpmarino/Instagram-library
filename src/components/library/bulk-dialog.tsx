@@ -1,3 +1,4 @@
+import { CollectionPicker, type Collection } from './collection-picker'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import {
@@ -21,17 +22,23 @@ import { parseBulkLinks, type BulkReport } from '@/domain/items/bulk'
 import { libraryRequest, ApiError } from './api'
 
 export function BulkDialog({
+  collections,
+  onCreated,
   onClose,
   onImported,
   onViewLibrary,
   onExpired,
 }: {
+  collections: Collection[]
+  onCreated: (c: Collection) => void
   onClose: () => void
   onImported: () => void
   onViewLibrary: () => void
   onExpired: () => void
 }) {
+  const [collectionId, setCollectionId] = useState('')
   const [text, setText] = useState('')
+  const [creating, setCreating] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [report, setReport] = useState<BulkReport | null>(null)
@@ -61,18 +68,19 @@ export function BulkDialog({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !busy) onClose()
+        if (!open && !busy && !creating) onClose()
       }}
     >
       <DialogContent
         className="sm:max-w-xl max-h-[90dvh] overflow-y-auto"
-        showCloseButton={!busy}
+        showCloseButton={!busy && !creating}
       >
         <DialogHeader>
           <DialogTitle>Bulk add links</DialogTitle>
           <DialogDescription>
             Paste your extracted links, one per line. Existing titles and notes
-            are kept. Media is not downloaded.
+            and collection placements are kept. New links go into your selected
+            collection. Media is not downloaded.
           </DialogDescription>
         </DialogHeader>
         <form
@@ -85,6 +93,7 @@ export function BulkDialog({
               const result: BulkReport = await libraryRequest('', {
                 action: 'bulk-capture',
                 text,
+                collectionId: collectionId || null,
               })
               setReport(result)
               onImported()
@@ -107,6 +116,15 @@ export function BulkDialog({
             }
           }}
         >
+          <CollectionPicker
+            collections={collections}
+            value={collectionId}
+            onChange={setCollectionId}
+            onCreated={onCreated}
+            onExpired={onExpired}
+            onBusyChange={setCreating}
+            disabled={busy || !!report}
+          />
           <FieldGroup>
             <Field data-invalid={!!validation}>
               <FieldLabel htmlFor="bulk-links">Links</FieldLabel>
@@ -209,14 +227,16 @@ export function BulkDialog({
                 <Button
                   variant="outline"
                   type="button"
-                  disabled={busy}
+                  disabled={busy || creating}
                   onClick={onClose}
                 >
                   Cancel
                 </Button>
                 <Button
                   type="submit"
-                  disabled={busy || !!validation || count - invalid === 0}
+                  disabled={
+                    busy || creating || !!validation || count - invalid === 0
+                  }
                 >
                   {busy && <Spinner data-icon="inline-start" />}
                   {busy ? 'Importing…' : 'Import links'}

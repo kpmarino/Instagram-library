@@ -1,3 +1,4 @@
+import { ItemDetails } from './photo-card'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import {
@@ -87,24 +88,13 @@ export function MediaDialog({
         showCloseButton={!busy}
       >
         <DialogHeader>
-          <DialogTitle>{item.title || 'Post media'}</DialogTitle>
+          <DialogTitle>{item.title || 'Post details'}</DialogTitle>
           <DialogDescription>
             Attach files you already have to this saved post. Instagram is not
             contacted.
           </DialogDescription>
         </DialogHeader>
-        {item.creator && <p className="text-sm font-medium">@{item.creator}</p>}
-        {item.caption && (
-          <p className="whitespace-pre-wrap text-sm">{item.caption}</p>
-        )}
-        <a
-          href={item.canonicalUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-sm underline underline-offset-4"
-        >
-          Open original on Instagram
-        </a>
+        <ItemDetails item={item} />
         {error && (
           <Alert variant="destructive">
             <AlertDescription>

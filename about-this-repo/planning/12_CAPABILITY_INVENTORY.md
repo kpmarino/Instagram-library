@@ -15,26 +15,29 @@ Single-user TanStack Start personal-library foundation. Code and planning are lo
 
 ## Architecture Summary
 
-Routes -> domain validation -> ingestion service -> Drizzle/PostgreSQL. Asset metadata anticipates S3 storage. pgvector is enabled without embeddings.
+Routes -> domain validation -> ingestion service -> Drizzle/PostgreSQL. Private S3 media storage and streaming are implemented. pgvector is enabled without embeddings.
 
 ## Capability Catalog
 
-| Capability                           | State             | Evidence                                                                 |
-| ------------------------------------ | ----------------- | ------------------------------------------------------------------------ |
-| SSR library shell                    | Implemented       | `src/routes/index.tsx`                                                   |
-| Bulk URL paste                       | Implemented       | Bulk parser/service and session tests                                    |
-| Strict URL capture                   | Implemented       | `src/domain/items/ingestion.ts`                                          |
-| Bearer HTTP endpoint                 | Implemented       | `src/routes/api.v1.items.ts`                                             |
-| Race-safe duplicate saves            | Implemented       | Service and persistence tests                                            |
-| Tags/collections/custom metadata     | Schema only       | `src/db/schema/index.ts`                                                 |
-| Assets/checksum/archive statuses     | Implemented       | [Media contract](../../docs/reference/reference-media-capture.md)        |
-| pgvector                             | Extension enabled | Migration integration test                                               |
-| Private browse/edit/substring search | Implemented       | Browser library and session tests                                        |
-| PWA/Shortcut/import/export           | Planned           | Requirements                                                             |
-| Media workers/S3 operations          | Planned           | No retrieval code; [capture constraints](13_PERSONAL_ARCHIVE_CAPTURE.md) |
-| Owner login/session/logout           | Implemented       | Session migration and HTTP tests                                         |
-| Capture token management UI          | Planned           | Environment bearer token only                                            |
-| AI/OCR/transcription/embeddings      | Deferred          | No provider calls                                                        |
+| Capability                                | State             | Evidence                                                          |
+| ----------------------------------------- | ----------------- | ----------------------------------------------------------------- |
+| SSR library shell                         | Implemented       | `src/routes/index.tsx`                                            |
+| Bulk URL paste                            | Implemented       | Bulk parser/service and session tests                             |
+| Strict URL capture                        | Implemented       | `src/domain/items/ingestion.ts`                                   |
+| Bearer HTTP endpoint                      | Implemented       | `src/routes/api.v1.items.ts`                                      |
+| Race-safe duplicate saves                 | Implemented       | Service and persistence tests                                     |
+| Manual tags/custom metadata               | Schema only       | `src/db/schema/index.ts`                                          |
+| Collections/create/move/bulk filing       | Implemented       | Collection service and regression tests                           |
+| Photo grid/hover details/caption hashtags | Implemented       | Browser library and collection tests                              |
+| Assets/checksum/archive statuses          | Implemented       | [Media contract](../../docs/reference/reference-media-capture.md) |
+| pgvector                                  | Extension enabled | Migration integration test                                        |
+| Private browse/edit/substring search      | Implemented       | Browser library and session tests                                 |
+| PWA/Shortcut/import/export                | Planned           | Requirements                                                      |
+| S3 operations                             | Implemented       | Private owner uploads and streaming                               |
+| Automatic media workers                   | Planned           | No source retrieval worker                                        |
+| Owner login/session/logout                | Implemented       | Session migration and HTTP tests                                  |
+| Capture token management UI               | Planned           | Environment bearer token only                                     |
+| AI/OCR/transcription/embeddings           | Deferred          | No provider calls                                                 |
 
 ## Data Dependencies
 

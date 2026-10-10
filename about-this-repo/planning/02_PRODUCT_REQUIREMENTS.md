@@ -73,3 +73,7 @@ See [Implementation Plan](08_IMPLEMENTATION_PLAN.md); no dates are promised.
 ## Appendix
 
 Source status is recorded in [Cloud Context Reconciliation](discussions/cloud-context-reconciliation.md).
+
+## Photo Library Organization
+
+Direct user requests on 2026-10-09 authorize photo-style cards, detail boxes on hover, named collections such as Nails, moving posts between collections, caption hashtag filtering, and collection creation/selection during bulk link upload. Implemented locally; pending human review. Collections are local organization, independent of Instagram Saved membership. Duplicate bulk ingestion preserves previous filing and metadata; explicit Move changes filing.

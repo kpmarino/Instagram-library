@@ -23,6 +23,10 @@ export type LinkItem = {
   caption?: string | null
   archiveStatus?: string
   previewAssetId?: string | null
+  collections?: { id: string; name: string }[]
+  hashtags?: string[]
+  assetCount?: number
+  videoCount?: number
   savedAt: string
 }
 export function LinkDialog({
