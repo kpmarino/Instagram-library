@@ -32,3 +32,5 @@ Planning records intent and decisions; technical references record implemented b
 `ADR_TEMPLATE.md` is intentionally retained as a reusable template. Draft plans do not grant authority to deploy, configure providers or send messages.
 
 - [Owner Sessions and shadcn/ui](ADR-005-owner-session-and-shadcn.md) — implementation decision; pending human review.
+
+- [15 Capture Queue and Library Controls](15_CAPTURE_QUEUE_AND_LIBRARY_CONTROLS.md): directly requested unattended previews, collection menus and browsing modes.

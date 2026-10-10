@@ -1,0 +1,328 @@
+import { beforeAll, afterAll, it, expect, vi } from 'vitest'
+import { PGlite } from '@electric-sql/pglite'
+import { vector } from '@electric-sql/pglite-pgvector'
+import { drizzle } from 'drizzle-orm/pglite'
+import { migrate } from 'drizzle-orm/pglite/migrator'
+import { eq } from 'drizzle-orm'
+import * as schema from '../src/db/schema'
+import type { getDb } from '../src/db/client.server'
+import {
+  mutateCaptureQueue,
+  readCaptureQueue,
+} from '../src/services/library/capture-queue.server'
+import {
+  createCollection,
+  manageCollection,
+} from '../src/services/library/collections.server'
+import { captureQueueTick } from '../src/services/media/capture-worker.server'
+import {
+  CaptureStopped,
+  parsePublicPost,
+  downloadPublicPost,
+} from '../src/services/media/public-instagram.server'
+import { listItems } from '../src/services/library/items.server'
+import { pageNumbers } from '../src/domain/items/pagination'
+const pg = new PGlite({ extensions: { vector } })
+const db = drizzle(pg, { schema })
+const database = db as unknown as ReturnType<typeof getDb>
+let a: string, b: string, itemId: string
+const t = new Date('2026-10-09T10:00:00Z')
+beforeAll(async () => {
+  await migrate(db, { migrationsFolder: './src/db/migrations' })
+  a = (await createCollection(database, { name: 'Queue A' })).id
+  b = (await createCollection(database, { name: 'Queue B' })).id
+  const [item] = await db
+    .insert(schema.savedItems)
+    .values({
+      originalUrl: 'https://www.instagram.com/artist/p/QUEUE/',
+      canonicalUrl: 'https://www.instagram.com/artist/p/QUEUE/',
+      source: 'instagram',
+      title: 'Keep',
+      notes: 'My notes',
+    })
+    .returning()
+  itemId = item.id
+  await db.insert(schema.itemCollections).values([
+    { itemId, collectionId: a },
+    { itemId, collectionId: b },
+  ])
+}, 30000)
+afterAll(() => pg.close())
+it('snapshots collection posts, deduplicates pending jobs, and validates pauses', async () => {
+  const first = await mutateCaptureQueue(
+    database,
+    'queue-capture',
+    { scope: a, cooldownMinutes: 20 },
+    t,
+  )
+  const second = await mutateCaptureQueue(
+    database,
+    'queue-capture',
+    { scope: a, cooldownMinutes: 10 },
+    t,
+  )
+  expect(second).toEqual({ ...first, duplicate: true })
+  await mutateCaptureQueue(
+    database,
+    'queue-capture',
+    { scope: b, cooldownMinutes: 30 },
+    t,
+  )
+  await expect(
+    mutateCaptureQueue(
+      database,
+      'queue-capture',
+      { scope: 'all', cooldownMinutes: 1 },
+      t,
+    ),
+  ).rejects.toThrow()
+  expect((await readCaptureQueue(database)).jobs.length).toBe(2)
+})
+it('serializes collections and persists a pause from actual completion', async () => {
+  await mutateCaptureQueue(database, 'queue-next', {}, t)
+  const q = await readCaptureQueue(database)
+  expect(q.current?.itemId).toBe(itemId)
+  await expect(
+    mutateCaptureQueue(
+      database,
+      'queue-finish-post',
+      { jobId: q.current!.jobId, itemId, outcome: 'captured' },
+      t,
+    ),
+  ).rejects.toThrow('Attach media')
+  await mutateCaptureQueue(
+    database,
+    'queue-finish-post',
+    { jobId: q.current!.jobId, itemId, outcome: 'skipped' },
+    t,
+  )
+  const waiting = await readCaptureQueue(database)
+  expect(new Date(waiting.control.nextCollectionAt!).getTime()).toBe(
+    t.getTime() + 20 * 60000,
+  )
+  await expect(
+    mutateCaptureQueue(
+      database,
+      'queue-next',
+      {},
+      new Date(t.getTime() + 19 * 60000),
+    ),
+  ).rejects.toThrow('collection pause')
+  await mutateCaptureQueue(
+    database,
+    'queue-next',
+    {},
+    new Date(t.getTime() + 20 * 60000),
+  )
+  expect((await readCaptureQueue(database)).current?.jobId).not.toBe(
+    q.current!.jobId,
+  )
+})
+it('stops without source calls when paused and requires explicit resume', async () => {
+  const source = vi.fn()
+  const store = { bucket: 'test', put: vi.fn(), remove: vi.fn(), get: vi.fn() }
+  await mutateCaptureQueue(database, 'queue-block', {
+    reason: 'Challenge or account warning',
+  })
+  expect(await captureQueueTick(database, store, source)).toBe('idle')
+  expect(source).not.toHaveBeenCalled()
+  await mutateCaptureQueue(database, 'queue-resume', {})
+  const q = await readCaptureQueue(database)
+  expect(q.control.paused).toBe(0)
+})
+it('archives one post under one item and preserves owner metadata', async () => {
+  const store = { bucket: 'test', put: vi.fn(), remove: vi.fn(), get: vi.fn() }
+  const source = vi.fn(async () => ({
+    sourceId: 'QUEUE',
+    stopReason: undefined,
+    caption: 'Public caption #nails',
+    creator: 'artist',
+    urls: [],
+    files: [
+      {
+        bytes: Buffer.from('test-media'),
+        mime: 'image/jpeg',
+        originalUrl: 'https://scontent.cdninstagram.com/image.jpg',
+      },
+    ],
+  }))
+  expect(await captureQueueTick(database, store, source)).toBe('captured')
+  expect(store.put).toHaveBeenCalledTimes(1)
+  const [item] = await db
+    .select()
+    .from(schema.savedItems)
+    .where(eq(schema.savedItems.id, itemId))
+  expect(item.title).toBe('Keep')
+  expect(item.notes).toBe('My notes')
+  expect(item.archiveStatus).toBe('partial')
+  const assets = await db.select().from(schema.archivedAssets)
+  expect(assets.length).toBe(1)
+  expect(assets[0].itemId).toBe(itemId)
+})
+it('rename, pin, move and group deletion preserve saved items and assets', async () => {
+  await manageCollection(database, 'manage-collection', {
+    kind: 'rename',
+    id: a,
+    name: 'Renamed',
+  })
+  await manageCollection(database, 'manage-collection', {
+    kind: 'pin',
+    id: a,
+    pinned: true,
+  })
+  let listing = await listItems(database, '', 0)
+  expect(listing.collections[0].id).toBe(a)
+  await expect(
+    manageCollection(database, 'manage-collection', {
+      kind: 'rename',
+      id: b,
+      name: 'renamed',
+    }),
+  ).rejects.toThrow('already exists')
+  await manageCollection(database, 'manage-collection', {
+    kind: 'move',
+    id: a,
+    destinationId: b,
+  })
+  expect((await db.select().from(schema.itemCollections)).length).toBe(1)
+  await mutateCaptureQueue(database, 'queue-capture', {
+    scope: b,
+    cooldownMinutes: 20,
+  })
+  await manageCollection(database, 'manage-collection', {
+    kind: 'delete',
+    id: b,
+  })
+  expect((await db.select().from(schema.savedItems)).length).toBe(1)
+  expect((await db.select().from(schema.archivedAssets)).length).toBe(1)
+  expect((await db.select().from(schema.itemCollections)).length).toBe(0)
+  expect(
+    (await readCaptureQueue(database)).jobs
+      .filter((j) => j.scope === b)
+      .every((j) => j.status !== 'queued'),
+  ).toBe(true)
+  listing = await listItems(database, '', 0, 'unfiled', 'nails')
+  expect(listing.total).toBe(1)
+  expect(listing.totalPages).toBe(1)
+})
+it('uses ellipses while always exposing first, last and adjacent pages', () => {
+  expect(pageNumbers(1, 3)).toEqual([1, 2, 3])
+  expect(pageNumbers(1, 20)).toEqual([1, 2, 3, 4, 'ellipsis', 20])
+  expect(pageNumbers(10, 20)).toEqual([
+    1,
+    'ellipsis',
+    9,
+    10,
+    11,
+    'ellipsis',
+    20,
+  ])
+  expect(pageNumbers(20, 20)).toEqual([1, 'ellipsis', 17, 18, 19, 20])
+})
+const html =
+  '<meta property="og:url" content="https://www.instagram.com/p/QUEUE/"><meta property="og:description" content="Caption"><meta property="og:image" content="https://scontent.cdninstagram.com/photo.jpg">'
+it('validates post identity, source hosts and access restrictions before downloading', async () => {
+  expect(
+    parsePublicPost(html, 'https://www.instagram.com/artist/p/QUEUE/').sourceId,
+  ).toBe('QUEUE')
+  expect(() =>
+    parsePublicPost(html, 'https://www.instagram.com/p/OTHER/'),
+  ).toThrow()
+  expect(() =>
+    parsePublicPost(
+      html.replace(
+        'https://scontent.cdninstagram.com/photo.jpg',
+        'http://127.0.0.1/internal',
+      ),
+      'https://www.instagram.com/p/QUEUE/',
+    ),
+  ).toThrow('unsupported')
+  expect(() =>
+    parsePublicPost(
+      html + '<form action="/accounts/login/"></form>',
+      'https://www.instagram.com/p/QUEUE/',
+    ),
+  ).toThrow('login')
+  const fetcher = vi.fn<typeof fetch>(
+    async () => new Response('limited', { status: 429 }),
+  )
+  await expect(
+    downloadPublicPost('https://www.instagram.com/p/QUEUE/', fetcher),
+  ).rejects.toBeInstanceOf(CaptureStopped)
+  expect(fetcher).toHaveBeenCalledTimes(1)
+  expect(fetcher.mock.calls[0]).toHaveLength(2)
+})
+it('does not follow login redirects or send credentials', async () => {
+  const fetcher = vi.fn<typeof fetch>(
+    async () =>
+      new Response(null, {
+        status: 302,
+        headers: { location: '/accounts/login/' },
+      }),
+  )
+  await expect(
+    downloadPublicPost('https://www.instagram.com/p/QUEUE/', fetcher),
+  ).rejects.toThrow('redirect')
+  expect(fetcher).toHaveBeenCalledTimes(1)
+  expect(fetcher.mock.calls[0][1]).toMatchObject({
+    credentials: 'omit',
+    redirect: 'manual',
+  })
+})
+
+it('retains successful files after storage failure and blocks later source calls', async () => {
+  const [item] = await db
+    .insert(schema.savedItems)
+    .values({
+      originalUrl: 'https://www.instagram.com/p/PARTIAL/',
+      canonicalUrl: 'https://www.instagram.com/p/PARTIAL/',
+      source: 'instagram',
+    })
+    .returning()
+  await db
+    .update(schema.captureQueue)
+    .set({ paused: 0, nextPostAt: null, nextCollectionAt: null })
+  const collection = await createCollection(database, {
+    name: 'Partial capture',
+  })
+  await db
+    .insert(schema.itemCollections)
+    .values({ itemId: item.id, collectionId: collection.id })
+  await mutateCaptureQueue(database, 'queue-capture', {
+    scope: collection.id,
+    cooldownMinutes: 20,
+  })
+  const source = vi.fn(async () => ({
+    sourceId: 'PARTIAL',
+    caption: '',
+    creator: undefined,
+    urls: [],
+    stopReason: undefined,
+    files: [1, 2].map((n) => ({
+      bytes: Buffer.from(`partial-${n}`),
+      mime: 'image/jpeg',
+      originalUrl: `https://scontent.cdninstagram.com/${n}.jpg`,
+    })),
+  }))
+  const store = {
+    bucket: 'test',
+    put: vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('storage')),
+    get: vi.fn(),
+    remove: vi.fn(),
+  }
+  expect(await captureQueueTick(database, store, source)).toBe('blocked')
+  expect(
+    (
+      await db
+        .select()
+        .from(schema.archivedAssets)
+        .where(eq(schema.archivedAssets.itemId, item.id))
+    ).length,
+  ).toBe(1)
+  expect((await readCaptureQueue(database)).control.paused).toBe(1)
+  expect(await captureQueueTick(database, store, source)).toBe('idle')
+  expect(source).toHaveBeenCalledTimes(1)
+})

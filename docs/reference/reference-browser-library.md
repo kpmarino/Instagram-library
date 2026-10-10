@@ -8,7 +8,7 @@ The shadcn/ui Base UI Nova preset is the component default. Source primitives ar
 
 ## Internal Endpoint
 
-`GET /api/library?q=...&page=0` requires a valid owner session. It returns `items`, `hasMore`, `collections` (ID/name/global count), `hashtags` (tag/global count), and `totals` (all/unfiled counts). Search is limited to 200 characters and page numbers to 0–10000. Responses use `Cache-Control: no-store`.
+`GET /api/library?q=...&page=0` requires a valid owner session. It returns `items`, `hasMore`, `total`, `totalPages`, `collections` (ID/name/pinned/global count), `hashtags` (tag/global count), and `totals` (all/unfiled counts). Search is limited to 200 characters and page numbers to 0–10000. Responses use `Cache-Control: no-store`.
 
 `POST /api/library` requires JSON and an Origin equal to the request URL's origin. Request bodies are limited to 32 KiB.
 
@@ -27,7 +27,7 @@ Opaque 256-bit tokens live in an HttpOnly, SameSite=Strict cookie. Only token di
 
 ## Limits
 
-Single owner; no roles, public sharing, password reset UI or token manager. No PWA caching, Instagram export import, manual tag editing, collection rename/delete, media backup or AI enrichment. Production proxy/origin handling, a shared rate limiter, TLS and backup operations need separate verification before deployment.
+Single owner; no roles, public sharing, password reset UI or token manager. No PWA caching, Instagram export import, manual tag editing, media backup or AI enrichment. Production proxy/origin handling, a shared rate limiter, TLS and backup operations need separate verification before deployment.
 
 ## Bulk Capture
 
@@ -53,3 +53,11 @@ Names are trimmed, 1–80 characters, and application-created names reject case-
 Bulk add offers a collection picker and inline Create. Creating a collection commits immediately, even if the import is later cancelled. Optional `collectionId` defaults to null; a missing target is rejected before ingestion. Each new item and its collection membership commit together. Canonical duplicates keep their existing memberships and metadata. Individual entry failures remain retryable through the bulk report.
 
 Hashtags are derived on read from stored captions, using PostgreSQL `regexp_matches` and `lower`. A hashtag begins at the start or after a non-alphanumeric/non-underscore boundary; its value contains alphanumerics and underscores. Exact normalized values match, so #nail does not match #nails. Duplicates within a caption count once per post. Unicode alphanumeric handling follows the database locale. Captions without hashtags contribute no facets. These source hashtags do not write user tags or choose collections. No upstream calls, workers or schema changes are involved; facets currently scan stored captions and are intended for the personal library scale.
+
+## Collection Menus and Browsing Modes
+
+Migration 0003 adds `collections.pinned`, default false. Pinned groups sort first, then by name. The three-dot menu provides Rename, Quick add links (preselected bulk destination), Move items, Pin/Unpin and Delete collection. Authenticated POST `manage-collection` accepts strict `input` with `kind` and `id`: rename adds `name`; pin adds `pinned`; move adds `destinationId` (UUID or null); delete needs only ID. Names retain the 1–80 character and case-insensitive collision rules.
+
+Move items locks member items and replaces all their memberships with one destination or none; the source group remains. Delete removes only the group/join rows and cancels its queued or active jobs. Items, owner metadata and archived media stay intact. Active cancellation starts its configured collection cooldown.
+
+`total` counts matching results after combined filters; `totalPages` is at least one. Numbered pages show first/last and nearby pages with ellipses for gaps. Infinite scrolling appends 25-item pages, deduplicates by item ID and provides Load more. Filter/mode changes reset to page zero. Both modes query local data only. See [Capture Queue](reference-capture-queue.md) for separately started source requests.

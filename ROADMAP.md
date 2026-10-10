@@ -10,7 +10,7 @@ Real PostgreSQL/API verification, CI, private owner sessions and the shadcn/ui s
 
 ## Next
 
-Physical-device acceptance and production authentication/runtime hardening. Follow with PWA/Shortcut/import, media queue/S3 and portable export/restore.
+Physical-device acceptance and production authentication/runtime hardening. Private S3 media, public-preview capture queues, collection menus and numbered/infinite browsing are implemented for review. Follow with PWA/Shortcut/import and portable export/restore; complete carousel acquisition remains unresolved.
 
 ## Later
 

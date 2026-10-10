@@ -4,7 +4,12 @@ import { Input } from '@/components/ui/input'
 import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { libraryRequest, ApiError } from './api'
-export type Collection = { id: string; name: string; count: number }
+export type Collection = {
+  id: string
+  name: string
+  count: number
+  pinned?: boolean
+}
 export function CollectionPicker({
   collections,
   value,

@@ -34,3 +34,5 @@ These documents describe the current implementation. Future intent lives in [Pla
 
 - [Use the Local Library](how-to/how-to-use-library.md)
 - [Browser Library Reference](reference/reference-browser-library.md)
+
+- [Capture Queue Reference](reference/reference-capture-queue.md)

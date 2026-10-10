@@ -39,3 +39,7 @@
 | `npm run smoke:local`   | Real PostgreSQL and live API smoke on port 3101             |
 
 The stable Compose project name keeps the database volume consistent across worktrees. CI runs the standard checks and smoke against a disposable PostgreSQL/pgvector service. It uses Node 24, read-only repository permissions, SHA-pinned actions and no production secrets.
+
+## Unattended Capture Worker
+
+Run `npm run capture:worker` from the same configured worktree as the app, after migrations and PostgreSQL/S3 startup. Keep the process running and computer awake. Duplicate workers exit; idle polling reads only local PostgreSQL. Queue state/cooldowns persist after restart. Restriction or storage failure pauses all work; inspect the stop reason and resolve the cause before manually resuming. See [Queue Reference](reference-capture-queue.md).

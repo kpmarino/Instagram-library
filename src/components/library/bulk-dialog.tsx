@@ -22,6 +22,7 @@ import { parseBulkLinks, type BulkReport } from '@/domain/items/bulk'
 import { libraryRequest, ApiError } from './api'
 
 export function BulkDialog({
+  initialCollectionId = '',
   collections,
   onCreated,
   onClose,
@@ -29,6 +30,7 @@ export function BulkDialog({
   onViewLibrary,
   onExpired,
 }: {
+  initialCollectionId?: string
   collections: Collection[]
   onCreated: (c: Collection) => void
   onClose: () => void
@@ -36,7 +38,7 @@ export function BulkDialog({
   onViewLibrary: () => void
   onExpired: () => void
 }) {
-  const [collectionId, setCollectionId] = useState('')
+  const [collectionId, setCollectionId] = useState(initialCollectionId)
   const [text, setText] = useState('')
   const [creating, setCreating] = useState(false)
   const [busy, setBusy] = useState(false)

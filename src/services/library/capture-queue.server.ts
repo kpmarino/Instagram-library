@@ -1,0 +1,349 @@
+import { and, asc, eq, ne, sql } from 'drizzle-orm'
+import { z } from 'zod'
+import {
+  captureJobs,
+  captureJobItems,
+  captureQueue,
+  collections,
+  savedItems,
+  archivedAssets,
+} from '../../db/schema'
+import type { getDb } from '../../db/client.server'
+import { LibraryInputError } from './collections.server'
+type Db = ReturnType<typeof getDb>
+export const queueInput = z
+  .object({
+    scope: z.union([z.literal('all'), z.literal('unfiled'), z.uuid()]),
+    cooldownMinutes: z.number().int().min(10).max(30),
+  })
+  .strict()
+export async function readCaptureQueue(db: Db) {
+  const [control] = await db.select().from(captureQueue)
+  const jobs = await db
+    .select({
+      id: captureJobs.id,
+      scope: captureJobs.scope,
+      name: captureJobs.name,
+      status: captureJobs.status,
+      cooldownMinutes: captureJobs.cooldownMinutes,
+      createdAt: captureJobs.createdAt,
+      total: sql<number>`(select count(*)::int from capture_job_items where job_id = capture_jobs.id)`,
+      done: sql<number>`(select count(*)::int from capture_job_items where job_id = capture_jobs.id and status in ('captured','skipped'))`,
+    })
+    .from(captureJobs)
+    .orderBy(
+      sql`case when ${captureJobs.status} IN ('queued','active') then 0 else 1 end`,
+      sql`${captureJobs.createdAt} desc`,
+      asc(captureJobs.id),
+    )
+    .limit(100)
+  const [current] = await db
+    .select({
+      jobId: captureJobItems.jobId,
+      itemId: captureJobItems.itemId,
+      canonicalUrl: savedItems.canonicalUrl,
+      title: savedItems.title,
+      status: captureJobItems.status,
+    })
+    .from(captureJobItems)
+    .innerJoin(captureJobs, eq(captureJobs.id, captureJobItems.jobId))
+    .innerJoin(savedItems, eq(savedItems.id, captureJobItems.itemId))
+    .where(
+      and(
+        eq(captureJobs.status, 'active'),
+        eq(captureJobItems.status, 'awaiting_capture'),
+      ),
+    )
+    .limit(1)
+  return {
+    control: control ?? {
+      paused: 0,
+      stopReason: null,
+      nextCollectionAt: null,
+      nextPostAt: null,
+    },
+    jobs,
+    current: current ?? null,
+    serverTime: new Date().toISOString(),
+    mode: 'unattended-public' as const,
+  }
+}
+export async function mutateCaptureQueue(
+  db: Db,
+  action: string,
+  raw: unknown,
+  now = new Date(),
+) {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(741922)`)
+    await tx.insert(captureQueue).values({ id: 1 }).onConflictDoNothing()
+    const [control] = await tx
+      .select()
+      .from(captureQueue)
+      .where(eq(captureQueue.id, 1))
+    const updateControl = (value: Partial<typeof captureQueue.$inferInsert>) =>
+      tx.update(captureQueue).set(value).where(eq(captureQueue.id, 1))
+    if (action === 'queue-pause') {
+      await updateControl({ paused: 1, stopReason: 'Paused by you.' })
+      return
+    }
+    if (action === 'queue-block') {
+      const { reason, detail } = z
+        .object({
+          reason: z.enum([
+            'Login required',
+            'Challenge or account warning',
+            'Access denied or rate limited',
+            'Capture failed',
+          ]),
+          detail: z.string().max(240).optional(),
+        })
+        .strict()
+        .parse(raw)
+      await updateControl({ paused: 1, stopReason: detail || reason })
+      return
+    }
+    if (action === 'queue-resume') {
+      await updateControl({ paused: 0, stopReason: null })
+      return
+    }
+    if (action === 'queue-cancel') {
+      const { id } = z.object({ id: z.uuid() }).strict().parse(raw)
+      const [job] = await tx
+        .select()
+        .from(captureJobs)
+        .where(eq(captureJobs.id, id))
+      if (!job || !['active', 'queued'].includes(job.status))
+        throw new LibraryInputError('This job is no longer pending.')
+      await tx
+        .update(captureJobs)
+        .set({ status: 'cancelled', finishedAt: now })
+        .where(eq(captureJobs.id, id))
+      if (job.status === 'active')
+        await updateControl({
+          nextCollectionAt: new Date(
+            now.getTime() + job.cooldownMinutes * 60000,
+          ),
+        })
+      return
+    }
+    if (action === 'queue-capture') {
+      const { scope, cooldownMinutes } = queueInput.parse(raw)
+      const [existing] = await tx
+        .select()
+        .from(captureJobs)
+        .where(
+          and(
+            eq(captureJobs.scope, scope),
+            sql`${captureJobs.status} IN ('queued','active')`,
+          ),
+        )
+      if (existing) return { id: existing.id, duplicate: true }
+      const openJobs = await tx
+        .select({ id: captureJobs.id })
+        .from(captureJobs)
+        .where(sql`${captureJobs.status} IN ('queued','active')`)
+        .limit(100)
+      if (openJobs.length >= 100)
+        throw new LibraryInputError(
+          'The queue already has 100 pending collections.',
+        )
+      let name = scope === 'all' ? 'All items' : 'Unfiled'
+      if (scope !== 'all' && scope !== 'unfiled') {
+        const [folder] = await tx
+          .select()
+          .from(collections)
+          .where(eq(collections.id, scope))
+          .for('key share')
+        if (!folder) throw new LibraryInputError('Collection no longer exists.')
+        name = folder.name
+      }
+      const items = await tx
+        .select({ id: savedItems.id })
+        .from(savedItems)
+        .where(
+          and(
+            ne(savedItems.archiveStatus, 'archived'),
+            scope === 'all'
+              ? undefined
+              : scope === 'unfiled'
+                ? sql`not exists(select 1 from item_collections where item_id = ${savedItems.id})`
+                : sql`exists(select 1 from item_collections where item_id = ${savedItems.id} and collection_id = ${scope}::uuid)`,
+          ),
+        )
+        .orderBy(asc(savedItems.savedAt), asc(savedItems.id))
+        .limit(251)
+      if (!items.length)
+        throw new LibraryInputError('No posts need capture in this collection.')
+      if (items.length > 250)
+        throw new LibraryInputError(
+          'Capture up to 250 posts in a collection at a time. Split this collection first.',
+        )
+      const [job] = await tx
+        .insert(captureJobs)
+        .values({ scope, name, cooldownMinutes })
+        .returning()
+      await tx.insert(captureJobItems).values(
+        items.map((item, position) => ({
+          jobId: job.id,
+          itemId: item.id,
+          position,
+        })),
+      )
+      return { id: job.id, duplicate: false }
+    }
+    if (action === 'queue-next') {
+      if (control.paused)
+        throw new LibraryInputError(
+          'Queue is paused. Review the stop reason before resuming.',
+        )
+      let [job] = await tx
+        .select()
+        .from(captureJobs)
+        .where(eq(captureJobs.status, 'active'))
+        .limit(1)
+      if (!job) {
+        if (control.nextCollectionAt && now < control.nextCollectionAt)
+          throw new LibraryInputError(
+            'The collection pause has not finished yet.',
+          )
+        const [next] = await tx
+          .select()
+          .from(captureJobs)
+          .where(eq(captureJobs.status, 'queued'))
+          .orderBy(asc(captureJobs.createdAt), asc(captureJobs.id))
+          .limit(1)
+        if (!next) throw new LibraryInputError('No collection is queued.')
+        job = next
+        await tx
+          .update(captureJobs)
+          .set({ status: 'active', startedAt: now })
+          .where(eq(captureJobs.id, job.id))
+      }
+      const [awaiting] = await tx
+        .select()
+        .from(captureJobItems)
+        .where(
+          and(
+            eq(captureJobItems.jobId, job.id),
+            eq(captureJobItems.status, 'awaiting_capture'),
+          ),
+        )
+        .limit(1)
+      if (awaiting) return { itemId: awaiting.itemId }
+      if (control.nextPostAt && now < control.nextPostAt)
+        throw new LibraryInputError(
+          'Wait for the one-minute post pause before continuing.',
+        )
+      const [next] = await tx
+        .select()
+        .from(captureJobItems)
+        .where(
+          and(
+            eq(captureJobItems.jobId, job.id),
+            eq(captureJobItems.status, 'queued'),
+          ),
+        )
+        .orderBy(asc(captureJobItems.position))
+        .limit(1)
+      if (!next) {
+        await tx
+          .update(captureJobs)
+          .set({ status: 'completed', finishedAt: now })
+          .where(eq(captureJobs.id, job.id))
+        await updateControl({
+          nextCollectionAt: new Date(
+            now.getTime() + job.cooldownMinutes * 60000,
+          ),
+        })
+        return { completed: true }
+      }
+      await tx
+        .update(captureJobItems)
+        .set({ status: 'awaiting_capture' })
+        .where(
+          and(
+            eq(captureJobItems.jobId, job.id),
+            eq(captureJobItems.itemId, next.itemId),
+          ),
+        )
+      return { itemId: next.itemId }
+    }
+    if (action === 'queue-finish-post') {
+      const { jobId, itemId, outcome } = z
+        .object({
+          jobId: z.uuid(),
+          itemId: z.uuid(),
+          outcome: z.enum(['captured', 'skipped']),
+        })
+        .strict()
+        .parse(raw)
+      const [job] = await tx
+        .select()
+        .from(captureJobs)
+        .where(eq(captureJobs.id, jobId))
+      if (job?.status === 'cancelled') return
+      const [item] = await tx
+        .select()
+        .from(captureJobItems)
+        .where(
+          and(
+            eq(captureJobItems.jobId, jobId),
+            eq(captureJobItems.itemId, itemId),
+            eq(captureJobItems.status, 'awaiting_capture'),
+          ),
+        )
+      if (!job || job.status !== 'active' || !item)
+        throw new LibraryInputError(
+          'This post is no longer the active capture.',
+        )
+      if (outcome === 'captured') {
+        const [asset] = await tx
+          .select({ id: archivedAssets.id })
+          .from(archivedAssets)
+          .where(eq(archivedAssets.itemId, itemId))
+          .limit(1)
+        if (!asset)
+          throw new LibraryInputError(
+            'Attach media in Details before confirming capture, or skip this post.',
+          )
+      }
+      await tx
+        .update(captureJobItems)
+        .set({ status: outcome })
+        .where(
+          and(
+            eq(captureJobItems.jobId, jobId),
+            eq(captureJobItems.itemId, itemId),
+          ),
+        )
+      const [pending] = await tx
+        .select()
+        .from(captureJobItems)
+        .where(
+          and(
+            eq(captureJobItems.jobId, jobId),
+            eq(captureJobItems.status, 'queued'),
+          ),
+        )
+        .limit(1)
+      await updateControl({
+        nextPostAt: new Date(now.getTime() + 60000),
+        ...(!pending
+          ? {
+              nextCollectionAt: new Date(
+                now.getTime() + job.cooldownMinutes * 60000,
+              ),
+            }
+          : {}),
+      })
+      if (!pending)
+        await tx
+          .update(captureJobs)
+          .set({ status: 'completed', finishedAt: now })
+          .where(eq(captureJobs.id, jobId))
+      return
+    }
+    throw new LibraryInputError('Unknown queue action.')
+  })
+}

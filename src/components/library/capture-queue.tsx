@@ -1,0 +1,215 @@
+import { useEffect, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+} from '@/components/ui/card'
+import { libraryRequest, ApiError } from './api'
+type QueueState = {
+  control: {
+    paused: number
+    stopReason: string | null
+    nextCollectionAt: string | null
+    nextPostAt: string | null
+  }
+  jobs: {
+    id: string
+    name: string
+    status: string
+    total: number
+    done: number
+    cooldownMinutes: number
+  }[]
+  current: { title: string | null; canonicalUrl: string } | null
+}
+export function CaptureQueue({
+  scope,
+  name,
+  onExpired,
+  onCaptured,
+}: {
+  scope: string
+  name: string
+  onExpired: () => void
+  onCaptured: () => void
+}) {
+  const [queue, setQueue] = useState<QueueState | null>(null)
+  const [minutes, setMinutes] = useState('20')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [revision, setRevision] = useState(0)
+  const [clock, setClock] = useState(Date.now())
+  useEffect(() => {
+    const controller = new AbortController()
+    let timer: ReturnType<typeof setTimeout>
+    let previousProgress = ''
+    async function refresh() {
+      try {
+        const result: QueueState = await libraryRequest(
+          '?view=queue',
+          undefined,
+          controller.signal,
+        )
+        if (controller.signal.aborted) return
+        setQueue(result)
+        setClock(Date.now())
+        const progress = result.jobs.map((j) => `${j.id}:${j.done}`).join('|')
+        if (previousProgress && previousProgress !== progress) onCaptured()
+        previousProgress = progress
+      } catch (e) {
+        if (controller.signal.aborted) return
+        if (e instanceof ApiError && e.status === 401) onExpired()
+        else setError('Unable to read the capture queue.')
+      }
+      if (!controller.signal.aborted) timer = setTimeout(refresh, 5000)
+    }
+    void refresh()
+    return () => {
+      controller.abort()
+      clearTimeout(timer)
+    }
+  }, [revision])
+  async function mutate(action: string, input?: unknown) {
+    setBusy(true)
+    setError('')
+    try {
+      await libraryRequest('', { action, input })
+      setRevision((r) => r + 1)
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) onExpired()
+      else
+        setError(
+          e instanceof Error ? e.message : 'Unable to update capture queue.',
+        )
+    } finally {
+      setBusy(false)
+    }
+  }
+  const pending =
+    queue?.jobs.filter((j) => ['queued', 'active'].includes(j.status)) ?? []
+  const nextAt = pending.some((j) => j.status === 'active')
+    ? queue?.control.nextPostAt
+    : queue?.control.nextCollectionAt
+  const remaining = nextAt
+    ? Math.max(0, Math.ceil((new Date(nextAt).getTime() - clock) / 60000))
+    : 0
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Media capture queue</CardTitle>
+        <CardDescription>
+          Unattended capture of public Instagram previews. One post at a time;
+          full carousel access may be unavailable.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            disabled={busy || !queue}
+            onClick={() =>
+              mutate('queue-capture', {
+                scope,
+                cooldownMinutes: Number(minutes),
+              })
+            }
+          >
+            Start capture
+          </Button>
+          <span className="text-sm">{name}</span>
+          <NativeSelect
+            aria-label="Pause between collections"
+            value={minutes}
+            disabled={busy}
+            onChange={(e) => setMinutes(e.target.value)}
+          >
+            {['10', '20', '30'].map((value) => (
+              <NativeSelectOption key={value} value={value}>
+                {value}-minute collection pause
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          New links are saved immediately. Start capture queues the selected
+          collection. Posts have a one-minute minimum pause; collection pauses
+          begin when the current collection finishes. A running capture may
+          finish after Pause.
+        </p>
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        {queue?.control.paused ? (
+          <div className="flex flex-col gap-2">
+            <p role="status" className="text-sm">
+              Stopped: {queue.control.stopReason}
+            </p>
+            <Button
+              className="self-start"
+              variant="outline"
+              disabled={busy}
+              onClick={() => mutate('queue-resume')}
+            >
+              Resume after review
+            </Button>
+          </div>
+        ) : pending.length ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <p role="status" className="text-sm">
+              {queue?.current
+                ? `Capturing: ${queue.current.title || queue.current.canonicalUrl}`
+                : remaining
+                  ? `Next capture in about ${remaining} minute${remaining === 1 ? '' : 's'}.`
+                  : 'Waiting for the capture worker.'}
+            </p>
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => mutate('queue-pause')}
+            >
+              Pause queue
+            </Button>
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            No collections waiting. The worker makes no Instagram requests while
+            the queue is empty.
+          </p>
+        )}
+        {!!queue?.jobs.length && (
+          <ul
+            className="flex max-h-48 flex-col gap-2 overflow-y-auto"
+            aria-label="Queued collections"
+          >
+            {[...queue.jobs].reverse().map((job) => (
+              <li
+                key={job.id}
+                className="flex flex-wrap items-center justify-between gap-2 text-sm"
+              >
+                <span>
+                  {job.name} · {job.done}/{job.total} processed · {job.status}
+                </span>
+                {['queued', 'active'].includes(job.status) && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => mutate('queue-cancel', { id: job.id })}
+                    aria-label={`Cancel capture of ${job.name}`}
+                  >
+                    Cancel
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  )
+}

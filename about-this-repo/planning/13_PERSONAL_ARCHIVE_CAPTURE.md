@@ -7,11 +7,11 @@
 
 ## Origin and Review State
 
-Kevin directly requested a personal archive that treats a post containing several images or videos as one capture, avoids mass collection and unusual upstream activity, and includes a prompt for an external browser assistant to copy links. These are user requirements. The future scheduling and stop rules below are proposed implementation constraints pending human review; automatic Instagram retrieval and logged-in scraping are not authorized by this document. Kevin subsequently requested media capture; the supplied-file storage/viewer phase and research are documented in [Acquisition Options](14_INSTAGRAM_ACQUISITION_OPTIONS.md).
+Kevin directly requested a personal archive that treats a post containing several images or videos as one capture, avoids mass collection and unusual upstream activity, and includes a prompt for an external browser assistant to copy links. These are user requirements. The original scheduling constraints below were proposed pending review. Kevin subsequently explicitly requested unattended downloads, expanding the manual-per-post boundary as recorded in [Queue and Library Controls](15_CAPTURE_QUEUE_AND_LIBRARY_CONTROLS.md). Logged-in scraping is not implemented. Kevin subsequently requested media capture; the supplied-file storage/viewer phase and research are documented in [Acquisition Options](14_INSTAGRAM_ACQUISITION_OPTIONS.md).
 
 ## Current Behavior
 
-The Media action can attach owner-supplied files to an existing post and view them through private S3-compatible storage; see the [media contract](../../docs/reference/reference-media-capture.md). Bulk paste validates and saves supplied URLs to PostgreSQL. It does not visit Instagram, fetch metadata, download media, access an Instagram account or start background retrieval. See the [browser contract](../../docs/reference/reference-browser-library.md) and [capability inventory](12_CAPABILITY_INVENTORY.md).
+The Media action can attach owner-supplied files to an existing post and view them through private S3-compatible storage; see the [media contract](../../docs/reference/reference-media-capture.md). Bulk paste validates and saves supplied URLs to PostgreSQL. Importing links does not start retrieval. A separate Start capture action now queues public previews; see the [queue contract](../../docs/reference/reference-capture-queue.md). See the [browser contract](../../docs/reference/reference-browser-library.md) and [capability inventory](12_CAPABILITY_INVENTORY.md).
 
 ## Capture Unit
 
@@ -21,7 +21,7 @@ A logical capture is not a promise of one HTTP request: post information and ind
 
 ## Proposed Retrieval Boundary
 
-- Require an explicit user action for each selected post. Bulk URL import must not automatically drain a media-fetch queue.
+- Original proposal: require an explicit user action for each selected post. The later unattended request instead authorizes an explicitly queued snapshot of local links. Bulk URL import must not automatically drain a media-fetch queue.
 - Allow at most one upstream post capture at a time across the archive, with sequential asset retrieval rather than parallel fan-out. Multiple tabs or workers must share this limit.
 - Do not crawl profiles, feeds, saved collections or related posts; do not prefetch unselected posts or poll Instagram in the background.
 - Prefer user-supplied files or a supported, authorized source mechanism. Verify its permissions and current terms before designing retrieval.
@@ -31,7 +31,7 @@ A logical capture is not a promise of one HTTP request: post information and ind
 
 ## Acceptance Gates for Future Implementation
 
-Verify that a mixed image/video carousel produces one item with ordered assets; partial failure retains successful assets with an accurate status; duplicate capture preserves owner metadata; simultaneous jobs cannot exceed the shared concurrency limit; bulk paste causes zero upstream calls; and restriction responses stop queued work without automatic retries. These are future checks, not claims of passing tests today. Schema changes must include migrations and aligned architecture documentation.
+Verify that a mixed image/video carousel produces one item with ordered assets; partial failure retains successful assets with an accurate status; duplicate capture preserves owner metadata; simultaneous jobs cannot exceed the shared concurrency limit; bulk paste causes zero upstream calls; and restriction responses stop queued work without automatic retries. The current queue tests cover serialization, restriction stops, partial file retention and metadata preservation; complete carousel capture remains unavailable. Schema changes must include migrations and aligned architecture documentation.
 
 ## Browser Link Collection
 

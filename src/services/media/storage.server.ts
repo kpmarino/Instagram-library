@@ -6,7 +6,12 @@ import {
 } from '@aws-sdk/client-s3'
 export type MediaStore = {
   bucket: string
-  put: (key: string, bytes: Uint8Array, mime: string) => Promise<void>
+  put: (
+    key: string,
+    bytes: Uint8Array,
+    mime: string,
+    signal?: AbortSignal,
+  ) => Promise<void>
   remove: (key: string) => Promise<void>
   get: (
     bucket: string,
@@ -28,10 +33,9 @@ export function mediaStore(): MediaStore {
     credentials: { accessKeyId, secretAccessKey },
     maxAttempts: 1,
   })
-  const options = { abortSignal: AbortSignal.timeout(60000) }
   return {
     bucket,
-    async put(key, bytes, mime) {
+    async put(key, bytes, mime, signal) {
       await client.send(
         new PutObjectCommand({
           Bucket: bucket,
@@ -39,7 +43,11 @@ export function mediaStore(): MediaStore {
           Body: bytes,
           ContentType: mime,
         }),
-        options,
+        {
+          abortSignal: signal
+            ? AbortSignal.any([signal, AbortSignal.timeout(60000)])
+            : AbortSignal.timeout(60000),
+        },
       )
     },
     async remove(key) {

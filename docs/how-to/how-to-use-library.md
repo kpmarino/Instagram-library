@@ -5,7 +5,7 @@
 From the UI implementation worktree:
 
 ```bash
-cd /Users/KevinM/Projects/instagram-library/.worktrees/collections
+cd /Users/KevinM/Projects/instagram-library/.worktrees/capture-queue
 npm ci
 npm run local:setup
 npm run auth:setup
@@ -24,9 +24,9 @@ The home page is your Library. Choose Library in the header to return to the new
 
 ## Capture and Annotate
 
-Choose Add link. Enter an HTTP(S) URL, an optional title and notes, then Save link. Duplicate captures show a notice and keep your existing title and notes. Choose Edit to update them explicitly. Search matches title, notes or canonical URL; Previous/Next browse additional pages.
+Choose Add link. Enter an HTTP(S) URL, an optional title and notes, then Save link. Duplicate captures show a notice and keep your existing title and notes. Choose Edit to update them explicitly. Search matches title, notes or canonical URL; Numbered pages show your current page and total, with ellipses for longer ranges. Choose Infinite scrolling in Browse mode to append cards as you scroll, or use Load more.
 
-Captured URLs do not automatically fetch media. The Details action attaches local files; automatic Instagram retrieval is not implemented.
+Captured URLs do not automatically fetch media. The Details action attaches local files; choose Start capture to separately queue public Instagram previews.
 
 ## Reset Local Login
 
@@ -56,7 +56,7 @@ Enter the total number of files only if you checked the entire original post. Wi
 
 ## View the Tested Instagram Capture
 
-The saved `swaggy_nailbox` post with ID `DdpyCRfAWhg` now has one archived image and its observed creator/caption. Search that post ID or creator and choose Details. The preview and image are served from local archive storage. Choose Open original on Instagram to inspect the post or manually remove its save there; the library does not unsave posts. This capture is partial, so check the full original post before relying on it as a complete backup.
+The saved `swaggy_nailbox` post with ID `DdpyCRfAWhg` has archived preview images and its observed creator/caption. Search that post ID or creator and choose Details. The preview and image are served from local archive storage. Choose Open original on Instagram to inspect the post or manually remove its save there; the library does not unsave posts. This capture is partial, so check the full original post before relying on it as a complete backup.
 
 ## Organize Collections and Filter Hashtags
 
@@ -69,3 +69,13 @@ During Bulk add, select an existing collection or enter a New collection name an
 Use Filter by hashtag to match hashtags from captured captions. It combines with the selected collection and search. A link with no captured caption will not have source hashtags yet. Hashtags do not assign a collection automatically.
 
 Hover over a photo card for its creator, caption, hashtags, collection, notes, archive status and saved date. Keyboard focus also opens the box. Choose Details or tap the image to view the same information with its archived images/videos. Cards without an archived image show a placeholder. These local collections are independent of Instagram Saved collections; organizing this library does not change Instagram saves.
+
+## Collection Menu and Unattended Downloads
+
+Choose the three dots beside a collection to rename, pin, quick add links, move its items or delete the group. Delete group only keeps posts and media in the library. Move items places all members in the chosen collection or Unfiled and leaves the source group empty. Quick add opens Bulk add with that collection selected.
+
+Run `npm run capture:worker` in another terminal with the same `.env` as the app. Keep it running and the computer awake. Select a collection (or All items/Unfiled), choose the collection pause (default 20 minutes), then Start capture. Import alone saves links without downloading. Each queued group is a snapshot; queue another run for links added afterward.
+
+The worker captures one public post at a time, waits at least one minute between posts and 10–30 minutes after a collection finishes. Pause stops new work; an in-progress capture may finish. Cancel removes that queued job. If access or storage fails, review the displayed stop reason before choosing Resume. There is no automatic source retry.
+
+Public previews remain partial: private/login-required posts and full carousels may be unavailable. Inspect the original before removing its Instagram save. No pause setting guarantees protection from restrictions. See [Queue Reference](../reference/reference-capture-queue.md) for exact limits.

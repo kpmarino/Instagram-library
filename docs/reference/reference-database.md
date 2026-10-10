@@ -25,3 +25,7 @@ The service inserts with conflict-do-nothing on canonical URL, then reads an exi
 ## Limitations
 
 The owner_sessions table stores session digests, expiry and creation timestamps. Migration 0001 adds it. No multiuser ownership/capture-token tables, worker queue, full-text index or embedding dimension. Asset metadata does not prove that a storage object exists or that its hash has been verified by a worker.
+
+## Queue and Pinned Collections
+
+Migration 0002 adds singleton `capture_queue` controls/timestamps, `capture_jobs` scope/state/cooldown and `capture_job_items` ordered snapshot/progress. Partial unique indexes enforce one active job and one pending job per scope. Job/item foreign keys cascade deleted rows; queue scope/name are historical snapshots. Migration 0003 adds `collections.pinned` default false. Group deletion cascades memberships rather than saved items or media. See [Queue Reference](reference-capture-queue.md) for lifecycle constraints.

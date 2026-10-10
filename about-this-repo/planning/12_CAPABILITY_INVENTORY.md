@@ -34,7 +34,7 @@ Routes -> domain validation -> ingestion service -> Drizzle/PostgreSQL. Private 
 | Private browse/edit/substring search      | Implemented       | Browser library and session tests                                 |
 | PWA/Shortcut/import/export                | Planned           | Requirements                                                      |
 | S3 operations                             | Implemented       | Private owner uploads and streaming                               |
-| Automatic media workers                   | Planned           | No source retrieval worker                                        |
+| Public-preview capture queue              | Implemented       | Sequential worker; full carousel/private access unavailable       |
 | Owner login/session/logout                | Implemented       | Session migration and HTTP tests                                  |
 | Capture token management UI               | Planned           | Environment bearer token only                                     |
 | AI/OCR/transcription/embeddings           | Deferred          | No provider calls                                                 |
@@ -61,4 +61,6 @@ See [Requirements](02_PRODUCT_REQUIREMENTS.md) for provider/retention decisions.
 
 ## Media Delivery Boundary
 
-Owner-supplied media upload, sequential S3 writes, ordered image/video viewing and a shared PostgreSQL capture lock are implemented. Automatic Instagram retrieval, official API setup and Saved-collection sync remain unimplemented. See [Acquisition Options](14_INSTAGRAM_ACQUISITION_OPTIONS.md).
+Owner-supplied media upload, sequential S3 writes, ordered image/video viewing and a shared PostgreSQL capture lock are implemented. Unattended public-preview retrieval is implemented in the [queue contract](../../docs/reference/reference-capture-queue.md). Official API setup and Saved-collection sync remain unimplemented. See [Acquisition Options](14_INSTAGRAM_ACQUISITION_OPTIONS.md).
+
+Collection menus, pinned groups, numbered pagination with ellipses and optional infinite scrolling are implemented. See [Library Controls](15_CAPTURE_QUEUE_AND_LIBRARY_CONTROLS.md).

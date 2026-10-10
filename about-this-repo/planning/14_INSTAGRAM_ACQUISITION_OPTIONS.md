@@ -7,7 +7,7 @@
 
 ## Request and Current Delivery
 
-Kevin requested media capture, another check for a feed of Instagram collections, and consideration of timing to avoid account restrictions. The storage/viewing phase attaches supplied files to one saved post, including mixed images/videos. Automatic acquisition from other people's saved-post URLs is not implemented; choosing that mechanism remains an explicit open question.
+Kevin requested media capture, another check for a feed of Instagram collections, and consideration of timing to avoid account restrictions. The storage/viewing phase attaches supplied files to one saved post, including mixed images/videos. Following the later direct unattended-download request, a public-page preview connector and durable queue are implemented; see [Queue and Library Controls](15_CAPTURE_QUEUE_AND_LIBRARY_CONTROLS.md). Full carousel/private access and official Saved-feed sync remain unresolved.
 
 Randomized delays are not proof of permission or protection from enforcement. Do not add timing, spoofing, proxy rotation or simulated human behavior to conceal collection. A supported API must follow its actual permissions and limits; a warning or restriction must halt work.
 
@@ -32,7 +32,7 @@ Verified on 2026-10-09 from primary publisher material:
 - [Instagram API with Facebook Login](https://www.postman.com/meta/instagram/folder/u4g5a2a/instagram-api-with-facebook-login).
 - [Meta: Scraping by the Numbers](https://about.fb.com/news/2021/05/scraping-by-the-numbers/), published 2021-05-19. Defines automated collection and distinguishes authorization; low volume does not establish permission.
 
-Direct Meta developer pages returned research-tool errors. The Help Center export page redirected to login/restriction text, so collection-export structure and current terms were not verified. No Instagram account was accessed, no source post was fetched by the application, and no workaround was used to bypass those research limits.
+Direct Meta developer pages returned research-tool errors. The Help Center export page redirected to login/restriction text, so collection-export structure and current terms were not verified. During this initial research no Instagram account was accessed, no source post was fetched by the application, and no workaround was used to bypass those research limits. The later separately authorized public-preview test is recorded in [session verification](../.working/sessions/2026-10-09-capture-queue-and-browsing.md).
 
 ## Next Decision
 

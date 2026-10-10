@@ -44,3 +44,7 @@ Migration 0001 adds owner_sessions with a hashed opaque token primary key, expir
 ## Collection Filing and Source Hashtags
 
 Collection creation and item moves now use the existing collections/item_collections tables. The schema continues to support many-to-many memberships; the current Move action explicitly replaces memberships with one destination or none. Each new bulk item and its selected membership commit together; duplicates preserve prior memberships. Caption hashtags are derived on read, separate from manual tags. No schema migration is required. See the [Browser Library Reference](../../docs/reference/reference-browser-library.md) for limits and transaction semantics.
+
+## Queue and Pinned Collections
+
+Migration 0002 adds singleton `capture_queue` controls/timestamps, `capture_jobs` scope/state/cooldown and `capture_job_items` ordered snapshot/progress. Partial unique indexes enforce one active job and one pending job per scope. Job/item foreign keys cascade deleted rows; queue scope/name are historical snapshots. Migration 0003 adds `collections.pinned` default false. Group deletion cascades memberships rather than saved items or media. See [Queue Reference](../../docs/reference/reference-capture-queue.md) for lifecycle constraints.

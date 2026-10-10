@@ -1,0 +1,168 @@
+import { createHash } from 'node:crypto'
+import { and, eq, sql } from 'drizzle-orm'
+import type { getDb } from '../../db/client.server'
+import {
+  archivedAssets,
+  captureJobItems,
+  captureJobs,
+  captureQueue,
+  savedItems,
+} from '../../db/schema'
+import {
+  mutateCaptureQueue,
+  readCaptureQueue,
+} from '../library/capture-queue.server'
+import { downloadPublicPost, CaptureStopped } from './public-instagram.server'
+import type { MediaStore } from './storage.server'
+// The worker also holds a process-lifetime DB advisory lock (in scripts/capture-worker.ts).
+export async function captureQueueTick(
+  db: ReturnType<typeof getDb>,
+  store: MediaStore,
+  download = downloadPublicPost,
+  now = new Date(),
+) {
+  const queue = await readCaptureQueue(db)
+  if (
+    queue.control.paused ||
+    !queue.jobs.some((j) => ['queued', 'active'].includes(j.status))
+  )
+    return 'idle'
+  if (
+    !queue.current &&
+    ((queue.control.nextPostAt && now < new Date(queue.control.nextPostAt)) ||
+      (!queue.jobs.some((j) => j.status === 'active') &&
+        queue.control.nextCollectionAt &&
+        now < new Date(queue.control.nextCollectionAt)))
+  )
+    return 'waiting'
+  await mutateCaptureQueue(db, 'queue-next', {}, now)
+  const current = (await readCaptureQueue(db)).current
+  if (!current) return 'waiting'
+  try {
+    const result = await db.transaction(async (tx) => {
+      const lock = await tx.execute(
+        sql`select pg_try_advisory_xact_lock(741920) as acquired`,
+      )
+      if (!lock.rows[0]?.acquired) return false
+      const [job] = await tx
+        .select()
+        .from(captureJobs)
+        .where(
+          and(
+            eq(captureJobs.id, current.jobId),
+            eq(captureJobs.status, 'active'),
+          ),
+        )
+        .for('update')
+      if (!job) return false
+      const [pending] = await tx
+        .select()
+        .from(captureJobItems)
+        .where(
+          and(
+            eq(captureJobItems.jobId, current.jobId),
+            eq(captureJobItems.itemId, current.itemId),
+            eq(captureJobItems.status, 'awaiting_capture'),
+          ),
+        )
+      if (!pending) return false
+      const [control] = await tx.select().from(captureQueue)
+      if (control?.paused) return false
+      const [item] = await tx
+        .select()
+        .from(savedItems)
+        .where(eq(savedItems.id, current.itemId))
+        .for('update')
+      const captureSignal = AbortSignal.timeout(120000)
+      const source = await download(item.canonicalUrl, undefined, captureSignal)
+      const existing = await tx
+        .select()
+        .from(archivedAssets)
+        .where(eq(archivedAssets.itemId, item.id))
+      const hashes = new Set(existing.map((a) => a.sha256))
+      let position = Math.max(-1, ...existing.map((a) => a.position)) + 1
+      let stopReason = source.stopReason
+      for (const file of source.files) {
+        const hash = createHash('sha256').update(file.bytes).digest('hex')
+        if (hashes.has(hash)) continue
+        if (hashes.size >= 20) {
+          stopReason =
+            'Post already has 20 archived files. Review before resuming.'
+          break
+        }
+        const key = `items/${item.id}/${hash}`
+        try {
+          await store.put(key, file.bytes, file.mime, captureSignal)
+        } catch {
+          stopReason = 'Media storage failed. Review before resuming.'
+          break
+        }
+        await tx.insert(archivedAssets).values({
+          itemId: item.id,
+          bucket: store.bucket,
+          objectKey: key,
+          originalUrl: file.originalUrl,
+          role: file.mime.startsWith('video/')
+            ? 'original'
+            : source.files.some((f) => f.mime.startsWith('video/'))
+              ? 'preview'
+              : 'original',
+          mimeType: file.mime,
+          byteSize: file.bytes.byteLength,
+          sha256: hash,
+          position: position++,
+        })
+        hashes.add(hash)
+      }
+      if (!hashes.size) throw new Error('No media was archived.')
+      await tx
+        .update(savedItems)
+        .set({
+          source: 'instagram',
+          sourceId: source.sourceId,
+          caption: item.caption || source.caption,
+          creator: item.creator || source.creator,
+          archiveStatus:
+            item.archiveStatus === 'archived' ? 'archived' : 'partial',
+          sourceMetadata: {
+            ...item.sourceMetadata,
+            publicCapture: {
+              capturedAt: new Date().toISOString(),
+              method: 'public-page',
+              completeness: 'public-preview-only',
+            },
+          },
+        })
+        .where(eq(savedItems.id, item.id))
+      return { stopReason }
+    })
+    if (!result) return 'busy'
+    if (result.stopReason) {
+      await mutateCaptureQueue(db, 'queue-block', {
+        reason: 'Capture failed',
+        detail: result.stopReason.slice(0, 240),
+      })
+      return 'blocked'
+    }
+    await mutateCaptureQueue(
+      db,
+      'queue-finish-post',
+      { jobId: current.jobId, itemId: current.itemId, outcome: 'captured' },
+      new Date(),
+    )
+    return 'captured'
+  } catch (error) {
+    // No automatic retries, credentials, alternate identities or access workarounds.
+    await mutateCaptureQueue(db, 'queue-block', {
+      reason: 'Capture failed',
+      detail:
+        error instanceof CaptureStopped
+          ? error.message.slice(0, 240)
+          : 'Capture failed. Review source availability or local storage before resuming.',
+    })
+    console.error(
+      'Capture queue stopped. Review the queue status; no automatic retry.',
+    )
+    return 'blocked'
+  }
+}

@@ -5,6 +5,7 @@ import {
   timestamp,
   jsonb,
   integer,
+  boolean,
   bigint,
   primaryKey,
   uniqueIndex,
@@ -75,6 +76,7 @@ export const collections = pgTable('collections', {
   id: uuid('id').primaryKey().defaultRandom(),
   name: text('name').notNull().unique(),
   description: text('description'),
+  pinned: boolean('pinned').notNull().default(false),
   createdAt: createdAt(),
 })
 export const itemTags = pgTable(
@@ -127,3 +129,67 @@ export const ownerSessions = pgTable('owner_sessions', {
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   createdAt: createdAt(),
 })
+
+export const captureQueue = pgTable(
+  'capture_queue',
+  {
+    id: integer('id').primaryKey().default(1),
+    paused: integer('paused').notNull().default(0),
+    stopReason: text('stop_reason'),
+    nextCollectionAt: timestamp('next_collection_at', { withTimezone: true }),
+    nextPostAt: timestamp('next_post_at', { withTimezone: true }),
+  },
+  (t) => [
+    check('capture_queue_singleton', sql`${t.id} = 1`),
+    check('capture_queue_paused_valid', sql`${t.paused} IN (0,1)`),
+  ],
+)
+export const captureJobs = pgTable(
+  'capture_jobs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    scope: text('scope').notNull(),
+    name: text('name').notNull(),
+    status: text('status').notNull().default('queued'),
+    cooldownMinutes: integer('cooldown_minutes').notNull().default(20),
+    createdAt: createdAt(),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [
+    check(
+      'capture_job_status_valid',
+      sql`${t.status} IN ('queued','active','completed','cancelled')`,
+    ),
+    check(
+      'capture_cooldown_valid',
+      sql`${t.cooldownMinutes} BETWEEN 10 AND 30`,
+    ),
+    uniqueIndex('capture_single_active')
+      .on(sql`(1)`)
+      .where(sql`${t.status} = 'active'`),
+    uniqueIndex('capture_scope_open_unique')
+      .on(t.scope)
+      .where(sql`${t.status} IN ('queued','active')`),
+  ],
+)
+export const captureJobItems = pgTable(
+  'capture_job_items',
+  {
+    jobId: uuid('job_id')
+      .notNull()
+      .references(() => captureJobs.id, { onDelete: 'cascade' }),
+    itemId: uuid('item_id')
+      .notNull()
+      .references(() => savedItems.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    status: text('status').notNull().default('queued'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.jobId, t.itemId] }),
+    check(
+      'capture_item_status_valid',
+      sql`${t.status} IN ('queued','awaiting_capture','captured','skipped')`,
+    ),
+  ],
+)

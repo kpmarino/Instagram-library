@@ -1,4 +1,13 @@
-import { useEffect, useState } from 'react'
+import { pageNumbers } from '@/domain/items/pagination'
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationEllipsis,
+} from '@/components/ui/pagination'
+import { CollectionMenu } from './collection-menu'
+import { CaptureQueue } from './capture-queue'
+import { useEffect, useState, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -24,6 +33,16 @@ export function LibraryPage() {
   const [items, setItems] = useState<LinkItem[]>([])
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(0)
+  const [browseMode, setBrowseMode] = useState('pages')
+  const [totalPages, setTotalPages] = useState(1)
+  const [total, setTotal] = useState(0)
+  const sentinel = useRef<HTMLDivElement>(null)
+  const pageRequestPending = useRef(false)
+  function loadMore() {
+    if (pageRequestPending.current) return
+    pageRequestPending.current = true
+    setPage((p) => p + 1)
+  }
   const [hasMore, setHasMore] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -43,7 +62,11 @@ export function LibraryPage() {
   >(undefined)
   function created(c: Collection) {
     setCollections((prev) =>
-      [...prev, c].sort((a, b) => a.name.localeCompare(b.name)),
+      [...prev, c].sort(
+        (a, b) =>
+          Number(!!b.pinned) - Number(!!a.pinned) ||
+          a.name.localeCompare(b.name),
+      ),
     )
   }
   function viewLibrary() {
@@ -80,6 +103,7 @@ export function LibraryPage() {
     }
     const controller = new AbortController()
     setLoading(true)
+    pageRequestPending.current = true
     setError('')
     const timer = setTimeout(
       () => {
@@ -90,7 +114,18 @@ export function LibraryPage() {
         )
           .then((data) => {
             setAuthenticated(true)
-            setItems(data.items)
+            if (controller.signal.aborted) return
+            setItems((prev) =>
+              browseMode === 'infinite' && page > 0
+                ? [
+                    ...new Map(
+                      [...prev, ...data.items].map((item) => [item.id, item]),
+                    ).values(),
+                  ]
+                : data.items,
+            )
+            setTotalPages(data.totalPages)
+            setTotal(data.total)
             setHasMore(data.hasMore)
             setCollections(data.collections)
             setHashtags(data.hashtags)
@@ -103,7 +138,10 @@ export function LibraryPage() {
               setError(e instanceof Error ? e.message : 'Unable to load links.')
           })
           .finally(() => {
-            if (!controller.signal.aborted) setLoading(false)
+            if (!controller.signal.aborted) {
+              pageRequestPending.current = false
+              setLoading(false)
+            }
           })
       },
       query ? 250 : 0,
@@ -112,7 +150,29 @@ export function LibraryPage() {
       clearTimeout(timer)
       controller.abort()
     }
-  }, [authenticated, query, page, revision, collection, hashtag])
+  }, [authenticated, query, page, revision, collection, hashtag, browseMode])
+  useEffect(() => {
+    if (
+      browseMode !== 'infinite' ||
+      !hasMore ||
+      loading ||
+      !authenticated ||
+      !sentinel.current ||
+      error
+    )
+      return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          observer.disconnect()
+          loadMore()
+        }
+      },
+      { rootMargin: '100px' },
+    )
+    observer.observe(sentinel.current)
+    return () => observer.disconnect()
+  }, [browseMode, hasMore, loading, authenticated, error, page])
   return (
     <main className="mx-auto flex max-w-6xl flex-col gap-8 px-5 py-8 sm:px-10 sm:py-10">
       <header className="flex flex-wrap items-center justify-between gap-4">
@@ -195,6 +255,21 @@ export function LibraryPage() {
               </Button>
             </div>
           </div>
+          {authenticated && (
+            <CaptureQueue
+              scope={collection}
+              name={
+                collection === 'all'
+                  ? 'All items'
+                  : collection === 'unfiled'
+                    ? 'Unfiled'
+                    : collections.find((c) => c.id === collection)?.name ||
+                      'Collection'
+              }
+              onExpired={expire}
+              onCaptured={() => setRevision((r) => r + 1)}
+            />
+          )}
           <div className="grid gap-6 md:grid-cols-[12rem_1fr]">
             <aside className="flex flex-col gap-3" aria-label="Collections">
               <h2 className="font-medium">Collections</h2>
@@ -203,21 +278,40 @@ export function LibraryPage() {
                 { id: 'unfiled', name: 'Unfiled', count: totals.unfiled },
                 ...collections,
               ].map((c) => (
-                <Button
-                  key={c.id}
-                  variant={collection === c.id ? 'secondary' : 'ghost'}
-                  className="justify-between"
-                  aria-pressed={collection === c.id}
-                  disabled={!authenticated}
-                  onClick={() => {
-                    setCollection(c.id)
-                    setPage(0)
-                    setNotice('')
-                  }}
-                >
-                  <span className="truncate">{c.name}</span>
-                  <span>{c.count}</span>
-                </Button>
+                <div key={c.id} className="flex items-center gap-1">
+                  <Button
+                    className="min-w-0 flex-1 justify-between"
+                    variant={collection === c.id ? 'secondary' : 'ghost'}
+                    aria-pressed={collection === c.id}
+                    disabled={!authenticated}
+                    onClick={() => {
+                      setCollection(c.id)
+                      setPage(0)
+                      setNotice('')
+                    }}
+                  >
+                    <span className="truncate">
+                      {'pinned' in c && c.pinned ? '📌 ' : ''}
+                      {c.name}
+                    </span>
+                    <span>{c.count}</span>
+                  </Button>
+                  {c.id !== 'all' && c.id !== 'unfiled' && (
+                    <CollectionMenu
+                      collection={c as Collection}
+                      collections={collections}
+                      onQuickAdd={() => {
+                        setCollection(c.id)
+                        setBulkOpen(true)
+                      }}
+                      onChanged={(deleted) => {
+                        if (deleted && collection === c.id) setCollection('all')
+                        setRevision((r) => r + 1)
+                      }}
+                      onExpired={expire}
+                    />
+                  )}
+                </div>
               ))}
               <Button
                 variant="outline"
@@ -253,6 +347,26 @@ export function LibraryPage() {
                       : collections.find((c) => c.id === collection)?.name}
                 </span>
               </div>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <NativeSelect
+                  aria-label="Browse mode"
+                  value={browseMode}
+                  onChange={(e) => {
+                    setBrowseMode(e.target.value)
+                    setPage(0)
+                  }}
+                >
+                  <NativeSelectOption value="pages">
+                    Numbered pages
+                  </NativeSelectOption>
+                  <NativeSelectOption value="infinite">
+                    Infinite scrolling
+                  </NativeSelectOption>
+                </NativeSelect>
+                <p className="text-sm text-muted-foreground">
+                  {total} items · {totalPages} page{totalPages === 1 ? '' : 's'}
+                </p>
+              </div>
               <Input
                 aria-label="Search saved links"
                 placeholder="Search saved links…"
@@ -283,7 +397,7 @@ export function LibraryPage() {
                     </Button>
                   </AlertDescription>
                 </Alert>
-              ) : loading ? (
+              ) : loading && !(browseMode === 'infinite' && page > 0) ? (
                 <div
                   aria-label="Loading links"
                   aria-busy="true"
@@ -323,27 +437,76 @@ export function LibraryPage() {
                   ))}
                 </div>
               )}
-              {!loading && authenticated && (page > 0 || hasMore) && (
-                <nav
-                  aria-label="Link pages"
-                  className="flex items-center justify-end gap-3"
+              {authenticated && browseMode === 'pages' && (
+                <div className="flex flex-col gap-3">
+                  <p className="text-center text-sm text-muted-foreground">
+                    Page {page + 1} of {totalPages}
+                  </p>
+                  <Pagination aria-label="Library pages">
+                    <PaginationContent className="flex-wrap">
+                      <PaginationItem>
+                        <Button
+                          variant="ghost"
+                          disabled={loading || page === 0}
+                          onClick={() => setPage((p) => p - 1)}
+                        >
+                          Previous
+                        </Button>
+                      </PaginationItem>
+                      {pageNumbers(page + 1, totalPages).map((number, i) => (
+                        <PaginationItem key={`${number}-${i}`}>
+                          {number === 'ellipsis' ? (
+                            <PaginationEllipsis />
+                          ) : (
+                            <Button
+                              type="button"
+                              size="icon"
+                              disabled={loading}
+                              variant={
+                                page + 1 === number ? 'outline' : 'ghost'
+                              }
+                              aria-current={
+                                page + 1 === number ? 'page' : undefined
+                              }
+                              aria-label={`Page ${number}`}
+                              onClick={() => setPage(number - 1)}
+                            >
+                              {number}
+                            </Button>
+                          )}
+                        </PaginationItem>
+                      ))}
+                      <PaginationItem>
+                        <Button
+                          variant="ghost"
+                          disabled={loading || !hasMore}
+                          onClick={() => setPage((p) => p + 1)}
+                        >
+                          Next
+                        </Button>
+                      </PaginationItem>
+                    </PaginationContent>
+                  </Pagination>
+                </div>
+              )}
+              {authenticated && browseMode === 'infinite' && (
+                <div
+                  ref={sentinel}
+                  className="flex flex-col items-center gap-3"
                 >
-                  <Button
-                    variant="outline"
-                    disabled={page === 0}
-                    onClick={() => setPage((p) => p - 1)}
-                  >
-                    Previous
-                  </Button>
-                  <span className="text-sm">Page {page + 1}</span>
-                  <Button
-                    variant="outline"
-                    disabled={!hasMore}
-                    onClick={() => setPage((p) => p + 1)}
-                  >
-                    Next
-                  </Button>
-                </nav>
+                  <p className="text-sm text-muted-foreground">
+                    {items.length} of {total} items loaded
+                  </p>
+                  {hasMore && (
+                    <Button
+                      variant="outline"
+                      disabled={loading || !!error}
+                      onClick={loadMore}
+                    >
+                      {loading ? 'Loading…' : 'Load more'}
+                    </Button>
+                  )}
+                </div>
               )}
             </div>
           </div>
@@ -379,6 +542,9 @@ export function LibraryPage() {
       )}
       {bulkOpen && authenticated && (
         <BulkDialog
+          initialCollectionId={
+            collection !== 'all' && collection !== 'unfiled' ? collection : ''
+          }
           collections={collections}
           onCreated={created}
           onClose={() => setBulkOpen(false)}

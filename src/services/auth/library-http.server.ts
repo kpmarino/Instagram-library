@@ -1,3 +1,7 @@
+import {
+  readCaptureQueue,
+  mutateCaptureQueue,
+} from '../library/capture-queue.server'
 import { createHash, randomBytes } from 'node:crypto'
 import { eq, gt, lt, and } from 'drizzle-orm'
 import { z } from 'zod'
@@ -9,6 +13,7 @@ import { listItems, editItem } from '../library/items.server'
 import { bulkSave } from '../ingestion/bulk-save'
 import {
   createCollection,
+  manageCollection,
   moveItem,
   saveToCollection,
   collectionIdInput,
@@ -147,6 +152,8 @@ export async function handleLibrary(
     if (!session) return json({ error: 'Sign in to continue.' }, 401)
     if (request.method === 'GET') {
       const url = new URL(request.url)
+      if (url.searchParams.get('view') === 'queue')
+        return json(await readCaptureQueue(database))
       const query = z
         .string()
         .max(200)
@@ -166,6 +173,11 @@ export async function handleLibrary(
         .parse(url.searchParams.get('hashtag') ?? '')
       return json(await listItems(database, query, page, collection, hashtag))
     }
+    if (typeof body.action === 'string' && body.action.startsWith('queue-'))
+      return json({
+        saved: true,
+        ...(await mutateCaptureQueue(database, body.action, body.input)),
+      })
     if (body.action === 'logout') {
       await database
         .delete(ownerSessions)
@@ -175,6 +187,10 @@ export async function handleLibrary(
     if (body.action === 'capture') {
       const result = await saveItem(database, body.input)
       return json({ created: result.created }, result.created ? 201 : 200)
+    }
+    if (body.action === 'manage-collection') {
+      await manageCollection(database, body.action, body.input)
+      return json({ saved: true })
     }
     if (body.action === 'create-collection')
       return json(

@@ -1,6 +1,12 @@
-import { eq, sql } from 'drizzle-orm'
+import { eq, sql, and } from 'drizzle-orm'
 import { z } from 'zod'
-import { collections, itemCollections, savedItems } from '../../db/schema'
+import {
+  collections,
+  itemCollections,
+  savedItems,
+  captureJobs,
+  captureQueue,
+} from '../../db/schema'
 import type { getDb } from '../../db/client.server'
 import { saveItem } from '../ingestion/save-item'
 
@@ -74,5 +80,134 @@ export async function saveToCollection(
         .insert(itemCollections)
         .values({ itemId: result.item.id, collectionId })
     return result
+  })
+}
+
+export async function manageCollection(
+  db: ReturnType<typeof getDb>,
+  action: string,
+  raw: unknown,
+) {
+  const input = z
+    .discriminatedUnion('kind', [
+      z
+        .object({
+          kind: z.literal('rename'),
+          id: z.uuid(),
+          name: z.string().trim().min(1).max(80),
+        })
+        .strict(),
+      z
+        .object({ kind: z.literal('pin'), id: z.uuid(), pinned: z.boolean() })
+        .strict(),
+      z.object({ kind: z.literal('delete'), id: z.uuid() }).strict(),
+      z
+        .object({
+          kind: z.literal('move'),
+          id: z.uuid(),
+          destinationId: z.uuid().nullable(),
+        })
+        .strict(),
+    ])
+    .parse(raw)
+  if (action !== 'manage-collection')
+    throw new LibraryInputError('Unknown collection action.')
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(741922)`)
+    await tx.execute(sql`select pg_advisory_xact_lock(741921)`)
+    const [folder] = await tx
+      .select()
+      .from(collections)
+      .where(eq(collections.id, input.id))
+      .for('key share')
+    if (!folder) throw new LibraryInputError('Collection no longer exists.')
+    if (input.kind === 'rename') {
+      const [duplicate] = await tx
+        .select()
+        .from(collections)
+        .where(
+          sql`lower(${collections.name}) = lower(${input.name}) and ${collections.id} <> ${input.id}::uuid`,
+        )
+        .limit(1)
+      if (duplicate)
+        throw new LibraryInputError(
+          'A collection with this name already exists.',
+        )
+      await tx
+        .update(collections)
+        .set({ name: input.name })
+        .where(eq(collections.id, input.id))
+    } else if (input.kind === 'pin')
+      await tx
+        .update(collections)
+        .set({ pinned: input.pinned })
+        .where(eq(collections.id, input.id))
+    else if (input.kind === 'delete') {
+      const jobs = await tx
+        .select()
+        .from(captureJobs)
+        .where(
+          and(
+            eq(captureJobs.scope, input.id),
+            sql`${captureJobs.status} IN ('queued','active')`,
+          ),
+        )
+        .for('update')
+      const active = jobs.find((j) => j.status === 'active')
+      if (active) {
+        await tx.insert(captureQueue).values({ id: 1 }).onConflictDoNothing()
+        await tx
+          .update(captureQueue)
+          .set({
+            nextCollectionAt: new Date(
+              Date.now() + active.cooldownMinutes * 60000,
+            ),
+          })
+          .where(eq(captureQueue.id, 1))
+      }
+      await tx
+        .update(captureJobs)
+        .set({ status: 'cancelled', finishedAt: new Date() })
+        .where(
+          and(
+            eq(captureJobs.scope, input.id),
+            sql`${captureJobs.status} IN ('queued','active')`,
+          ),
+        )
+      // The collection FK cascades membership rows only, never saved items/assets.
+      await tx.delete(collections).where(eq(collections.id, input.id))
+    } else {
+      if (input.destinationId === input.id)
+        throw new LibraryInputError('Choose a different destination.')
+      if (input.destinationId) {
+        const [target] = await tx
+          .select()
+          .from(collections)
+          .where(eq(collections.id, input.destinationId))
+          .for('key share')
+        if (!target)
+          throw new LibraryInputError(
+            'Destination collection no longer exists.',
+          )
+      }
+      // Replace filing for each member; stable lock order also matches item moves.
+      const members = await tx
+        .select({ id: savedItems.id })
+        .from(savedItems)
+        .where(
+          sql`exists(select 1 from item_collections where item_id = ${savedItems.id} and collection_id = ${input.id}::uuid)`,
+        )
+        .orderBy(savedItems.id)
+        .for('update')
+      for (const item of members) {
+        await tx
+          .delete(itemCollections)
+          .where(eq(itemCollections.itemId, item.id))
+        if (input.destinationId)
+          await tx
+            .insert(itemCollections)
+            .values({ itemId: item.id, collectionId: input.destinationId })
+      }
+    }
   })
 }

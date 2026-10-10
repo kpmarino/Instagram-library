@@ -13,7 +13,7 @@ External capture / future Apple Shortcut
   -> ingestion service
   -> Drizzle -> PostgreSQL
 
-Future archive worker -> S3-compatible storage
+Explicitly started public-preview worker -> S3-compatible storage
                      -> asset metadata in PostgreSQL
 ```
 
@@ -37,14 +37,20 @@ Session and origin checks gate the internal library endpoint. Route files delega
 
 The authenticated media route delegates to the media service, which validates supplied files, takes a shared PostgreSQL transaction advisory lock and writes objects sequentially through the server-only S3 SDK. Existing archived_assets metadata carries stable bucket/key, SHA-256 and order; binaries stay outside PostgreSQL. Authenticated streaming supports video byte ranges. No schema migration was required for this phase.
 
-The local provider is SeaweedFS through an optional Compose profile, not a production storage selection. User metadata is untouched. Object and metadata commits are not atomic; deterministic keys allow retries, while orphan cleanup remains deferred. No Instagram fetching, cookie reuse, random-delay scheduling or Saved-collection feed was added. See the [media contract](../reference/reference-media-capture.md) and [acquisition research](../../about-this-repo/planning/14_INSTAGRAM_ACQUISITION_OPTIONS.md).
+The local provider is SeaweedFS through an optional Compose profile, not a production storage selection. User metadata is untouched. Object and metadata commits are not atomic; deterministic keys allow retries, while orphan cleanup remains deferred. Explicitly queued public previews are now fetched by a separate worker; cookie reuse, disguised/random-delay activity and Saved-collection feeds remain absent. See the [media contract](../reference/reference-media-capture.md) and [acquisition research](../../about-this-repo/planning/14_INSTAGRAM_ACQUISITION_OPTIONS.md).
 
 ## Source Metadata from the Browser Test
 
-The single-post test imports browser-selected creator/caption and capture provenance through a validated multipart sourceInfo field. It matches the saved Instagram post identity, preserves owner fields, and records visible-only completeness as partial. Existing creator/caption/sourceMetadata columns are reused without a migration. Private image previews and source-text search support local browsing; automatic acquisition and unsaving remain unimplemented.
+The single-post test imports browser-selected creator/caption and capture provenance through a validated multipart sourceInfo field. It matches the saved Instagram post identity, preserves owner fields, and records visible-only completeness as partial. Existing creator/caption/sourceMetadata columns are reused without a migration. Private image previews and source-text search support local browsing; public-preview acquisition is now implemented separately; unsaving remains unimplemented.
 
 ## Photo Library Organization
 
 The library service queries local collection memberships and derives caption hashtag facets in PostgreSQL. Collection mutations live in a separate server service. An explicit move locks the item and replaces its memberships in a transaction. Bulk ingestion adds a membership only when the canonical item was newly created, in the same per-item transaction. Existing duplicates are read without altering their filing or metadata. Collection-name creation uses a transaction advisory lock to reject case-insensitive application collisions.
 
 The browser composes shadcn Card, HoverCard and NativeSelect into a photo grid, collection navigation and bulk picker. The hover surface shares its details content with the accessible media dialog. Cards load only private archived images. Local organization neither contacts Instagram nor modifies its Saved collections. These behaviors reuse the existing schema and migrations.
+
+## Queue and Collection Lifecycle
+
+The [queue service](../reference/reference-capture-queue.md) owns snapshots and durable cooldown/state transitions outside routes. A separately running worker holds a process advisory lock and shares the media transaction lock with manual uploads. It commits successful files before globally pausing on partial capture failure. PostgreSQL state survives process restarts; S3 credentials never enter browser bundles.
+
+Collection management shares the queue control lock when cancelling jobs, and a collection-name lock for collision checks. Member item locks serialize placement changes. Numbered and infinite browsing share the same filtered query/count contract; infinite mode appends deduplicated local cards.

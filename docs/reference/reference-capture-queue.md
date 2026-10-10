@@ -1,0 +1,49 @@
+# Capture Queue Reference
+
+## Scope and Completeness
+
+The owner explicitly starts unattended capture for All items, Unfiled or a named collection. URL ingestion alone performs no source requests. A separate `npm run capture:worker` process downloads exposed metadata and media from selected public Instagram post pages. It does not access logged-in accounts, private APIs, Saved feeds or complete carousel data. Each post remains one SavedItem. Public preview capture remains partial; inspect the original before deleting its Instagram save.
+
+The connector sends no account credentials or cookies, uses an explicit personal-archive user agent and validates post identity, redirects and Instagram/CDN HTTPS hosts. It reads Open Graph metadata, then downloads exposed files sequentially. A logical post operation can involve several HTTP requests. No human simulation, random timing, proxy rotation or restriction bypass is implemented. Pauses limit activity; they cannot guarantee permission or prevent restrictions.
+
+## Durable Queue
+
+Migration 0002 adds `capture_queue`, `capture_jobs` and `capture_job_items`. Jobs snapshot up to 250 currently non-archived items in the selected scope; at most 100 queued/active jobs are permitted. Adding later links requires another Start capture after the current job completes. Duplicate open scopes return the existing job. Jobs run FIFO, with at most one active job enforced by a database index.
+
+The singleton control row stores pause state, stop reason and next eligible collection/post timestamps. Job states are queued, active, completed and cancelled. Per-post states are queued, awaiting_capture, captured and skipped. Awaiting capture is the worker's durable in-flight claim; an explicit resume retries that post with checksum deduplication.
+
+Posts have a minimum one-minute gap after completion. Collection gaps are selectable from 10–30 minutes; the UI offers 10, 20 (default) and 30. The gap starts when the current collection finishes or its active job is cancelled, rather than when it was queued. Restarting the worker preserves timestamps and progress.
+
+A process-lifetime PostgreSQL advisory lock permits one worker. Source/storage capture shares a transaction advisory lock with manual uploads, so another upload cannot overlap a source operation. The worker polls only the local database every ten seconds while idle. A running operation may finish after Pause. Access denial, rate limits, login requirements, challenges, source validation or storage failure pause the entire queue. No automatic source retry occurs; Resume is an explicit owner action after review. Successful assets from a partial source/storage failure remain usable.
+
+## Internal API
+
+Authenticated `GET /api/library?view=queue` returns control, up to 100 jobs (pending first), the current post, server time and mode `unattended-public`. Mutating JSON `POST /api/library` actions require the same Origin and existing 32 KiB body limit:
+
+| Action                        | Payload                                                              |
+| ----------------------------- | -------------------------------------------------------------------- |
+| `queue-capture`               | `input: {scope: "all" or "unfiled" or UUID, cooldownMinutes: 10–30}` |
+| `queue-pause`, `queue-resume` | No input                                                             |
+| `queue-cancel`                | `input: {id}`                                                        |
+| `queue-next`                  | No input; advances only when eligible                                |
+| `queue-finish-post`           | `input: {jobId, itemId, outcome: "captured" or "skipped"}`           |
+| `queue-block`                 | `input: {reason, detail?}`; bounded supported stop reason            |
+
+The UI queues, pauses, resumes and cancels. The worker claims/finishes posts. A captured outcome requires stored media. Queue controls serialize under a transaction advisory lock.
+
+## Operation and Resources
+
+Start PostgreSQL and private S3 storage, apply migrations, then run the app and worker in separate terminals from the same configured worktree:
+
+```bash
+npm run db:up
+npm run media:up
+npm run db:migrate
+npm run dev
+# In another terminal:
+npm run capture:worker
+```
+
+The worker must remain running and the computer awake. This is a local process, with no operating-system service or cloud deployment configured. It uses the existing server-only database/S3 environment variables. An empty queue causes no Instagram requests.
+
+Each operation has a two-minute source/storage deadline. HTML is bounded to 3 MiB; media to 64 MiB per file and 128 MiB total. At most 20 archived assets belong to an item. SHA-256 deduplicates bytes; private S3 keys are deterministic. Database/storage failure can leave unreferenced objects, as described in [Media Capture](reference-media-capture.md). Owner titles, notes, save dates and memberships survive capture; existing creator/caption are preserved. Object cleanup remains deferred.

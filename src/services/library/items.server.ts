@@ -65,16 +65,21 @@ export async function listItems(
     .orderBy(desc(savedItems.savedAt), desc(savedItems.id))
     .limit(26)
     .offset(page * 25)
+  const [matching] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(savedItems)
+    .where(where)
   const folders = await db
     .select({
       id: collections.id,
       name: collections.name,
+      pinned: collections.pinned,
       count: sql<number>`count(${itemCollections.itemId})::int`,
     })
     .from(collections)
     .leftJoin(itemCollections, eq(collections.id, itemCollections.collectionId))
     .groupBy(collections.id)
-    .orderBy(collections.name)
+    .orderBy(desc(collections.pinned), collections.name)
   const [totals] = await db
     .select({
       all: sql<number>`count(*)::int`,
@@ -91,6 +96,8 @@ export async function listItems(
   return {
     items: rows.slice(0, 25),
     hasMore: rows.length > 25,
+    total: matching.count,
+    totalPages: Math.max(1, Math.ceil(matching.count / 25)),
     collections: folders,
     hashtags: facets,
     totals,
