@@ -5,7 +5,7 @@
 From the UI implementation worktree:
 
 ```bash
-cd /Users/KevinM/Projects/instagram-library/.worktrees/media-capture
+cd /Users/KevinM/Projects/instagram-library/.worktrees/instagram-post-test
 npm ci
 npm run local:setup
 npm run auth:setup
@@ -53,3 +53,7 @@ AI extraction takes place in your own external tool. The app does not access tha
 Run `npm run media:setup` and `npm run media:up` in the media implementation worktree, then restart the dev server. Choose Media beside a saved post, select its images/videos, and adjust the upload order with Up/Down. Choose Attach media. New files append to that same post; duplicate bytes are kept once.
 
 Enter the total number of files only if you checked the entire original post. Without this confirmation the archive remains partial. Images display in order and videos have playback controls. Back to library closes the viewer. This flow makes no Instagram requests; it requires files you supply. See [Media Reference](../reference/reference-media-capture.md) for supported formats and limits.
+
+## View the Tested Instagram Capture
+
+The saved `swaggy_nailbox` post with ID `DdpyCRfAWhg` now has one archived image and its observed creator/caption. Search that post ID or creator and choose Media. The preview and image are served from local archive storage. Choose Open original on Instagram to inspect the post or manually remove its save there; the library does not unsave posts. This capture is partial, so check the full original post before relying on it as a complete backup.

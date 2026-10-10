@@ -10,6 +10,7 @@ import {
   MAX_FILE_BYTES,
   mediaType,
 } from '../../domain/media/files'
+import { parseBrowserSourceInfo } from '../../domain/media/source-info'
 import type { MediaStore } from './storage.server'
 const json = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
@@ -142,6 +143,22 @@ export async function handleMedia(
         files.some((f) => typeof f === 'string')
       )
         throw new InputError('Choose 1–20 media files.')
+      let sourceInfo: ReturnType<typeof parseBrowserSourceInfo> | undefined
+      const rawInfo = form.get('sourceInfo')
+      if (rawInfo) {
+        try {
+          if (typeof rawInfo !== 'string' || rawInfo.length > 30000)
+            throw new Error('Invalid captured details.')
+          sourceInfo = parseBrowserSourceInfo(
+            JSON.parse(rawInfo),
+            item.canonicalUrl,
+          )
+        } catch {
+          throw new InputError(
+            'Captured details are invalid or belong to another Instagram post.',
+          )
+        }
+      }
       const expectedRaw = form.get('expectedCount')
       const expectedCount = expectedRaw
         ? z.coerce.number().int().min(1).max(MAX_ASSETS).parse(expectedRaw)
@@ -213,18 +230,41 @@ export async function handleMedia(
         hashes.add(entry.hash)
         saved++
       }
-      const status = failed
+      const status = sourceInfo
         ? hashes.size
           ? 'partial'
           : 'failed'
-        : expectedCount !== null && hashes.size === expectedCount
-          ? 'archived'
-          : item.archiveStatus === 'archived' && saved === 0
+        : failed
+          ? hashes.size
+            ? 'partial'
+            : 'failed'
+          : expectedCount !== null && hashes.size === expectedCount
             ? 'archived'
-            : 'partial'
+            : item.archiveStatus === 'archived' && saved === 0
+              ? 'archived'
+              : 'partial'
       await tx
         .update(savedItems)
-        .set({ archiveStatus: status })
+        .set({
+          archiveStatus: status,
+          ...(sourceInfo
+            ? {
+                source: 'instagram',
+                sourceId: sourceInfo.sourceId,
+                creator: sourceInfo.creator,
+                caption: sourceInfo.caption,
+                sourceMetadata: {
+                  ...item.sourceMetadata,
+                  browserCapture: {
+                    capturedAt: sourceInfo.capturedAt,
+                    method: sourceInfo.method,
+                    completeness: sourceInfo.completeness,
+                    restriction: sourceInfo.restriction,
+                  },
+                },
+              }
+            : {}),
+        })
         .where(eq(savedItems.id, itemId))
       return json({ saved, duplicate, failed, status, assetCount: hashes.size })
     })

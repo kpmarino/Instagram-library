@@ -93,6 +93,18 @@ export function MediaDialog({
             contacted.
           </DialogDescription>
         </DialogHeader>
+        {item.creator && <p className="text-sm font-medium">@{item.creator}</p>}
+        {item.caption && (
+          <p className="whitespace-pre-wrap text-sm">{item.caption}</p>
+        )}
+        <a
+          href={item.canonicalUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-sm underline underline-offset-4"
+        >
+          Open original on Instagram
+        </a>
         {error && (
           <Alert variant="destructive">
             <AlertDescription>

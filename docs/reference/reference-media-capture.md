@@ -2,7 +2,7 @@
 
 ## Implemented Acquisition Path
 
-The Media action on a saved item attaches owner-selected local files to that item and displays its ordered images/videos. It does not download Instagram posts, call Instagram APIs, use account cookies, crawl collections or schedule captures. Bulk paste remains URL-only.
+The Media action on a saved item attaches owner-selected local files to that item and displays its ordered images/videos. The web application does not automatically download Instagram posts, call Instagram APIs, use account cookies, crawl collections or schedule captures. A separately authorized browser-assisted test captured one visible Instagram image and its source details; the import path is documented below. Bulk paste remains URL-only.
 
 One explicit submission is one logical capture, accepting several files in a single multipart request. S3 writes happen sequentially. A PostgreSQL transaction advisory lock, shared by all application processes using the same database, permits one capture at a time. A competing request receives 409; it is not queued or automatically retried.
 
@@ -59,3 +59,11 @@ These are development settings, not a production provider decision. Production n
 ```bash
 node --env-file=.env --import tsx scripts/smoke-media.ts
 ```
+
+## Browser-Selected Source Details
+
+Multipart uploads may include a `sourceInfo` JSON string with `url`, `creator`, `caption`, ISO `capturedAt`, `method: "browser-selected"`, `completeness: "visible-only"` and optional `restriction: "none" | "sign-in-prompt"`. The validator accepts Instagram post/reel/TV URLs with or without a username prefix and requires the captured post ID to match the saved item. Unknown fields, credentials, foreign hosts and claims of complete capture are rejected.
+
+Source creator/caption and capture provenance are stored separately from owner title/notes. Source imports remain partial regardless of expectedCount because full post completeness was not verified. No publication date is inferred from comment timestamps. The library displays a private archived image preview, creator and caption, and search includes source creator/caption. The viewer links back to the original source. There is no automatic unsave action.
+
+Current limitation: a browser agent downloaded the displayed image and passed its file and observed metadata to this endpoint for the single-post test. A user-operated browser handoff/extension and automatic post capture button are not yet implemented. This test is evidence of capture feasibility, not a completed collection importer.

@@ -41,3 +41,7 @@ Choose among user-supplied files, official API media from a managed professional
 ## Review State
 
 This is AI research and implementation guidance pending human review. It records verified limits and uncertainty rather than authorizing source automation, claiming current terms permit it, or promising no account restrictions.
+
+## Authorized Single-Post Browser Test
+
+Kevin clarified that the goal is browsing captured collections locally and then opening Instagram to manually remove saves. He authorized normal Instagram browser access and asked to test at least one saved link. One public saved post was opened in the in-app browser; its visible image, creator and caption were imported to that existing item. A sign-in prompt was observed; source browsing stopped and completeness remains visible-only/partial. No cookies were extracted, no private APIs were called and no Save/Unsave control was used. A repeatable browser handoff and full carousel/video traversal remain unfinished. The original requirement to stop at restrictions remains in force.

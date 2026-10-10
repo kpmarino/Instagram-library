@@ -38,3 +38,7 @@ Session and origin checks gate the internal library endpoint. Route files delega
 The authenticated media route delegates to the media service, which validates supplied files, takes a shared PostgreSQL transaction advisory lock and writes objects sequentially through the server-only S3 SDK. Existing archived_assets metadata carries stable bucket/key, SHA-256 and order; binaries stay outside PostgreSQL. Authenticated streaming supports video byte ranges. No schema migration was required for this phase.
 
 The local provider is SeaweedFS through an optional Compose profile, not a production storage selection. User metadata is untouched. Object and metadata commits are not atomic; deterministic keys allow retries, while orphan cleanup remains deferred. No Instagram fetching, cookie reuse, random-delay scheduling or Saved-collection feed was added. See the [media contract](../reference/reference-media-capture.md) and [acquisition research](../../about-this-repo/planning/14_INSTAGRAM_ACQUISITION_OPTIONS.md).
+
+## Source Metadata from the Browser Test
+
+The single-post test imports browser-selected creator/caption and capture provenance through a validated multipart sourceInfo field. It matches the saved Instagram post identity, preserves owner fields, and records visible-only completeness as partial. Existing creator/caption/sourceMetadata columns are reused without a migration. Private image previews and source-text search support local browsing; automatic acquisition and unsaving remain unimplemented.

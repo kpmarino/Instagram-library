@@ -97,6 +97,32 @@ export function LibraryPage() {
       month: 'short',
       day: 'numeric',
     })
+  const post = (item: LinkItem) => (
+    <div className="flex flex-col gap-2">
+      {item.previewAssetId && (
+        <img
+          src={`/api/media?asset=${item.previewAssetId}`}
+          alt={`Archived preview of ${item.creator || item.title || 'saved post'}`}
+          loading="lazy"
+          className="max-h-48 w-full rounded-lg object-contain"
+        />
+      )}
+      <p className="font-medium">
+        {item.title || (item.creator ? `@${item.creator}` : 'Untitled link')}
+      </p>
+      {item.title && item.creator && (
+        <p className="text-sm text-muted-foreground">@{item.creator}</p>
+      )}
+      {item.caption && (
+        <p className="line-clamp-3 text-sm text-muted-foreground">
+          {item.caption}
+        </p>
+      )}
+      {item.previewAssetId && item.archiveStatus === 'partial' && (
+        <p className="text-sm text-muted-foreground">Partial capture</p>
+      )}
+    </div>
+  )
   const edit = (item: LinkItem) => (
     <div className="flex gap-2">
       <Button
@@ -271,7 +297,7 @@ export function LibraryPage() {
                     {items.map((item) => (
                       <TableRow key={item.id}>
                         <TableCell className="max-w-60 whitespace-normal font-medium break-words">
-                          {item.title || 'Untitled link'}
+                          {post(item)}
                         </TableCell>
                         <TableCell className="max-w-64 whitespace-normal break-all">
                           <a
@@ -302,9 +328,7 @@ export function LibraryPage() {
                     className="flex flex-col gap-2 rounded-lg border p-4"
                   >
                     <div className="flex items-start justify-between gap-4">
-                      <h2 className="min-w-0 break-words font-medium">
-                        {item.title || 'Untitled link'}
-                      </h2>
+                      <div className="min-w-0 break-words">{post(item)}</div>
                       {edit(item)}
                     </div>
                     <a

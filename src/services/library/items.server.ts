@@ -1,4 +1,4 @@
-import { desc, eq, or, ilike } from 'drizzle-orm'
+import { desc, eq, or, ilike, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { savedItems } from '../../db/schema'
 import type { getDb } from '../../db/client.server'
@@ -21,6 +21,8 @@ export async function listItems(
         ilike(savedItems.title, pattern),
         ilike(savedItems.notes, pattern),
         ilike(savedItems.canonicalUrl, pattern),
+        ilike(savedItems.creator, pattern),
+        ilike(savedItems.caption, pattern),
       )
     : undefined
   const rows = await db
@@ -30,6 +32,12 @@ export async function listItems(
       title: savedItems.title,
       notes: savedItems.notes,
       savedAt: savedItems.savedAt,
+      creator: savedItems.creator,
+      caption: savedItems.caption,
+      archiveStatus: savedItems.archiveStatus,
+      previewAssetId: sql<
+        string | null
+      >`(select id from archived_assets where item_id = saved_items.id and mime_type like 'image/%' order by position, id limit 1)`,
     })
     .from(savedItems)
     .where(where)

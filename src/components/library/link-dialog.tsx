@@ -19,6 +19,10 @@ export type LinkItem = {
   title: string | null
   notes: string | null
   canonicalUrl: string
+  creator?: string | null
+  caption?: string | null
+  archiveStatus?: string
+  previewAssetId?: string | null
   savedAt: string
 }
 export function LinkDialog({

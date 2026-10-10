@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import * as schema from '../src/db/schema'
 import type { getDb } from '../src/db/client.server'
+import { listItems } from '../src/services/library/items.server'
 import { handleMedia } from '../src/services/media/http.server'
 import { mediaType } from '../src/domain/media/files'
 import type { MediaStore } from '../src/services/media/storage.server'
@@ -192,4 +193,73 @@ it('rejects oversized bodies before multipart parsing', async () => {
     duplex: 'half',
   } as RequestInit)
   expect((await handle(request)).status).toBe(413)
+})
+it('imports matching source details without editing owner metadata and remains partial', async () => {
+  const request = req([png], '2')
+  const body = await request.formData()
+  body.set(
+    'sourceInfo',
+    JSON.stringify({
+      url: 'https://www.instagram.com/creator/p/MediaTest/',
+      creator: 'creator',
+      caption: 'Captured caption',
+      capturedAt: new Date().toISOString(),
+      method: 'browser-selected',
+      completeness: 'visible-only',
+      restriction: 'sign-in-prompt',
+    }),
+  )
+  const response = await handle(
+    new Request(request.url, {
+      method: 'POST',
+      headers: { origin, cookie: `library_session=${token}` },
+      body,
+    }),
+  )
+  expect(response.status).toBe(200)
+  expect((await response.json()).status).toBe('partial')
+  const [item] = await db
+    .select()
+    .from(schema.savedItems)
+    .where(eq(schema.savedItems.id, itemId))
+  expect(item.creator).toBe('creator')
+  expect(item.caption).toBe('Captured caption')
+  expect(item.title).toBe('Preserve me')
+  expect(item.notes).toBe('Keep these notes')
+})
+it('rejects metadata from another post before any storage writes', async () => {
+  const before = puts
+  const request = req([png])
+  const body = await request.formData()
+  body.set(
+    'sourceInfo',
+    JSON.stringify({
+      url: 'https://instagram.com/p/Other/',
+      creator: 'creator',
+      caption: 'Wrong post',
+      capturedAt: new Date().toISOString(),
+      method: 'browser-selected',
+      completeness: 'visible-only',
+    }),
+  )
+  expect(
+    (
+      await handle(
+        new Request(request.url, {
+          method: 'POST',
+          headers: { origin, cookie: `library_session=${token}` },
+          body,
+        }),
+      )
+    ).status,
+  ).toBe(400)
+  expect(puts).toBe(before)
+})
+
+it('lists captured previews and searches source captions without changing owner fields', async () => {
+  const result = await listItems(database, 'Captured caption', 0)
+  expect(result.items).toHaveLength(1)
+  const listing = await (await handle(req())).json()
+  expect(result.items[0].previewAssetId).toBe(listing.assets[0].id)
+  expect(result.items[0].creator).toBe('creator')
 })
