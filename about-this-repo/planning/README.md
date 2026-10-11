@@ -40,3 +40,5 @@ Planning records intent and decisions; technical references record implemented b
 - [18 Instagram Video Review](18_INSTAGRAM_VIDEO_REVIEW.md): analysis and options only; implementation awaits review.
 
 - [ADR 006: Color Workspace](ADR-006-color-workspace.md) — implementation decision; pending human review.
+
+- [Library UI and Color Sets](19_LIBRARY_UI_AND_COLOR_SETS.md) — user-directed refinement and website import boundary.

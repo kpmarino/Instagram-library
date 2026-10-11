@@ -1,4 +1,13 @@
-import { SettingsPanel } from './settings-panel'
+import { MoreHorizontal } from 'lucide-react'
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+} from '@/components/ui/dropdown-menu'
+import { AccountNavigation } from './account-navigation'
 import { ColorPanel } from './color-panel'
 import { BulkEditDialog } from './bulk-edit-dialog'
 import { pageNumbers } from '@/domain/items/pagination'
@@ -207,45 +216,26 @@ export function LibraryPage() {
     return () => observer.disconnect()
   }, [browseMode, hasMore, loading, authenticated, error, page])
   return (
-    <main className="mx-auto flex max-w-6xl flex-col gap-8 px-5 py-8 sm:px-10 sm:py-10">
-      <header className="flex flex-wrap items-center justify-between gap-4">
+    <main className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-8 sm:px-10 sm:py-10">
+      <header className="flex flex-nowrap items-center justify-between gap-3">
         <p className="text-xl font-semibold tracking-tight sm:text-2xl">
           Personal Library
         </p>
         {authenticated && (
-          <nav aria-label="Main navigation" className="flex items-center gap-2">
-            <Button variant="secondary" onClick={viewLibrary}>
-              Library
-            </Button>
-            <SettingsPanel onRestored={() => setRevision((x) => x + 1)} />
-            <Button
-              variant="outline"
-              onClick={() => {
-                setMatchImage(undefined)
-                setColorOpen(true)
-              }}
-            >
-              Colors
-            </Button>
-            <Button
-              variant="outline"
-              disabled={signingOut}
-              onClick={async () => {
-                setSigningOut(true)
-                try {
-                  await libraryRequest('', { action: 'logout' })
-                  expire()
-                } catch (e) {
-                  if (e instanceof ApiError && e.status === 401) expire()
-                  else setError('Unable to sign out. Try again.')
-                } finally {
-                  setSigningOut(false)
-                }
-              }}
-            >
-              Sign out
-            </Button>
-          </nav>
+          <AccountNavigation
+            onSignOut={async () => {
+              if (signingOut) return
+              setSigningOut(true)
+              try {
+                await libraryRequest('', { action: 'logout' })
+                expire()
+              } catch {
+                setError('Unable to sign out. Try again.')
+              } finally {
+                setSigningOut(false)
+              }
+            }}
+          />
         )}
       </header>
       <Separator />
@@ -299,19 +289,26 @@ export function LibraryPage() {
             </div>
           </div>
           {authenticated && (
-            <CaptureQueue
-              scope={collection}
-              name={
-                collection === 'all'
-                  ? 'All items'
-                  : collection === 'unfiled'
-                    ? 'Unfiled'
-                    : collections.find((c) => c.id === collection)?.name ||
-                      'Collection'
-              }
-              onExpired={expire}
-              onCaptured={() => setRevision((r) => r + 1)}
-            />
+            <details className="rounded-lg border px-4 py-3">
+              <summary className="cursor-pointer text-sm font-medium">
+                Media capture queue
+              </summary>
+              <div className="mt-3">
+                <CaptureQueue
+                  scope={collection}
+                  name={
+                    collection === 'all'
+                      ? 'All items'
+                      : collection === 'unfiled'
+                        ? 'Unfiled'
+                        : collections.find((c) => c.id === collection)?.name ||
+                          'Collection'
+                  }
+                  onExpired={expire}
+                  onCaptured={() => setRevision((r) => r + 1)}
+                />
+              </div>
+            </details>
           )}
           <div className="grid gap-6 md:grid-cols-[12rem_1fr]">
             <aside className="flex flex-col gap-3" aria-label="Collections">
@@ -334,7 +331,7 @@ export function LibraryPage() {
                     }}
                   >
                     <span className="truncate">
-                      {'favorite' in c && c.favorite ? '★ ' : ''}
+                      {'favorite' in c && c.favorite ? '♡ ' : ''}
                       {'pinned' in c && c.pinned ? '📌 ' : ''}
                       {c.name}
                     </span>
@@ -365,9 +362,27 @@ export function LibraryPage() {
                 New collection
               </Button>
             </aside>
-            <div className="flex min-w-0 flex-col gap-6">
-              <div className="flex flex-wrap items-center gap-3">
+            <div className="flex min-w-0 flex-col gap-4">
+              <Input
+                aria-label="Search saved links"
+                placeholder="Search saved links…"
+                type="search"
+                maxLength={200}
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value)
+                  setPage(0)
+                  setNotice('')
+                }}
+                disabled={!authenticated}
+              />
+              <div
+                role="region"
+                aria-label="Library filters"
+                className="flex flex-nowrap items-center gap-2 overflow-x-auto pb-1"
+              >
                 <NativeSelect
+                  className="w-40 shrink-0"
                   aria-label="Filter by hashtag"
                   value={hashtag}
                   onChange={(e) => {
@@ -383,36 +398,8 @@ export function LibraryPage() {
                     </NativeSelectOption>
                   ))}
                 </NativeSelect>
-                <span className="text-sm text-muted-foreground">
-                  {collection === 'all'
-                    ? 'All items'
-                    : collection === 'unfiled'
-                      ? 'Unfiled'
-                      : collections.find((c) => c.id === collection)?.name}
-                </span>
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-3">
                 <NativeSelect
-                  aria-label="Browse mode"
-                  value={browseMode}
-                  onChange={(e) => {
-                    setBrowseMode(e.target.value)
-                    setPage(0)
-                  }}
-                >
-                  <NativeSelectOption value="pages">
-                    Numbered pages
-                  </NativeSelectOption>
-                  <NativeSelectOption value="infinite">
-                    Infinite scrolling
-                  </NativeSelectOption>
-                </NativeSelect>
-                <p className="text-sm text-muted-foreground">
-                  {total} items · {totalPages} page{totalPages === 1 ? '' : 's'}
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-3">
-                <NativeSelect
+                  className="w-28 shrink-0"
                   aria-label="Filter item status"
                   value={filter}
                   onChange={(e) => {
@@ -428,12 +415,16 @@ export function LibraryPage() {
                 </NativeSelect>
                 <Button
                   variant="outline"
+                  className="shrink-0"
+                  disabled={loading || !authenticated}
                   onClick={() => setSelected(items.map((x) => x.id))}
                 >
-                  Select loaded
+                  Select
                 </Button>
                 <Button
                   variant="outline"
+                  className="shrink-0"
+                  disabled={loading || !authenticated}
                   onClick={async () => {
                     try {
                       const x = await libraryRequest(
@@ -445,52 +436,84 @@ export function LibraryPage() {
                     }
                   }}
                 >
-                  Select all matching
+                  Select all
                 </Button>
-                <Button variant="ghost" onClick={() => setSelected([])}>
+                <Button
+                  variant="ghost"
+                  className="shrink-0"
+                  onClick={() => setSelected([])}
+                >
                   Clear selection
                 </Button>
-              </div>
-              {!!selected.length && (
-                <div
-                  className="flex flex-wrap items-center gap-3"
-                  role="region"
-                  aria-label="Selected items"
+                <span
+                  className="min-w-16 shrink-0 text-xs text-muted-foreground"
+                  aria-live="polite"
                 >
-                  <span>{selected.length} selected</span>
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      setMatchImage(undefined)
-                      setColorOpen(true)
-                    }}
+                  {selected.length ? `${selected.length} selected` : ''}
+                </span>
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        disabled={!selected.length}
+                        aria-label={`Selected item actions (${selected.length})`}
+                        className="shrink-0"
+                      />
+                    }
                   >
-                    Color match selected
-                  </Button>
-                  {(['move', 'edit', 'trash'] as const).map((x) => (
-                    <Button
-                      key={x}
-                      variant="outline"
-                      onClick={() => setBulkKind(x)}
-                    >
-                      {x === 'trash' ? 'Delete selected' : `${x} selected`}
-                    </Button>
-                  ))}
-                </div>
-              )}
-              <Input
-                aria-label="Search saved links"
-                placeholder="Search saved links…"
-                type="search"
-                maxLength={200}
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value)
-                  setPage(0)
-                  setNotice('')
-                }}
-                disabled={!authenticated}
-              />
+                    <MoreHorizontal />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-48">
+                    <DropdownMenuGroup>
+                      <DropdownMenuLabel>
+                        {selected.length} selected
+                      </DropdownMenuLabel>
+                      <DropdownMenuItem
+                        onClick={() => {
+                          setMatchImage(undefined)
+                          setColorOpen(true)
+                        }}
+                      >
+                        Color match selected
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => setBulkKind('move')}>
+                        Move selected
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => setBulkKind('edit')}>
+                        Edit selected
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        variant="destructive"
+                        onClick={() => setBulkKind('trash')}
+                      >
+                        Move selected to Trash
+                      </DropdownMenuItem>
+                    </DropdownMenuGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm text-muted-foreground">
+                  {total} items
+                </span>
+                <NativeSelect
+                  aria-label="Browse mode"
+                  value={browseMode}
+                  onChange={(e) => {
+                    setBrowseMode(e.target.value)
+                    setPage(0)
+                  }}
+                >
+                  <NativeSelectOption value="pages">
+                    Numbered pages
+                  </NativeSelectOption>
+                  <NativeSelectOption value="infinite">
+                    Infinite scrolling
+                  </NativeSelectOption>
+                </NativeSelect>
+              </div>
               {notice && (
                 <p role="status" className="text-sm text-muted-foreground">
                   {notice}

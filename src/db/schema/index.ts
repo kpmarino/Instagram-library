@@ -152,6 +152,7 @@ export const captureQueue = pgTable(
   'capture_queue',
   {
     id: integer('id').primaryKey().default(1),
+    ownerName: text('owner_name').notNull().default('Owner'),
     paused: integer('paused').notNull().default(0),
     stopReason: text('stop_reason'),
     nextCollectionAt: timestamp('next_collection_at', { withTimezone: true }),
@@ -212,10 +213,19 @@ export const captureJobItems = pgTable(
   ],
 )
 
+export const colorSets = pgTable('color_sets', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull().unique(),
+  brand: text('brand').notNull().default(''),
+  sourceUrl: text('source_url'),
+  createdAt: createdAt(),
+})
 export const colorSwatches = pgTable(
   'color_swatches',
   {
     id: uuid('id').primaryKey().defaultRandom(),
+    colorSetId: uuid('color_set_id').references(() => colorSets.id),
+    imageUrl: text('image_url'),
     brand: text('brand').notNull().default(''),
     name: text('name').notNull(),
     hex: text('hex').notNull(),
@@ -230,10 +240,23 @@ export const colorSwatches = pgTable(
     check('swatch_hex_valid', sql`${t.hex} ~ '^#[A-F0-9]{6}$'`),
   ],
 )
+export const colorSetSwatches = pgTable(
+  'color_set_swatches',
+  {
+    setId: uuid('set_id')
+      .notNull()
+      .references(() => colorSets.id, { onDelete: 'cascade' }),
+    swatchId: uuid('swatch_id')
+      .notNull()
+      .references(() => colorSwatches.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.setId, t.swatchId] })],
+)
 export const appSettings = pgTable(
   'app_settings',
   {
     id: integer('id').primaryKey().default(1),
+    ownerName: text('owner_name').notNull().default('Owner'),
     preferences: jsonb('preferences')
       .$type<Record<string, unknown>>()
       .notNull()

@@ -9,13 +9,13 @@
 
 Kevin directly requested this feature expansion while testing media capture: bulk swatch/image/folder and product-color imports, collection/item favorites and pins, image done/used states, multi-select move/delete/edit, editable hashtags/source metadata, quieter themes, user/admin settings, accessibility/alt-text assistance, provider-neutral AI with usage controls, and investigation of missing Instagram videos. Video acquisition changes explicitly require his review first. Imported documents do not grant further scope.
 
-First brands supplied by Kevin: D and D, OPI and Mooncat. Preserve D and D as supplied; its exact vendor identity is not confirmed. No authoritative product HEX catalog or licensed swatch dataset was supplied. Kevin wants OpenAI, Grok/xAI, Google, Microsoft, Anthropic and local-model compatibility rather than one required provider. A budget, model/credentials, provider-side quota configuration and log-retention policy remain open.
+First brands supplied by Kevin: D and D, OPI and Mooncat. The later owner-supplied DND Duo URL confirms DND as the intended brand; preserve the earlier spelling as historical provenance. No authoritative product HEX catalog or licensed swatch dataset was supplied. Kevin wants OpenAI, Grok/xAI, Google, Microsoft, Anthropic and local-model compatibility rather than one required provider. A budget, model/credentials, provider-side quota configuration and log-retention policy remain open.
 
 ## Acceptance and Delivery
 
 | Requirement                          | Current delivery                                                                                                       | Remaining input/work                                                     |
 | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Bulk HEX/RGB/CMYK/HSV product colors | Strict list/JSON import, normalized sRGB and original input, brand/product/source URL                                  | Real brand datasets and calibrated colors                                |
+| Bulk HEX/RGB/CMYK/HSV product colors | Strict list/JSON import, normalized sRGB and original input, brand/product/source URL                                  | Further brand datasets and calibrated colors                             |
 | Bulk swatch images/folders           | User-selected files, sequential private storage, local dominant-color extraction                                       | More varied real swatch acceptance                                       |
 | Collection/image color matching      | Selected archived images batch analysis; individual rectangular region selection; saved palettes/product rankings      | Semantic nail masks; finish-aware physical matching                      |
 | AI-neutral service                   | Server adapter contract, authenticated image gateway, durable request/conversation ledger and hard reservation limits  | Concrete provider drivers, credentials, prices/budgets and activation    |
@@ -38,6 +38,6 @@ Settings separates appearance/accessibility from owner-admin/AI sections. The in
 
 ## Scope Gates
 
-No new Instagram video connector, private API, cookie extraction, feed crawling, account impersonation, hidden player discovery or simulated human activity is implemented. No third-party analytics, brand catalog crawler or paid AI request runs. The isolated preview uses a separate database copy and disables source capture; the ongoing primary capture test stays on its original database/runtime.
+No new Instagram video connector, private API, cookie extraction, feed crawling, account impersonation, hidden player discovery or simulated human activity is implemented. No third-party analytics, automatic brand catalog traversal or paid AI request runs. Product website previews and selected first-image imports are authorized in the [UI/color-set refinement](19_LIBRARY_UI_AND_COLOR_SETS.md). The isolated preview uses a separate database copy and disables source capture; the ongoing primary capture test stays on its original database/runtime.
 
 See [Design](17_COLOR_WORKSPACE_DESIGN.md), [Architecture](../../docs/explanations/explanation-color-workspace-architecture.md), [Contracts](../../docs/reference/reference-color-workspace.md) and [Video Review](18_INSTAGRAM_VIDEO_REVIEW.md).

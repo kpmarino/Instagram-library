@@ -9,7 +9,7 @@
 
 Keep the photo grid as the principal surface. Replace stark neutral surfaces with muted sage/warm backgrounds, restrained accent actions and readable text. Sand and slate provide predefined alternatives; dark mode has a quieter neutral palette. Custom light colors validate text/background and button foreground contrast. Preserve shadcn Base UI Nova primitives and semantic tokens.
 
-Header controls: Library, Theme mode, Settings, Colors and Sign out. Gallery filters combine collection, hashtag, literal search and all/favorites/done/used status. Selection checkboxes expose item names; Select loaded and Select all matching have distinct scopes. A selected-items action row offers move/edit/Trash and local batch color matching. Pins sort before unpinned posts; collection favorites are independent of navigation pins.
+Header controls: icon theme cycle and a signed-in account menu linking to Settings, Administration and Sign out. Settings uses addressable page sections; Colors & sets lives within Settings. Gallery filters combine collection, hashtag, literal search and all/favorites/done/used status. Selection checkboxes expose item names; Select and Select all have loaded/all-matching scopes. Search precedes one filter/selection row; its overflow menu offers move/edit/Trash and local batch matching without shifting media. Card actions use persistent pin/heart/overflow icons, hashtags and a one-word status. Pins sort before unpinned posts; collection favorites are independent of navigation pins.
 
 Bulk edit chooses a single field and explicitly applies it to the selected snapshot. Tag operations add, replace or remove manual tags. Source caption/creator edits are display overrides; the editor exposes captured source metadata separately. Trash confirmation states that media remains stored and recoverable.
 
@@ -27,4 +27,4 @@ AI settings expose provider/model identifiers, input/output caps, monthly token/
 
 ## Pending Design Decisions
 
-Confirm exact D and D identity and source catalogs. Choose a supported provider/model configuration and budgets before paid activation. Decide AI prompt/response retention and eventual user/admin roles before multiuser deployment. Consider polygon/manual masks, calibrated swatch workflows and semantic object detection after real nail-art acceptance testing.
+DND is now identified from the owner-supplied source URL. Confirm further source catalogs. Choose a supported provider/model configuration and budgets before paid activation. Decide AI prompt/response retention and eventual user/admin roles before multiuser deployment. Consider polygon/manual masks, calibrated swatch workflows and semantic object detection after real nail-art acceptance testing.

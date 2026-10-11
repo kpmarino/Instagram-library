@@ -68,3 +68,7 @@ Collection menus, pinned groups, numbered pagination with ellipses and optional 
 ## Color Workspace Expansion
 
 Bulk color/image/folder imports, local rectangular-region analysis, saved color/product rankings, post/collection favorites, post/asset workflow states, recoverable bulk Trash, multi-select operations, source-display overrides, manual hashtags, theme/accessibility settings and local owner audit are implemented in the separate color-workspace preview. The AI gateway/ledger is tested with adapters, but concrete provider drivers, paid calls, provider-side limits and image-grounded alt-text generation remain unconfigured. Brand datasets, budgets and retention decisions require owner input. Instagram video changes are proposal only. See [requirements](16_COLOR_WORKSPACE_REQUIREMENTS.md).
+
+## Compact UI and Product Website Imports
+
+Implemented for review: pin/heart/status/overflow card controls, hashtags on cards, search/filter/selection hierarchy, addressable settings sections, owner display name and administration tables; explicit color sets with multiple product memberships; public-page preview and selected first-image product imports. DND is identified from the owner-supplied DND Duo URL. Automatic full-catalog traversal and calibrated manufacturer color data remain unimplemented.

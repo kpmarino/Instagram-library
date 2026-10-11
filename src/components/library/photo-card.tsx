@@ -1,5 +1,25 @@
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
-import { ImageIcon } from 'lucide-react'
+import {
+  ImageIcon,
+  Heart,
+  Pin,
+  MoreHorizontal,
+  Eye,
+  Pencil,
+  FolderInput,
+} from 'lucide-react'
+import { cn } from 'cn'
+import { Checkbox } from '@/components/ui/checkbox'
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+} from '@/components/ui/dropdown-menu'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -89,102 +109,143 @@ export function PhotoCard({
 }) {
   const name = itemName(item)
   return (
-    <HoverCard>
-      <HoverCardTrigger
-        render={<article tabIndex={0} aria-label={`Saved item: ${name}`} />}
-        delay={300}
-        closeDelay={200}
-      >
-        <Card className="h-full">
-          <CardContent>
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={!!selected}
-                  onChange={onSelect}
-                  aria-label={`Select ${name}`}
-                />
-                Select
-              </label>
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-pressed={!!item.favorite}
-                onClick={() => onPatch?.({ favorite: !item.favorite })}
+    <article aria-label={`Saved item: ${name}`} className="min-w-0">
+      <Card size="sm" className="h-full">
+        <CardContent>
+          <div className="relative">
+            <label className="absolute left-2 top-2 flex size-8 items-center justify-center rounded-md bg-background/90 shadow-sm">
+              <Checkbox
+                checked={!!selected}
+                onCheckedChange={onSelect}
+                aria-label={`Select ${name}`}
+              />
+            </label>
+            <HoverCard>
+              <HoverCardTrigger
+                delay={350}
+                closeDelay={150}
+                render={
+                  <button
+                    type="button"
+                    className="flex aspect-square w-full items-center justify-center overflow-hidden rounded-lg bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                    onClick={onDetails}
+                    aria-label={`Details for ${name}`}
+                  />
+                }
               >
-                {item.favorite ? '★ Favorite' : '☆ Favorite'}
-              </Button>
-            </div>
-            <button
-              type="button"
-              className="flex aspect-square w-full items-center justify-center overflow-hidden rounded-lg bg-muted focus-visible:outline-2 focus-visible:outline-ring"
-              onClick={onDetails}
-              aria-label={`Details for ${name}`}
-            >
-              {item.previewAssetId ? (
-                <img
-                  src={`/api/media?asset=${item.previewAssetId}`}
-                  alt={item.altText || `Archived preview of ${name}`}
-                  loading="lazy"
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <span className="flex flex-col items-center gap-3 text-muted-foreground">
-                  <ImageIcon className="size-10" />
-                  <span>
-                    {item.assetCount
-                      ? `${item.assetCount} archived files`
-                      : 'Link only'}
+                {item.previewAssetId ? (
+                  <img
+                    src={`/api/media?asset=${item.previewAssetId}`}
+                    alt={item.altText || `Archived preview of ${name}`}
+                    loading="lazy"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <span className="flex flex-col items-center gap-3 text-muted-foreground">
+                    <ImageIcon className="size-10" />
+                    <span>
+                      {item.assetCount
+                        ? `${item.assetCount} archived files`
+                        : 'Link only'}
+                    </span>
                   </span>
-                </span>
-              )}
-            </button>
-          </CardContent>
-          <CardHeader>
-            <CardTitle className="truncate">{name}</CardTitle>
-            <CardDescription className="truncate">
-              {item.collections?.map((c) => c.name).join(', ') || 'Unfiled'}
-            </CardDescription>
-          </CardHeader>
-          <CardFooter className="flex-wrap gap-2">
-            <Button variant="ghost" size="sm" onClick={onDetails}>
-              Details
-            </Button>
-            <Button variant="ghost" size="sm" onClick={onMove}>
-              Move
-            </Button>
-            <Button variant="ghost" size="sm" onClick={onEdit}>
-              Edit
-            </Button>
+                )}
+              </HoverCardTrigger>
+              <HoverCardContent
+                className="max-h-96 w-80 overflow-y-auto"
+                side="right"
+              >
+                <ItemDetails item={item} />
+              </HoverCardContent>
+            </HoverCard>
+          </div>
+        </CardContent>
+        <CardHeader>
+          <CardTitle className="truncate" title={name}>
+            {name}
+          </CardTitle>
+          <CardDescription
+            className="h-5 truncate"
+            title={item.hashtags?.map((t) => `#${t}`).join(' ')}
+          >
+            {item.hashtags?.length
+              ? item.hashtags.map((t) => `#${t}`).join(' ')
+              : '\u00a0'}
+          </CardDescription>
+        </CardHeader>
+        <CardFooter className="flex-nowrap justify-between gap-1">
+          <div className="flex shrink-0 items-center gap-1">
             <Button
               variant="ghost"
-              size="sm"
+              size="icon-sm"
+              aria-label={`${item.pinned ? 'Unpin' : 'Pin'} ${name}`}
               aria-pressed={!!item.pinned}
               onClick={() => onPatch?.({ pinned: !item.pinned })}
             >
-              {item.pinned ? 'Unpin' : 'Pin'}
+              <Pin className={cn(item.pinned && 'fill-current')} />
             </Button>
-            <label className="flex items-center gap-2 text-sm">
-              Status
-              <NativeSelect
-                aria-label={`Status for ${name}`}
-                value={item.workflow ?? 'new'}
-                onChange={(e) => onPatch?.({ workflow: e.target.value })}
-              >
-                {['new', 'done', 'used'].map((x) => (
-                  <NativeSelectOption key={x} value={x}>
-                    {x}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            </label>
-          </CardFooter>
-        </Card>
-      </HoverCardTrigger>
-      <HoverCardContent className="max-h-96 w-80 overflow-y-auto" side="right">
-        <ItemDetails item={item} />
-      </HoverCardContent>
-    </HoverCard>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`${item.favorite ? 'Unfavorite' : 'Favorite'} ${name}`}
+              aria-pressed={!!item.favorite}
+              onClick={() => onPatch?.({ favorite: !item.favorite })}
+            >
+              <Heart className={cn(item.favorite && 'fill-current')} />
+            </Button>
+          </div>
+          <span
+            className="truncate text-xs text-muted-foreground"
+            aria-label={`Status: ${item.workflow ?? 'new'}`}
+          >
+            {(item.workflow ?? 'new').toUpperCase()}
+          </span>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="shrink-0"
+                  aria-label={`Actions for ${name}`}
+                />
+              }
+            >
+              <MoreHorizontal />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-44">
+              <DropdownMenuGroup>
+                <DropdownMenuItem onClick={onDetails}>
+                  <Eye />
+                  Details
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={onEdit}>
+                  <Pencil />
+                  Edit metadata
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={onMove}>
+                  <FolderInput />
+                  Move to collection
+                </DropdownMenuItem>
+              </DropdownMenuGroup>
+              <DropdownMenuSeparator />
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>Status</DropdownMenuLabel>
+                <DropdownMenuRadioGroup
+                  value={item.workflow ?? 'new'}
+                  onValueChange={(workflow) => onPatch?.({ workflow })}
+                >
+                  {['new', 'done', 'used'].map((status) => (
+                    <DropdownMenuRadioItem key={status} value={status}>
+                      {status.toUpperCase()}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </CardFooter>
+      </Card>
+    </article>
   )
 }

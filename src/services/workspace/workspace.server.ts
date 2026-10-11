@@ -1,3 +1,10 @@
+import {
+  readCatalogResource,
+  parseSiteCatalog,
+} from '../colors/site-catalog.server'
+import { createHash } from 'node:crypto'
+import { mediaStore } from '../media/storage.server'
+import { mediaType } from '../../domain/media/files'
 import { and, eq, inArray, sql, desc, isNull, isNotNull } from 'drizzle-orm'
 import { z } from 'zod'
 import type { getDb } from '../../db/client.server'
@@ -7,6 +14,8 @@ import {
   itemCollections,
   archivedAssets,
   colorSwatches,
+  colorSets,
+  colorSetSwatches,
   appSettings,
   auditEvents,
   aiRequests,
@@ -27,17 +36,30 @@ export async function audit(
   await db.insert(auditEvents).values({ kind, actor, detail })
 }
 export async function workspaceView(db: DB, view: string) {
-  if (view === 'colors')
+  if (view === 'colors') {
+    const memberships = await db.select().from(colorSetSwatches)
+    const swatches = await db
+      .select()
+      .from(colorSwatches)
+      .orderBy(colorSwatches.brand, colorSwatches.name)
+      .limit(5000)
+    const bySwatch = new Map<string, string[]>()
+    for (const m of memberships)
+      bySwatch.set(m.swatchId, [...(bySwatch.get(m.swatchId) ?? []), m.setId])
     return {
-      swatches: await db
-        .select()
-        .from(colorSwatches)
-        .orderBy(colorSwatches.brand, colorSwatches.name)
-        .limit(5000),
+      sets: await db.select().from(colorSets).orderBy(colorSets.name),
+      swatches: swatches.map((x) => ({
+        ...x,
+        setIds: bySwatch.get(x.id) ?? [],
+      })),
     }
+  }
   if (view === 'settings') {
     const [s] = await db.select().from(appSettings)
     return {
+      ownerName: s?.ownerName ?? 'Owner',
+      authenticated: true,
+      role: 'owner',
       preferences: preferencesInput.parse(s?.preferences ?? {}),
       ai: aiPolicyInput.parse(s?.ai ?? {}),
       providerConfigured: false,
@@ -128,12 +150,13 @@ export async function workspaceMutation(
   if (action === 'settings-save') {
     const input = z
       .object({
+        ownerName: z.string().trim().min(1).max(80).optional(),
         preferences: preferencesInput.optional(),
         ai: aiPolicyInput.optional(),
       })
       .strict()
       .parse(raw)
-    if (!input.preferences && !input.ai)
+    if (!input.preferences && !input.ai && !input.ownerName)
       throw new LibraryInputError('Choose settings to update.')
     if (input.ai?.enabled)
       throw new LibraryInputError(
@@ -236,9 +259,110 @@ export async function workspaceMutation(
       .returning({ id: colorAnalyses.id })
     return { analysisId: result.id, matches }
   }
+  if (action === 'site-catalog-preview') {
+    const input = z
+      .object({ url: z.url().max(2000) })
+      .strict()
+      .parse(raw)
+    const resource = await readCatalogResource(input.url)
+    if (resource.mime !== 'text/html')
+      throw new LibraryInputError('Use an HTML product collection page.')
+    await audit(db, 'catalog_preview', actor, new URL(resource.url).hostname)
+    return parseSiteCatalog(resource.bytes.toString('utf8'), resource.url)
+  }
+  if (action === 'site-swatch-image') {
+    const input = z
+      .object({ url: z.url().max(2000), name: z.string().min(1).max(200) })
+      .strict()
+      .parse(raw)
+    const resource = await readCatalogResource(input.url, 10 * 1024 * 1024)
+    const mime = mediaType(resource.bytes)
+    if (!mime?.startsWith('image/'))
+      throw new LibraryInputError('Source is not a supported swatch image.')
+    const hash = createHash('sha256').update(resource.bytes).digest('hex')
+    const item = (await workspaceMutation(
+      db,
+      'swatch-image',
+      { hash, name: input.name },
+      actor,
+    )) as { id: string }
+    const [existing] = await db
+      .select()
+      .from(archivedAssets)
+      .where(
+        and(
+          eq(archivedAssets.itemId, item.id),
+          eq(archivedAssets.sha256, hash),
+        ),
+      )
+    if (existing) return { itemId: item.id, assetId: existing.id }
+    const store = mediaStore(),
+      key = `${item.id}/${hash}`
+    await store.put(key, resource.bytes, mime)
+    const [asset] = await db
+      .insert(archivedAssets)
+      .values({
+        itemId: item.id,
+        bucket: store.bucket,
+        objectKey: key,
+        mimeType: mime,
+        sha256: hash,
+        byteSize: resource.bytes.length,
+        role: 'original',
+        originalUrl: resource.url,
+      })
+      .onConflictDoNothing()
+      .returning({ id: archivedAssets.id })
+    await db
+      .update(savedItems)
+      .set({ archiveStatus: 'archived' })
+      .where(eq(savedItems.id, item.id))
+    return {
+      itemId: item.id,
+      assetId:
+        asset?.id ??
+        (
+          await db
+            .select()
+            .from(archivedAssets)
+            .where(
+              and(
+                eq(archivedAssets.itemId, item.id),
+                eq(archivedAssets.sha256, hash),
+              ),
+            )
+        )[0].id,
+    }
+  }
+  if (action === 'color-set-save') {
+    const input = z
+      .object({
+        name: z.string().trim().min(1).max(100),
+        brand: z.string().trim().max(100),
+        sourceUrl: z
+          .url()
+          .refine((x) => new URL(x).protocol === 'https:')
+          .nullable()
+          .optional(),
+      })
+      .strict()
+      .parse(raw)
+    const [set] = await db
+      .insert(colorSets)
+      .values(input)
+      .onConflictDoUpdate({ target: colorSets.name, set: input })
+      .returning()
+    return { set }
+  }
   if (action === 'swatches-import') {
     const row = z
       .object({
+        colorSetId: z.uuid().nullable().optional(),
+        imageUrl: z
+          .url()
+          .refine((x) => new URL(x).protocol === 'https:')
+          .nullable()
+          .optional(),
         brand: z.string().trim().max(100).default(''),
         name: z.string().trim().min(1).max(200),
         color: z.string().max(100),
@@ -255,6 +379,15 @@ export async function workspaceMutation(
       .object({ rows: z.array(row).min(1).max(100) })
       .strict()
       .parse(raw)
+    for (const setId of new Set(
+      input.rows.map((x) => x.colorSetId).filter(Boolean),
+    )) {
+      const [set] = await db
+        .select()
+        .from(colorSets)
+        .where(eq(colorSets.id, setId!))
+      if (!set) throw new LibraryInputError('Color set not found.')
+    }
     let values: (typeof colorSwatches.$inferInsert)[]
     try {
       values = input.rows
@@ -267,11 +400,42 @@ export async function workspaceMutation(
     } catch (error) {
       throw new LibraryInputError((error as Error).message)
     }
+    for (const value of values) {
+      if (value.colorSetId) continue
+      const name = value.brand || 'Unbranded'
+      await db
+        .insert(colorSets)
+        .values({ name, brand: value.brand })
+        .onConflictDoNothing()
+      const [set] = await db
+        .select()
+        .from(colorSets)
+        .where(eq(colorSets.name, name))
+      value.colorSetId = set.id
+    }
     const result = await db
       .insert(colorSwatches)
       .values(values)
       .onConflictDoNothing()
       .returning({ id: colorSwatches.id })
+    for (const value of values) {
+      if (!value.colorSetId) continue
+      const [swatch] = await db
+        .select({ id: colorSwatches.id })
+        .from(colorSwatches)
+        .where(
+          and(
+            eq(colorSwatches.brand, value.brand!),
+            eq(colorSwatches.name, value.name),
+            eq(colorSwatches.hex, value.hex),
+          ),
+        )
+      if (swatch)
+        await db
+          .insert(colorSetSwatches)
+          .values({ setId: value.colorSetId, swatchId: swatch.id })
+          .onConflictDoNothing()
+    }
     return { saved: result.length, duplicates: values.length - result.length }
   }
   if (action === 'swatch-image') {

@@ -40,3 +40,5 @@ These documents describe the current implementation. Future intent lives in [Pla
 - [Color Workspace Architecture](explanations/explanation-color-workspace-architecture.md)
 - [Color Workspace Contracts](reference/reference-color-workspace.md)
 - [Use Color Studio](how-to/how-to-use-color-studio.md)
+
+- [Website Color Import](reference/reference-website-color-import.md)

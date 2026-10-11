@@ -553,3 +553,56 @@ it('rejects monthly token and cost reservations before calling the provider', as
   }
   expect(adapter.analyze).not.toHaveBeenCalled()
 })
+it('retains one product across multiple color sets and validates account settings', async () => {
+  const first = (await workspaceMutation(
+    database,
+    'color-set-save',
+    {
+      name: 'DND',
+      brand: 'DND',
+      sourceUrl: 'https://www.dndgel.com/collections/dnd-duo',
+    },
+    actor,
+  )) as { set: { id: string } }
+  const second = (await workspaceMutation(
+    database,
+    'color-set-save',
+    { name: 'DND Sheer', brand: 'DND' },
+    actor,
+  )) as { set: { id: string } }
+  const row = { name: 'Shared pink', brand: 'DND', color: '#C9829B' }
+  await workspaceMutation(
+    database,
+    'swatches-import',
+    { rows: [{ ...row, colorSetId: first.set.id }] },
+    actor,
+  )
+  const duplicate = await workspaceMutation(
+    database,
+    'swatches-import',
+    { rows: [{ ...row, colorSetId: second.set.id }] },
+    actor,
+  )
+  expect(duplicate).toEqual({ saved: 0, duplicates: 1 })
+  const view = (await workspaceView(database, 'colors')) as {
+    swatches: { name: string; setIds: string[] }[]
+  }
+  expect(view.swatches.find((x) => x.name === row.name)?.setIds.sort()).toEqual(
+    [first.set.id, second.set.id].sort(),
+  )
+  await workspaceMutation(
+    database,
+    'settings-save',
+    { ownerName: 'Kevin' },
+    actor,
+  )
+  const settings = (await workspaceView(database, 'settings')) as {
+    ownerName: string
+    role: string
+  }
+  expect(settings.ownerName).toBe('Kevin')
+  expect(settings.role).toBe('owner')
+  await expect(
+    workspaceMutation(database, 'settings-save', { ownerName: '' }, actor),
+  ).rejects.toThrow()
+})

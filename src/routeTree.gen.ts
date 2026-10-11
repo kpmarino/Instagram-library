@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ApiLibraryRouteImport } from './routes/api.library'
 import { Route as ApiMediaRouteImport } from './routes/api.media'
 import { Route as ApiV1ItemsRouteImport } from './routes/api.v1.items'
@@ -17,6 +18,11 @@ import { Route as ApiV1ItemsRouteImport } from './routes/api.v1.items'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiLibraryRoute = ApiLibraryRouteImport.update({
@@ -37,12 +43,14 @@ const ApiV1ItemsRoute = ApiV1ItemsRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/settings': typeof SettingsRoute
   '/api/library': typeof ApiLibraryRoute
   '/api/media': typeof ApiMediaRoute
   '/api/v1/items': typeof ApiV1ItemsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/settings': typeof SettingsRoute
   '/api/library': typeof ApiLibraryRoute
   '/api/media': typeof ApiMediaRoute
   '/api/v1/items': typeof ApiV1ItemsRoute
@@ -50,20 +58,28 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/settings': typeof SettingsRoute
   '/api/library': typeof ApiLibraryRoute
   '/api/media': typeof ApiMediaRoute
   '/api/v1/items': typeof ApiV1ItemsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/api/library' | '/api/media' | '/api/v1/items'
+  fullPaths: '/' | '/settings' | '/api/library' | '/api/media' | '/api/v1/items'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/api/library' | '/api/media' | '/api/v1/items'
-  id: '__root__' | '/' | '/api/library' | '/api/media' | '/api/v1/items'
+  to: '/' | '/settings' | '/api/library' | '/api/media' | '/api/v1/items'
+  id:
+    | '__root__'
+    | '/'
+    | '/settings'
+    | '/api/library'
+    | '/api/media'
+    | '/api/v1/items'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  SettingsRoute: typeof SettingsRoute
   ApiLibraryRoute: typeof ApiLibraryRoute
   ApiMediaRoute: typeof ApiMediaRoute
   ApiV1ItemsRoute: typeof ApiV1ItemsRoute
@@ -76,6 +92,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/library': {
@@ -104,6 +127,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  SettingsRoute: SettingsRoute,
   ApiLibraryRoute: ApiLibraryRoute,
   ApiMediaRoute: ApiMediaRoute,
   ApiV1ItemsRoute: ApiV1ItemsRoute,

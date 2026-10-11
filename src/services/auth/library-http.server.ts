@@ -233,6 +233,9 @@ export async function handleLibrary(
     if (
       typeof body.action === 'string' &&
       [
+        'site-catalog-preview',
+        'site-swatch-image',
+        'color-set-save',
         'color-analysis-save',
         'items-bulk',
         'collection-favorite',

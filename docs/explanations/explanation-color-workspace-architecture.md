@@ -51,3 +51,7 @@ Login successes/failures/throttles, local authenticated library views and worksp
 ## Preview Isolation
 
 The color-workspace worktree runs on port 3001 against a separate local PostgreSQL copy. Source capture is disabled with PREVIEW_ONLY=1, and the preview worker refuses to start. The primary database and capture process at port 3000 continue unchanged. Existing S3 media can be read through the copied metadata; new fixture uploads have separate item/hash keys. The preview is a test snapshot, not automatic synchronization with the live capture library.
+
+## Color Sets and Website Import Extension
+
+Migrations 0007–0008 add color sets, many-to-many product memberships, image provenance references and an owner display name. The settings route composes reusable forms and owner audit tables. The new product-catalog service validates and pins public DNS addresses before HTTPS reads; it is independent of the unchanged Instagram connector. Website previews and selected first-image imports are explicit owner actions. See [UI and source decisions](../../about-this-repo/planning/19_LIBRARY_UI_AND_COLOR_SETS.md) and [network bounds](../reference/reference-website-color-import.md).
