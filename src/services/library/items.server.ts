@@ -1,4 +1,5 @@
-import { desc, eq, or, ilike, sql, and } from 'drizzle-orm'
+import { LibraryInputError } from './collections.server'
+import { desc, eq, or, ilike, sql, and, isNull } from 'drizzle-orm'
 import { z } from 'zod'
 import { savedItems, collections, itemCollections } from '../../db/schema'
 import type { getDb } from '../../db/client.server'
@@ -16,22 +17,31 @@ export async function listItems(
   page: number,
   collection = 'all',
   hashtag = '',
+  filter = 'all',
+  selectAll = false,
 ) {
   const pattern = `%${query.replace(/[\\%_]/g, '\\$&')}%`
   const search = query
     ? or(
         ilike(savedItems.title, pattern),
         ilike(savedItems.notes, pattern),
+        sql`exists(select 1 from jsonb_array_elements_text(saved_items.manual_hashtags) t where t ilike ${pattern})`,
         ilike(savedItems.canonicalUrl, pattern),
-        ilike(savedItems.creator, pattern),
-        ilike(savedItems.caption, pattern),
+        sql`coalesce(saved_items.metadata_overrides->>'creator',saved_items.creator) ilike ${pattern}`,
+        sql`coalesce(saved_items.metadata_overrides->>'caption',saved_items.caption) ilike ${pattern}`,
       )
     : undefined
   // Derive source hashtags from stored captions; no Instagram requests or new schema.
   const hashtags = sql<
     string[]
-  >`ARRAY(SELECT DISTINCT lower(m[2]) FROM regexp_matches(coalesce(saved_items.caption, ''), '(^|[^[:alnum:]_])#([[:alnum:]_]+)', 'g') AS m ORDER BY lower(m[2]))`
+  >`ARRAY(SELECT DISTINCT lower(m[2]) FROM regexp_matches(coalesce(saved_items.metadata_overrides->>'caption',saved_items.caption, ''), '(^|[^[:alnum:]_])#([[:alnum:]_]+)', 'g') AS m UNION SELECT jsonb_array_elements_text(saved_items.manual_hashtags) ORDER BY 1)`
   const where = and(
+    isNull(savedItems.deletedAt),
+    filter === 'favorites'
+      ? eq(savedItems.favorite, true)
+      : filter === 'done' || filter === 'used'
+        ? eq(savedItems.workflow, filter)
+        : undefined,
     search,
     collection === 'all'
       ? undefined
@@ -47,8 +57,17 @@ export async function listItems(
       title: savedItems.title,
       notes: savedItems.notes,
       savedAt: savedItems.savedAt,
-      creator: savedItems.creator,
-      caption: savedItems.caption,
+      favorite: savedItems.favorite,
+      pinned: savedItems.pinned,
+      workflow: savedItems.workflow,
+      altText: savedItems.altText,
+      manualHashtags: savedItems.manualHashtags,
+      metadataOverrides: savedItems.metadataOverrides,
+      sourceCreator: savedItems.creator,
+      sourceCaption: savedItems.caption,
+      sourceMetadata: savedItems.sourceMetadata,
+      creator: sql<string>`coalesce(saved_items.metadata_overrides->>'creator',saved_items.creator)`,
+      caption: sql<string>`coalesce(saved_items.metadata_overrides->>'caption',saved_items.caption)`,
       archiveStatus: savedItems.archiveStatus,
       hashtags,
       assetCount: sql<number>`(select count(*)::int from archived_assets where item_id = saved_items.id)`,
@@ -62,7 +81,11 @@ export async function listItems(
     })
     .from(savedItems)
     .where(where)
-    .orderBy(desc(savedItems.savedAt), desc(savedItems.id))
+    .orderBy(
+      desc(savedItems.pinned),
+      desc(savedItems.savedAt),
+      desc(savedItems.id),
+    )
     .limit(26)
     .offset(page * 25)
   const [matching] = await db
@@ -74,10 +97,14 @@ export async function listItems(
       id: collections.id,
       name: collections.name,
       pinned: collections.pinned,
+      favorite: collections.favorite,
       count: sql<number>`count(${itemCollections.itemId})::int`,
     })
     .from(collections)
-    .leftJoin(itemCollections, eq(collections.id, itemCollections.collectionId))
+    .leftJoin(
+      itemCollections,
+      sql`${collections.id}=${itemCollections.collectionId} AND EXISTS(select 1 from saved_items si where si.id=item_collections.item_id AND si.deleted_at IS NULL)`,
+    )
     .groupBy(collections.id)
     .orderBy(desc(collections.pinned), collections.name)
   const [totals] = await db
@@ -86,14 +113,31 @@ export async function listItems(
       unfiled: sql<number>`count(*) filter (where not exists (select 1 from item_collections where item_id = saved_items.id))::int`,
     })
     .from(savedItems)
+    .where(isNull(savedItems.deletedAt))
   const facets = await db
     .select({ tag: sql<string>`h.tag`, count: sql<number>`count(*)::int` })
     .from(savedItems)
     .innerJoin(sql`lateral unnest(${hashtags}) as h(tag)`, sql`true`)
+    .where(isNull(savedItems.deletedAt))
     .groupBy(sql`h.tag`)
     .orderBy(sql`h.tag`)
     .limit(100)
+  let selectionIds: string[] | undefined
+  if (selectAll) {
+    const selected = await db
+      .select({ id: savedItems.id })
+      .from(savedItems)
+      .where(where)
+      .orderBy(savedItems.id)
+      .limit(501)
+    if (selected.length > 500)
+      throw new LibraryInputError(
+        'Select at most 500 matching items; narrow the filters first.',
+      )
+    selectionIds = selected.map((x) => x.id)
+  }
   return {
+    selectionIds,
     items: rows.slice(0, 25),
     hasMore: rows.length > 25,
     total: matching.count,

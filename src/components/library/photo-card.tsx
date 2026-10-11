@@ -1,3 +1,4 @@
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { ImageIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -56,14 +57,16 @@ export function ItemDetails({ item }: { item: LinkItem }) {
       <p className="text-muted-foreground">
         Saved {new Date(item.savedAt).toLocaleDateString()}
       </p>
-      <a
-        href={item.canonicalUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="break-all underline underline-offset-4"
-      >
-        Open original post
-      </a>
+      {!item.canonicalUrl.startsWith('https://local.invalid/') && (
+        <a
+          href={item.canonicalUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="break-all underline underline-offset-4"
+        >
+          Open original post
+        </a>
+      )}
     </div>
   )
 }
@@ -72,11 +75,17 @@ export function PhotoCard({
   onDetails,
   onMove,
   onEdit,
+  selected,
+  onSelect,
+  onPatch,
 }: {
   item: LinkItem
   onDetails: () => void
   onMove: () => void
   onEdit: () => void
+  selected?: boolean
+  onSelect?: () => void
+  onPatch?: (patch: Record<string, unknown>) => void
 }) {
   const name = itemName(item)
   return (
@@ -88,6 +97,25 @@ export function PhotoCard({
       >
         <Card className="h-full">
           <CardContent>
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={!!selected}
+                  onChange={onSelect}
+                  aria-label={`Select ${name}`}
+                />
+                Select
+              </label>
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-pressed={!!item.favorite}
+                onClick={() => onPatch?.({ favorite: !item.favorite })}
+              >
+                {item.favorite ? '★ Favorite' : '☆ Favorite'}
+              </Button>
+            </div>
             <button
               type="button"
               className="flex aspect-square w-full items-center justify-center overflow-hidden rounded-lg bg-muted focus-visible:outline-2 focus-visible:outline-ring"
@@ -97,7 +125,7 @@ export function PhotoCard({
               {item.previewAssetId ? (
                 <img
                   src={`/api/media?asset=${item.previewAssetId}`}
-                  alt={`Archived preview of ${name}`}
+                  alt={item.altText || `Archived preview of ${name}`}
                   loading="lazy"
                   className="h-full w-full object-cover"
                 />
@@ -129,6 +157,28 @@ export function PhotoCard({
             <Button variant="ghost" size="sm" onClick={onEdit}>
               Edit
             </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-pressed={!!item.pinned}
+              onClick={() => onPatch?.({ pinned: !item.pinned })}
+            >
+              {item.pinned ? 'Unpin' : 'Pin'}
+            </Button>
+            <label className="flex items-center gap-2 text-sm">
+              Status
+              <NativeSelect
+                aria-label={`Status for ${name}`}
+                value={item.workflow ?? 'new'}
+                onChange={(e) => onPatch?.({ workflow: e.target.value })}
+              >
+                {['new', 'done', 'used'].map((x) => (
+                  <NativeSelectOption key={x} value={x}>
+                    {x}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </label>
           </CardFooter>
         </Card>
       </HoverCardTrigger>

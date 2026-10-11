@@ -73,6 +73,7 @@ export async function captureQueueTick(
         .from(savedItems)
         .where(eq(savedItems.id, current.itemId))
         .for('update')
+      if (item.deletedAt) return { stopReason: undefined, skipped: true }
       const captureSignal = AbortSignal.timeout(120000)
       const source = await download(item.canonicalUrl, undefined, captureSignal)
       const existing = await tx
@@ -134,7 +135,7 @@ export async function captureQueueTick(
           },
         })
         .where(eq(savedItems.id, item.id))
-      return { stopReason }
+      return { stopReason, skipped: false }
     })
     if (!result) return 'busy'
     if (result.stopReason) {
@@ -147,7 +148,11 @@ export async function captureQueueTick(
     await mutateCaptureQueue(
       db,
       'queue-finish-post',
-      { jobId: current.jobId, itemId: current.itemId, outcome: 'captured' },
+      {
+        jobId: current.jobId,
+        itemId: current.itemId,
+        outcome: result.skipped ? 'skipped' : 'captured',
+      },
       new Date(),
     )
     return 'captured'

@@ -26,7 +26,7 @@ Routes -> domain validation -> ingestion service -> Drizzle/PostgreSQL. Private 
 | Strict URL capture                        | Implemented       | `src/domain/items/ingestion.ts`                                   |
 | Bearer HTTP endpoint                      | Implemented       | `src/routes/api.v1.items.ts`                                      |
 | Race-safe duplicate saves                 | Implemented       | Service and persistence tests                                     |
-| Manual tags/custom metadata               | Schema only       | `src/db/schema/index.ts`                                          |
+| Manual tags/custom metadata               | Implemented       | `src/db/schema/index.ts`                                          |
 | Collections/create/move/bulk filing       | Implemented       | Collection service and regression tests                           |
 | Photo grid/hover details/caption hashtags | Implemented       | Browser library and collection tests                              |
 | Assets/checksum/archive statuses          | Implemented       | [Media contract](../../docs/reference/reference-media-capture.md) |
@@ -37,7 +37,7 @@ Routes -> domain validation -> ingestion service -> Drizzle/PostgreSQL. Private 
 | Public-preview capture queue              | Implemented       | Sequential worker; full carousel/private access unavailable       |
 | Owner login/session/logout                | Implemented       | Session migration and HTTP tests                                  |
 | Capture token management UI               | Planned           | Environment bearer token only                                     |
-| AI/OCR/transcription/embeddings           | Deferred          | No provider calls                                                 |
+| AI/OCR/transcription/embeddings           | Gateway only      | No provider calls                                                 |
 
 ## Data Dependencies
 
@@ -64,3 +64,7 @@ See [Requirements](02_PRODUCT_REQUIREMENTS.md) for provider/retention decisions.
 Owner-supplied media upload, sequential S3 writes, ordered image/video viewing and a shared PostgreSQL capture lock are implemented. Unattended public-preview retrieval is implemented in the [queue contract](../../docs/reference/reference-capture-queue.md). Official API setup and Saved-collection sync remain unimplemented. See [Acquisition Options](14_INSTAGRAM_ACQUISITION_OPTIONS.md).
 
 Collection menus, pinned groups, numbered pagination with ellipses and optional infinite scrolling are implemented. See [Library Controls](15_CAPTURE_QUEUE_AND_LIBRARY_CONTROLS.md).
+
+## Color Workspace Expansion
+
+Bulk color/image/folder imports, local rectangular-region analysis, saved color/product rankings, post/collection favorites, post/asset workflow states, recoverable bulk Trash, multi-select operations, source-display overrides, manual hashtags, theme/accessibility settings and local owner audit are implemented in the separate color-workspace preview. The AI gateway/ledger is tested with adapters, but concrete provider drivers, paid calls, provider-side limits and image-grounded alt-text generation remain unconfigured. Brand datasets, budgets and retention decisions require owner input. Instagram video changes are proposal only. See [requirements](16_COLOR_WORKSPACE_REQUIREMENTS.md).

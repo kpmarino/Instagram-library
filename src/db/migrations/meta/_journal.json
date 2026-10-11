@@ -29,6 +29,27 @@
       "when": 1791599649791,
       "tag": "0003_lazy_madame_hydra",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1791738042902,
+      "tag": "0004_abandoned_network",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1791738509599,
+      "tag": "0005_sparkling_sumo",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1791738761299,
+      "tag": "0006_salty_mongu",
+      "breakpoints": true
     }
   ]
 }

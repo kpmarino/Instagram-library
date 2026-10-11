@@ -164,6 +164,8 @@ export async function mutateCaptureQueue(
         .where(
           and(
             ne(savedItems.archiveStatus, 'archived'),
+            sql`${savedItems.deletedAt} IS NULL`,
+            eq(savedItems.source, 'instagram'),
             scope === 'all'
               ? undefined
               : scope === 'unfiled'

@@ -29,3 +29,7 @@ The owner_sessions table stores session digests, expiry and creation timestamps.
 ## Queue and Pinned Collections
 
 Migration 0002 adds singleton `capture_queue` controls/timestamps, `capture_jobs` scope/state/cooldown and `capture_job_items` ordered snapshot/progress. Partial unique indexes enforce one active job and one pending job per scope. Job/item foreign keys cascade deleted rows; queue scope/name are historical snapshots. Migration 0003 adds `collections.pinned` default false. Group deletion cascades memberships rather than saved items or media. See [Queue Reference](reference-capture-queue.md) for lifecycle constraints.
+
+## Color Workspace Migrations
+
+0004 adds saved-item favorite/pin/workflow/deleted_at/manual_hashtags/alt_text/metadata_overrides, collection favorite, asset alt_text/workflow, and color_swatches/app_settings/audit_events/ai_requests. 0005 adds reserved AI tokens for stable reservation accounting even if policy caps change. 0006 adds color_analyses with asset foreign key, region/palette/ranking JSON and method/time provenance. Source originals remain separate from owner overrides; Trash retains rows/objects. See [Color Contracts](reference-color-workspace.md) and [Architecture](../explanations/explanation-color-workspace-architecture.md).

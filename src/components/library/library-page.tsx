@@ -1,3 +1,6 @@
+import { SettingsPanel } from './settings-panel'
+import { ColorPanel } from './color-panel'
+import { BulkEditDialog } from './bulk-edit-dialog'
 import { pageNumbers } from '@/domain/items/pagination'
 import {
   Pagination,
@@ -33,6 +36,24 @@ export function LibraryPage() {
   const [items, setItems] = useState<LinkItem[]>([])
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(0)
+  const [filter, setFilter] = useState('all')
+  const [selected, setSelected] = useState<string[]>([])
+  const [bulkKind, setBulkKind] = useState<'move' | 'edit' | 'trash' | null>(
+    null,
+  )
+  const [colorOpen, setColorOpen] = useState(false)
+  const [matchImage, setMatchImage] = useState<string | undefined>()
+  async function patchItem(id: string, patch: Record<string, unknown>) {
+    try {
+      await libraryRequest('', {
+        action: 'items-bulk',
+        input: { ids: [id], kind: 'edit', patch },
+      })
+      setRevision((r) => r + 1)
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
   const [browseMode, setBrowseMode] = useState('pages')
   const [totalPages, setTotalPages] = useState(1)
   const [total, setTotal] = useState(0)
@@ -55,6 +76,9 @@ export function LibraryPage() {
   const [collections, setCollections] = useState<Collection[]>([])
   const [collection, setCollection] = useState('all')
   const [hashtag, setHashtag] = useState('')
+  useEffect(() => {
+    setSelected([])
+  }, [query, collection, hashtag, filter])
   const [hashtags, setHashtags] = useState<{ tag: string; count: number }[]>([])
   const [totals, setTotals] = useState({ all: 0, unfiled: 0 })
   const [collectionDialog, setCollectionDialog] = useState<
@@ -108,7 +132,7 @@ export function LibraryPage() {
     const timer = setTimeout(
       () => {
         libraryRequest(
-          `?q=${encodeURIComponent(query)}&page=${page}&collection=${collection}&hashtag=${encodeURIComponent(hashtag)}`,
+          `?q=${encodeURIComponent(query)}&page=${page}&collection=${collection}&hashtag=${encodeURIComponent(hashtag)}&filter=${filter}`,
           undefined,
           controller.signal,
         )
@@ -150,7 +174,16 @@ export function LibraryPage() {
       clearTimeout(timer)
       controller.abort()
     }
-  }, [authenticated, query, page, revision, collection, hashtag, browseMode])
+  }, [
+    authenticated,
+    query,
+    page,
+    revision,
+    collection,
+    hashtag,
+    browseMode,
+    filter,
+  ])
   useEffect(() => {
     if (
       browseMode !== 'infinite' ||
@@ -183,6 +216,16 @@ export function LibraryPage() {
           <nav aria-label="Main navigation" className="flex items-center gap-2">
             <Button variant="secondary" onClick={viewLibrary}>
               Library
+            </Button>
+            <SettingsPanel onRestored={() => setRevision((x) => x + 1)} />
+            <Button
+              variant="outline"
+              onClick={() => {
+                setMatchImage(undefined)
+                setColorOpen(true)
+              }}
+            >
+              Colors
             </Button>
             <Button
               variant="outline"
@@ -291,6 +334,7 @@ export function LibraryPage() {
                     }}
                   >
                     <span className="truncate">
+                      {'favorite' in c && c.favorite ? '★ ' : ''}
                       {'pinned' in c && c.pinned ? '📌 ' : ''}
                       {c.name}
                     </span>
@@ -367,6 +411,73 @@ export function LibraryPage() {
                   {total} items · {totalPages} page{totalPages === 1 ? '' : 's'}
                 </p>
               </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <NativeSelect
+                  aria-label="Filter item status"
+                  value={filter}
+                  onChange={(e) => {
+                    setFilter(e.target.value)
+                    setPage(0)
+                  }}
+                >
+                  {['all', 'favorites', 'done', 'used'].map((x) => (
+                    <NativeSelectOption key={x} value={x}>
+                      {x}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+                <Button
+                  variant="outline"
+                  onClick={() => setSelected(items.map((x) => x.id))}
+                >
+                  Select loaded
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={async () => {
+                    try {
+                      const x = await libraryRequest(
+                        `?q=${encodeURIComponent(query)}&collection=${collection}&hashtag=${encodeURIComponent(hashtag)}&filter=${filter}&select=all`,
+                      )
+                      setSelected(x.selectionIds)
+                    } catch (e) {
+                      setError((e as Error).message)
+                    }
+                  }}
+                >
+                  Select all matching
+                </Button>
+                <Button variant="ghost" onClick={() => setSelected([])}>
+                  Clear selection
+                </Button>
+              </div>
+              {!!selected.length && (
+                <div
+                  className="flex flex-wrap items-center gap-3"
+                  role="region"
+                  aria-label="Selected items"
+                >
+                  <span>{selected.length} selected</span>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setMatchImage(undefined)
+                      setColorOpen(true)
+                    }}
+                  >
+                    Color match selected
+                  </Button>
+                  {(['move', 'edit', 'trash'] as const).map((x) => (
+                    <Button
+                      key={x}
+                      variant="outline"
+                      onClick={() => setBulkKind(x)}
+                    >
+                      {x === 'trash' ? 'Delete selected' : `${x} selected`}
+                    </Button>
+                  ))}
+                </div>
+              )}
               <Input
                 aria-label="Search saved links"
                 placeholder="Search saved links…"
@@ -430,6 +541,15 @@ export function LibraryPage() {
                     <PhotoCard
                       key={item.id}
                       item={item}
+                      selected={selected.includes(item.id)}
+                      onSelect={() =>
+                        setSelected((xs) =>
+                          xs.includes(item.id)
+                            ? xs.filter((x) => x !== item.id)
+                            : [...xs, item.id],
+                        )
+                      }
+                      onPatch={(patch) => void patchItem(item.id, patch)}
                       onDetails={() => setMediaItem(item)}
                       onMove={() => setCollectionDialog(item)}
                       onEdit={() => setDialog(item)}
@@ -532,6 +652,10 @@ export function LibraryPage() {
       )}
       {mediaItem && authenticated && (
         <MediaDialog
+          onMatch={(assetId) => {
+            setMatchImage(`/api/media?asset=${assetId}`)
+            setColorOpen(true)
+          }}
           item={mediaItem}
           onClose={() => {
             setMediaItem(null)
@@ -573,6 +697,27 @@ export function LibraryPage() {
             setPage(0)
             setRevision((r) => r + 1)
           }}
+        />
+      )}
+      {bulkKind && (
+        <BulkEditDialog
+          ids={selected}
+          kind={bulkKind}
+          collections={collections}
+          onClose={() => setBulkKind(null)}
+          onSaved={() => {
+            setBulkKind(null)
+            setSelected([])
+            setPage(0)
+            setRevision((r) => r + 1)
+          }}
+        />
+      )}
+      {colorOpen && (
+        <ColorPanel
+          itemIds={matchImage ? [] : selected}
+          imageUrl={matchImage}
+          onClose={() => setColorOpen(false)}
         />
       )}
     </main>

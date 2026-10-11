@@ -111,6 +111,8 @@ export async function handleMedia(
           mimeType: archivedAssets.mimeType,
           position: archivedAssets.position,
           byteSize: archivedAssets.byteSize,
+          altText: archivedAssets.altText,
+          workflow: archivedAssets.workflow,
         })
         .from(archivedAssets)
         .where(eq(archivedAssets.itemId, itemId))

@@ -36,3 +36,7 @@ These documents describe the current implementation. Future intent lives in [Pla
 - [Browser Library Reference](reference/reference-browser-library.md)
 
 - [Capture Queue Reference](reference/reference-capture-queue.md)
+
+- [Color Workspace Architecture](explanations/explanation-color-workspace-architecture.md)
+- [Color Workspace Contracts](reference/reference-color-workspace.md)
+- [Use Color Studio](how-to/how-to-use-color-studio.md)

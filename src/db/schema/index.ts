@@ -22,6 +22,19 @@ export const savedItems = pgTable(
     canonicalUrl: text('canonical_url').notNull(),
     source: text('source').notNull(),
     sourceId: text('source_id'),
+    favorite: boolean('favorite').notNull().default(false),
+    pinned: boolean('pinned').notNull().default(false),
+    workflow: text('workflow').notNull().default('new'),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    manualHashtags: jsonb('manual_hashtags')
+      .$type<string[]>()
+      .notNull()
+      .default([]),
+    altText: text('alt_text'),
+    metadataOverrides: jsonb('metadata_overrides')
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
     title: text('title'),
     notes: text('notes'),
     contentType: text('content_type'),
@@ -38,6 +51,7 @@ export const savedItems = pgTable(
     archiveStatus: text('archive_status').notNull().default('pending'),
   },
   (t) => [
+    check('item_workflow_valid', sql`${t.workflow} IN ('new','done','used')`),
     uniqueIndex('items_canonical_url_unique').on(t.canonicalUrl),
     check(
       'items_archive_status_valid',
@@ -60,9 +74,12 @@ export const archivedAssets = pgTable(
     byteSize: bigint('byte_size', { mode: 'number' }).notNull(),
     sha256: text('sha256').notNull(),
     position: integer('position').notNull().default(0),
+    altText: text('alt_text'),
+    workflow: text('workflow').notNull().default('new'),
     createdAt: createdAt(),
   },
   (t) => [
+    check('asset_workflow_valid', sql`${t.workflow} IN ('new','done','used')`),
     uniqueIndex('assets_object_unique').on(t.bucket, t.objectKey),
     check('assets_size_nonnegative', sql`${t.byteSize} >= 0`),
     check('assets_sha256_valid', sql`${t.sha256} ~ '^[a-f0-9]{64}$'`),
@@ -77,6 +94,7 @@ export const collections = pgTable('collections', {
   name: text('name').notNull().unique(),
   description: text('description'),
   pinned: boolean('pinned').notNull().default(false),
+  favorite: boolean('favorite').notNull().default(false),
   createdAt: createdAt(),
 })
 export const itemTags = pgTable(
@@ -193,3 +211,89 @@ export const captureJobItems = pgTable(
     ),
   ],
 )
+
+export const colorSwatches = pgTable(
+  'color_swatches',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    brand: text('brand').notNull().default(''),
+    name: text('name').notNull(),
+    hex: text('hex').notNull(),
+    productUrl: text('product_url'),
+    source: text('source').notNull().default('user'),
+    originalValue: text('original_value').notNull(),
+    imageItemId: uuid('image_item_id').references(() => savedItems.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('swatch_identity').on(t.brand, t.name, t.hex),
+    check('swatch_hex_valid', sql`${t.hex} ~ '^#[A-F0-9]{6}$'`),
+  ],
+)
+export const appSettings = pgTable(
+  'app_settings',
+  {
+    id: integer('id').primaryKey().default(1),
+    preferences: jsonb('preferences')
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    ai: jsonb('ai').$type<Record<string, unknown>>().notNull().default({}),
+  },
+  (t) => [check('settings_singleton', sql`${t.id}=1`)],
+)
+export const auditEvents = pgTable('audit_events', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  kind: text('kind').notNull(),
+  actor: text('actor'),
+  detail: text('detail'),
+  createdAt: createdAt(),
+})
+export const aiRequests = pgTable(
+  'ai_requests',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    conversationId: uuid('conversation_id').notNull(),
+    provider: text('provider').notNull(),
+    model: text('model').notNull(),
+    task: text('task').notNull(),
+    status: text('status').notNull(),
+    reservedTokens: integer('reserved_tokens').notNull().default(0),
+    reservedMicroUsd: bigint('reserved_micro_usd', {
+      mode: 'number',
+    }).notNull(),
+    actualMicroUsd: bigint('actual_micro_usd', { mode: 'number' }),
+    inputTokens: integer('input_tokens'),
+    outputTokens: integer('output_tokens'),
+    prompt: text('prompt').notNull(),
+    response: text('response'),
+    actor: text('actor').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check(
+      'ai_cost_nonnegative',
+      sql`${t.reservedMicroUsd}>=0 AND (${t.actualMicroUsd} IS NULL OR ${t.actualMicroUsd}>=0)`,
+    ),
+    check(
+      'ai_status_valid',
+      sql`${t.status} IN ('reserved','completed','failed')`,
+    ),
+  ],
+)
+
+export const colorAnalyses = pgTable('color_analyses', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  assetId: uuid('asset_id')
+    .notNull()
+    .references(() => archivedAssets.id, { onDelete: 'cascade' }),
+  method: text('method').notNull().default('local-kmeans'),
+  region: jsonb('region')
+    .$type<{ x: number; y: number; w: number; h: number }>()
+    .notNull(),
+  palette: jsonb('palette').$type<{ hex: string; share: number }[]>().notNull(),
+  matches: jsonb('matches')
+    .$type<{ hex: string; swatchId: string; distance: number }[]>()
+    .notNull(),
+  createdAt: createdAt(),
+})

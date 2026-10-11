@@ -43,7 +43,16 @@ export function CollectionMenu({
     setBusy(true)
     setError('')
     try {
-      await libraryRequest('', { action: 'manage-collection', input })
+      await libraryRequest('', {
+        action:
+          (input as { kind: string }).kind === 'favorite'
+            ? 'collection-favorite'
+            : 'manage-collection',
+        input:
+          (input as { kind: string }).kind === 'favorite'
+            ? { id: collection.id, favorite: !collection.favorite }
+            : input,
+      })
       setKind(null)
       onChanged(kind === 'delete')
     } catch (e) {
@@ -78,6 +87,9 @@ export function CollectionMenu({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
           <DropdownMenuGroup>
+            <DropdownMenuItem onClick={() => submit({ kind: 'favorite' })}>
+              {collection.favorite ? 'Remove favorite' : 'Favorite collection'}
+            </DropdownMenuItem>
             <DropdownMenuItem onClick={() => choose('rename')}>
               Rename
             </DropdownMenuItem>

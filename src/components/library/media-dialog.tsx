@@ -1,3 +1,5 @@
+import { libraryRequest } from './api'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { ItemDetails } from './photo-card'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -24,15 +26,19 @@ type Asset = {
   mimeType: string
   position: number
   byteSize: number
+  altText: string | null
+  workflow: string
 }
 export function MediaDialog({
   item,
   onClose,
   onExpired,
+  onMatch,
 }: {
   item: LinkItem
   onClose: () => void
   onExpired: () => void
+  onMatch: (id: string) => void
 }) {
   const [assets, setAssets] = useState<Asset[]>([])
   const [status, setStatus] = useState('pending')
@@ -133,6 +139,70 @@ export function MediaDialog({
                 {assets.map((asset, index) => (
                   <li key={asset.id} className="flex flex-col gap-2">
                     <p className="text-sm">Media {index + 1}</p>
+                    <FieldGroup>
+                      <Field>
+                        <FieldLabel htmlFor={`asset-state-${asset.id}`}>
+                          Image/video status
+                        </FieldLabel>
+                        <NativeSelect
+                          id={`asset-state-${asset.id}`}
+                          value={asset.workflow}
+                          onChange={async (e) => {
+                            try {
+                              await libraryRequest('', {
+                                action: 'asset-edit',
+                                input: {
+                                  id: asset.id,
+                                  workflow: e.target.value,
+                                },
+                              })
+                              setRevision((r) => r + 1)
+                            } catch (e) {
+                              setError((e as Error).message)
+                            }
+                          }}
+                        >
+                          {['new', 'done', 'used'].map((x) => (
+                            <NativeSelectOption key={x} value={x}>
+                              {x}
+                            </NativeSelectOption>
+                          ))}
+                        </NativeSelect>
+                      </Field>
+                      <Field>
+                        <FieldLabel htmlFor={`asset-alt-${asset.id}`}>
+                          Media alt text
+                        </FieldLabel>
+                        <Input
+                          id={`asset-alt-${asset.id}`}
+                          defaultValue={asset.altText ?? ''}
+                          maxLength={2000}
+                          onBlur={async (e) => {
+                            if (e.target.value === (asset.altText ?? '')) return
+                            try {
+                              await libraryRequest('', {
+                                action: 'asset-edit',
+                                input: {
+                                  id: asset.id,
+                                  altText: e.target.value,
+                                },
+                              })
+                              setRevision((r) => r + 1)
+                            } catch (e) {
+                              setError((e as Error).message)
+                            }
+                          }}
+                        />
+                      </Field>
+                    </FieldGroup>
+                    {asset.mimeType.startsWith('image/') && (
+                      <Button
+                        variant="outline"
+                        onClick={() => onMatch(asset.id)}
+                      >
+                        Match colors in this image
+                      </Button>
+                    )}
                     {asset.mimeType.startsWith('video/') ? (
                       <video
                         className="max-h-96 w-full rounded-lg"
@@ -145,7 +215,11 @@ export function MediaDialog({
                         className="max-h-96 w-full rounded-lg object-contain"
                         loading="lazy"
                         src={`/api/media?asset=${asset.id}`}
-                        alt={`Archived image ${index + 1}`}
+                        alt={
+                          asset.altText ||
+                          item.altText ||
+                          `Archived image ${index + 1}`
+                        }
                       />
                     )}
                     <a

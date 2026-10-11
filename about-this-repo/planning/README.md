@@ -34,3 +34,9 @@ Planning records intent and decisions; technical references record implemented b
 - [Owner Sessions and shadcn/ui](ADR-005-owner-session-and-shadcn.md) — implementation decision; pending human review.
 
 - [15 Capture Queue and Library Controls](15_CAPTURE_QUEUE_AND_LIBRARY_CONTROLS.md): directly requested unattended previews, collection menus and browsing modes.
+
+- [16 Color Workspace Requirements](16_COLOR_WORKSPACE_REQUIREMENTS.md): direct feature expansion and delivery/input boundaries.
+- [17 Color Workspace Design](17_COLOR_WORKSPACE_DESIGN.md): gallery, color studio, settings and governance.
+- [18 Instagram Video Review](18_INSTAGRAM_VIDEO_REVIEW.md): analysis and options only; implementation awaits review.
+
+- [ADR 006: Color Workspace](ADR-006-color-workspace.md) — implementation decision; pending human review.

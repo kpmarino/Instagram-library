@@ -1,4 +1,9 @@
 import {
+  audit,
+  workspaceView,
+  workspaceMutation,
+} from '../workspace/workspace.server'
+import {
   readCaptureQueue,
   mutateCaptureQueue,
 } from '../library/capture-queue.server'
@@ -112,14 +117,18 @@ export async function handleLibrary(
       const now = Date.now()
       if (now - loginWindow.start >= 60000)
         loginWindow = { start: now, attempts: 0 }
-      if (++loginWindow.attempts > 10)
+      if (++loginWindow.attempts > 10) {
+        await audit(db(), 'login_throttled')
         return json({ error: 'Too many attempts. Try again in a minute.' }, 429)
+      }
       if (
         typeof body.password !== 'string' ||
         body.password.length > 1024 ||
         !verifyPassword(body.password, passwordHash)
-      )
+      ) {
+        await audit(db(), 'login_failed')
         return json({ error: 'Incorrect password.' }, 401)
+      }
       const token = randomBytes(32).toString('hex')
       const database = db()
       await database
@@ -129,6 +138,7 @@ export async function handleLibrary(
         tokenHash: digest(token),
         expiresAt: new Date(now + SESSION_SECONDS * 1000),
       })
+      await audit(database, 'login_success', digest(token))
       return json(
         { authenticated: true },
         200,
@@ -136,8 +146,10 @@ export async function handleLibrary(
       )
     }
     const token = cookieToken(request)
-    if (!/^[a-f0-9]{64}$/.test(token))
+    if (!/^[a-f0-9]{64}$/.test(token)) {
+      if (body.action === 'ai-analyze') await audit(db(), 'ai_unauthorized')
       return json({ error: 'Sign in to continue.' }, 401)
+    }
     const database = db()
     const [session] = await database
       .select()
@@ -149,9 +161,18 @@ export async function handleLibrary(
         ),
       )
       .limit(1)
-    if (!session) return json({ error: 'Sign in to continue.' }, 401)
+    if (!session) {
+      if (body.action === 'ai-analyze') await audit(database, 'ai_unauthorized')
+      return json({ error: 'Sign in to continue.' }, 401)
+    }
     if (request.method === 'GET') {
       const url = new URL(request.url)
+      const view = url.searchParams.get('view')
+      if (
+        view &&
+        ['colors', 'settings', 'admin', 'trash', 'analyses'].includes(view)
+      )
+        return json(await workspaceView(database, view))
       if (url.searchParams.get('view') === 'queue')
         return json(await readCaptureQueue(database))
       const query = z
@@ -171,14 +192,80 @@ export async function handleLibrary(
         .string()
         .max(200)
         .parse(url.searchParams.get('hashtag') ?? '')
-      return json(await listItems(database, query, page, collection, hashtag))
+      await audit(database, 'library_view', digest(token))
+      return json(
+        await listItems(
+          database,
+          query,
+          page,
+          collection,
+          hashtag,
+          z
+            .enum(['all', 'favorites', 'done', 'used'])
+            .parse(url.searchParams.get('filter') ?? 'all'),
+          url.searchParams.get('select') === 'all',
+        ),
+      )
     }
+    if (body.action === 'ai-analyze') {
+      const input = z
+        .object({
+          prompt: z.string().min(1).max(4000),
+          assetId: z.uuid(),
+          task: z.enum(['colors', 'alt-text']),
+          conversationId: z.uuid().optional(),
+        })
+        .strict()
+        .parse(body.input)
+      await audit(
+        database,
+        'ai_request_denied',
+        digest(token),
+        'No configured provider adapter',
+      )
+      return json(
+        {
+          error: 'AI provider is not configured. No external request was made.',
+        },
+        503,
+      )
+    }
+    if (
+      typeof body.action === 'string' &&
+      [
+        'color-analysis-save',
+        'items-bulk',
+        'collection-favorite',
+        'swatches-import',
+        'swatch-image',
+        'settings-save',
+        'asset-edit',
+      ].includes(body.action)
+    )
+      return json(
+        await workspaceMutation(
+          database,
+          body.action,
+          body.input,
+          digest(token),
+        ),
+      )
+    if (
+      process.env.PREVIEW_ONLY === '1' &&
+      typeof body.action === 'string' &&
+      body.action.startsWith('queue-')
+    )
+      return json(
+        { error: 'Source capture is disabled in this isolated preview.' },
+        409,
+      )
     if (typeof body.action === 'string' && body.action.startsWith('queue-'))
       return json({
         saved: true,
         ...(await mutateCaptureQueue(database, body.action, body.input)),
       })
     if (body.action === 'logout') {
+      await audit(database, 'logout', digest(token))
       await database
         .delete(ownerSessions)
         .where(eq(ownerSessions.tokenHash, digest(token)))

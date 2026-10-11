@@ -27,6 +27,15 @@ export type LinkItem = {
   hashtags?: string[]
   assetCount?: number
   videoCount?: number
+  favorite?: boolean
+  pinned?: boolean
+  workflow?: string
+  altText?: string | null
+  manualHashtags?: string[]
+  metadataOverrides?: Record<string, unknown>
+  sourceCreator?: string | null
+  sourceCaption?: string | null
+  sourceMetadata?: Record<string, unknown>
   savedAt: string
 }
 export function LinkDialog({
@@ -43,6 +52,23 @@ export function LinkDialog({
   const [url, setUrl] = useState(item?.canonicalUrl ?? '')
   const [title, setTitle] = useState(item?.title ?? '')
   const [notes, setNotes] = useState(item?.notes ?? '')
+  const [creator, setCreator] = useState(item?.creator ?? '')
+  const [caption, setCaption] = useState(item?.caption ?? '')
+  const [hashtags, setHashtags] = useState(
+    (item?.manualHashtags ?? []).join(' '),
+  )
+  const [altText, setAltText] = useState(item?.altText ?? '')
+  const [metadata, setMetadata] = useState(
+    JSON.stringify(
+      Object.fromEntries(
+        Object.entries(item?.metadataOverrides ?? {}).filter(
+          ([k]) => !['caption', 'creator'].includes(k),
+        ),
+      ),
+      null,
+      2,
+    ),
+  )
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   async function submit(event: React.FormEvent) {
@@ -51,8 +77,24 @@ export function LinkDialog({
     setBusy(true)
     try {
       const result = await libraryRequest('', {
-        action: item ? 'edit' : 'capture',
-        input: item ? { id: item.id, title, notes } : { url, title, notes },
+        action: item ? 'items-bulk' : 'capture',
+        input: item
+          ? {
+              ids: [item.id],
+              kind: 'edit',
+              patch: {
+                title,
+                notes,
+                creator,
+                caption,
+                hashtags,
+                tagMode: 'replace',
+                altText,
+                metadata: JSON.parse(metadata),
+                metadataMode: 'replace',
+              },
+            }
+          : { url, title, notes },
       })
       onSaved(item ? true : result.created)
     } catch (e) {
@@ -77,7 +119,7 @@ export function LinkDialog({
           <DialogTitle>{item ? 'Edit link' : 'Add link'}</DialogTitle>
           <DialogDescription>
             {item
-              ? 'Update your title and notes.'
+              ? 'Edit annotations, hashtags and source display fields. Captured source originals are preserved.'
               : 'Save a URL and your own notes. Media is not downloaded.'}
           </DialogDescription>
         </DialogHeader>
@@ -117,6 +159,74 @@ export function LinkDialog({
                 className="max-h-64"
               />
             </Field>
+            {item && (
+              <>
+                <Field>
+                  <FieldLabel htmlFor="edit-creator">Creator</FieldLabel>
+                  <Input
+                    id="edit-creator"
+                    value={creator}
+                    onChange={(e) => setCreator(e.target.value)}
+                    maxLength={500}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="edit-caption">Caption</FieldLabel>
+                  <Textarea
+                    id="edit-caption"
+                    value={caption}
+                    onChange={(e) => setCaption(e.target.value)}
+                    maxLength={20000}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="edit-hashtags">Your hashtags</FieldLabel>
+                  <Input
+                    id="edit-hashtags"
+                    value={hashtags}
+                    onChange={(e) => setHashtags(e.target.value)}
+                    maxLength={8000}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="edit-alt">Alt text</FieldLabel>
+                  <Textarea
+                    id="edit-alt"
+                    value={altText}
+                    onChange={(e) => setAltText(e.target.value)}
+                    maxLength={2000}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() =>
+                      setAltText(
+                        `Archived image for ${title || creator || 'saved post'}. ${caption.slice(0, 500)}`,
+                      )
+                    }
+                  >
+                    Draft from caption (review before saving)
+                  </Button>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="edit-metadata">
+                    Custom metadata (JSON object)
+                  </FieldLabel>
+                  <Textarea
+                    id="edit-metadata"
+                    value={metadata}
+                    onChange={(e) => setMetadata(e.target.value)}
+                    maxLength={10000}
+                  />
+                </Field>
+                <details>
+                  <summary>Captured source metadata (original)</summary>
+                  <pre className="max-h-40 overflow-auto whitespace-pre-wrap">
+                    {JSON.stringify(item.sourceMetadata ?? {}, null, 2)}
+                  </pre>
+                </details>
+              </>
+            )}
           </FieldGroup>
           {error && (
             <Alert variant="destructive">

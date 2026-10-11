@@ -54,3 +54,7 @@ The browser composes shadcn Card, HoverCard and NativeSelect into a photo grid, 
 The [queue service](../reference/reference-capture-queue.md) owns snapshots and durable cooldown/state transitions outside routes. A separately running worker holds a process advisory lock and shares the media transaction lock with manual uploads. It commits successful files before globally pausing on partial capture failure. PostgreSQL state survives process restarts; S3 credentials never enter browser bundles.
 
 Collection management shares the queue control lock when cancelling jobs, and a collection-name lock for collision checks. Member item locks serialize placement changes. Numbered and infinite browsing share the same filtered query/count contract; infinite mode appends deduplicated local cards.
+
+## Color Workspace and AI Governance
+
+The separate preview adds pure color analysis, source-preserving bulk annotations and workflow flags, settings/audit and a provider-neutral AI reservation gateway. See [Color Workspace Architecture](explanation-color-workspace-architecture.md). External AI drivers remain unconfigured, and the [Instagram Video Review](../../about-this-repo/planning/18_INSTAGRAM_VIDEO_REVIEW.md) adds no acquisition code.
