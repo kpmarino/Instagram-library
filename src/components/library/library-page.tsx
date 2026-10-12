@@ -1,3 +1,4 @@
+import { itemSortOptions, type ItemSort } from '@/domain/items/sorting'
 import { MoreHorizontal } from 'lucide-react'
 import {
   DropdownMenu,
@@ -63,6 +64,7 @@ export function LibraryPage() {
       setError((e as Error).message)
     }
   }
+  const [sort, setSort] = useState<ItemSort>('saved-desc')
   const [browseMode, setBrowseMode] = useState('infinite')
   const [totalPages, setTotalPages] = useState(1)
   const [total, setTotal] = useState(0)
@@ -163,7 +165,7 @@ export function LibraryPage() {
     const timer = setTimeout(
       () => {
         libraryRequest(
-          `?q=${encodeURIComponent(query)}&page=${page}&collection=${collection}&hashtagMode=${hashtagMode}&hashtag=${encodeURIComponent(hashtag)}&filter=${filter}`,
+          `?q=${encodeURIComponent(query)}&page=${page}&collection=${collection}&hashtagMode=${hashtagMode}&hashtag=${encodeURIComponent(hashtag)}&filter=${filter}&sort=${sort}`,
           undefined,
           controller.signal,
         )
@@ -214,6 +216,7 @@ export function LibraryPage() {
     hashtag,
     hashtagMode,
     browseMode,
+    sort,
     filter,
   ])
   useEffect(() => {
@@ -527,21 +530,41 @@ export function LibraryPage() {
                 <span className="text-sm text-muted-foreground">
                   {total} items
                 </span>
-                <NativeSelect
-                  aria-label="Browse mode"
-                  value={browseMode}
-                  onChange={(e) => {
-                    setBrowseMode(e.target.value)
-                    setPage(0)
-                  }}
-                >
-                  <NativeSelectOption value="pages">
-                    Numbered pages
-                  </NativeSelectOption>
-                  <NativeSelectOption value="infinite">
-                    Infinite scrolling
-                  </NativeSelectOption>
-                </NativeSelect>
+                <div className="flex flex-nowrap items-center gap-2">
+                  <NativeSelect
+                    aria-label="Sort library items"
+                    value={sort}
+                    onChange={(e) => {
+                      setSort(e.target.value as ItemSort)
+                      setPage(0)
+                      setSelected([])
+                    }}
+                  >
+                    {itemSortOptions.map((option) => (
+                      <NativeSelectOption
+                        key={option.value}
+                        value={option.value}
+                      >
+                        {option.label}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                  <NativeSelect
+                    aria-label="Browse mode"
+                    value={browseMode}
+                    onChange={(e) => {
+                      setBrowseMode(e.target.value)
+                      setPage(0)
+                    }}
+                  >
+                    <NativeSelectOption value="pages">
+                      Numbered pages
+                    </NativeSelectOption>
+                    <NativeSelectOption value="infinite">
+                      Infinite scrolling
+                    </NativeSelectOption>
+                  </NativeSelect>
+                </div>
               </div>
               {notice && (
                 <p role="status" className="text-sm text-muted-foreground">

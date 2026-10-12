@@ -1,3 +1,4 @@
+import { itemSortInput } from '../../domain/items/sorting'
 import { LibraryInputError } from './collections.server'
 import { desc, eq, or, ilike, sql, and, isNull } from 'drizzle-orm'
 import { z } from 'zod'
@@ -25,7 +26,19 @@ export async function listItems(
   filter = 'all',
   selectAll = false,
   hashtagMode = 'exact',
+  sort = 'saved-desc',
 ) {
+  const order = itemSortInput.parse(sort)
+  const direction = order.endsWith('-asc') ? sql`asc` : sql`desc`
+  const author = sql`nullif(lower(trim(regexp_replace(coalesce(saved_items.metadata_overrides->>'creator', saved_items.creator, ''), '^@', ''))), '')`
+  const title = sql`lower(coalesce(nullif(trim(saved_items.title), ''), saved_items.canonical_url))`
+  const key = order.startsWith('author-')
+    ? author
+    : order.startsWith('title-')
+      ? title
+      : order.startsWith('updated-')
+        ? savedItems.updatedAt
+        : savedItems.savedAt
   const pattern = `%${query.replace(/[\\%_]/g, '\\$&')}%`
   const search = query
     ? or(
@@ -68,6 +81,7 @@ export async function listItems(
       title: savedItems.title,
       notes: savedItems.notes,
       savedAt: savedItems.savedAt,
+      updatedAt: savedItems.updatedAt,
       favorite: savedItems.favorite,
       pinned: savedItems.pinned,
       workflow: savedItems.workflow,
@@ -95,7 +109,7 @@ export async function listItems(
     .where(where)
     .orderBy(
       desc(savedItems.pinned),
-      desc(savedItems.savedAt),
+      sql`${key} ${direction} nulls last`,
       desc(savedItems.id),
     )
     .limit(26)

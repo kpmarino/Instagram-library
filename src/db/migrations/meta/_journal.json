@@ -120,6 +120,13 @@
       "when": 1791777478916,
       "tag": "0016_oval_jean_grey",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1791779604106,
+      "tag": "0017_skinny_goliath",
+      "breakpoints": true
     }
   ]
 }

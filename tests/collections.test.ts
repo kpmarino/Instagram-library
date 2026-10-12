@@ -210,6 +210,9 @@ it('moves and unfiles atomically without changing media, caption, notes or saved
     .select()
     .from(schema.savedItems)
     .where(eq(schema.savedItems.id, id))
-  expect(after).toEqual(before)
+  expect(after).toEqual({ ...before, updatedAt: after.updatedAt })
+  expect(after.updatedAt.getTime()).toBeGreaterThanOrEqual(
+    before.updatedAt.getTime(),
+  )
   expect((await db.select().from(schema.archivedAssets)).length).toBe(1)
 })

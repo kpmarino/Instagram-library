@@ -1,3 +1,4 @@
+import { itemSortInput } from '../../domain/items/sorting'
 import { createBrowserPair } from '../media/browser-capture.server'
 import { readCatalogResource } from '../colors/site-catalog.server'
 import { mediaType } from '../../domain/media/files'
@@ -226,6 +227,7 @@ export async function handleLibrary(
           z
             .enum(['exact', 'similar'])
             .parse(url.searchParams.get('hashtagMode') ?? 'exact'),
+          itemSortInput.parse(url.searchParams.get('sort') ?? 'saved-desc'),
         ),
       )
     }

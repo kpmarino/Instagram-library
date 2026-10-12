@@ -82,3 +82,5 @@ Capture management supports active, hidden and archived database states, owner i
 The collection capture pause is configurable in Settings → Media capture and the queue control, with 10/20/30-minute presets and custom whole-minute values from 10 through 1,440. It persists for future jobs; existing job schedules are preserved.
 
 Individual and selected-item public-preview refresh are implemented through the existing queue, including already complete posts. Infinite scrolling is the initial browsing mode; numbered pages remain selectable.
+
+Library sorting supports author/title A–Z and Z–A, saved newest/oldest, and updated newest/oldest. Sorting is server-side before pagination with pins first. Updated times include metadata, capture asset and membership changes from migration 0017 onward.

@@ -44,6 +44,9 @@ export const savedItems = pgTable(
       .$type<Record<string, unknown>>()
       .notNull()
       .default({}),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
     savedAt: timestamp('saved_at', { withTimezone: true })
       .notNull()
       .defaultNow(),

@@ -42,6 +42,6 @@ Local traffic counts authenticated library-list views, not unique visitors or al
 
 ## Preview Runtime
 
-Run the new UI from `.worktrees/color-workspace` on port 3001 with its isolated preview DATABASE_URL and PREVIEW_ONLY=1. Do not run a source worker there. Primary port 3000 remains the ongoing capture test. The preview data is a copy taken on 2026-10-11, not synchronized with subsequent primary downloads.
+Run the UI from `.worktrees/color-workspace` on port 3001 with its isolated preview DATABASE_URL. Live user-initiated capture is enabled there; use the capture worker for queued public previews. Primary port 3000 remains separate. The preview data is a copy taken on 2026-10-11, not synchronized with subsequent primary downloads.
 
 Color sets, many-to-many membership, website import actions and display-name settings extend these contracts; see [Website Color Import](reference-website-color-import.md). Settings now uses an addressable page with section navigation; gallery actions use compact menus.
