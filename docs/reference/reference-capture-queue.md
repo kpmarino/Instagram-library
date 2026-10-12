@@ -12,7 +12,7 @@ Migration 0002 adds `capture_queue`, `capture_jobs` and `capture_job_items`. Job
 
 The singleton control row stores pause state, stop reason and next eligible collection/post timestamps. Job states are queued, active, completed and cancelled. Per-post states are queued, awaiting_capture, captured and skipped. Awaiting capture is the worker's durable in-flight claim; an explicit resume retries that post with checksum deduplication.
 
-Posts have a minimum one-minute gap after completion. Settings → Media capture and the queue control share a persisted collection pause. Presets are 10, 20 (default) and 30 minutes; custom values accept whole minutes from 10 through 1,440. Changes apply to newly queued jobs, including single-post previews; existing jobs and cooldown timestamps are unchanged. The gap starts when the current collection finishes or its active job is cancelled, rather than when it was queued. Restarting the worker preserves timestamps and progress.
+Posts default to a 30-second fixed gap after completion. Settings → Media capture allows a fixed duration or random whole-second range (1–3,600 seconds). The sampled next eligible timestamp is persisted once; polling/restarts do not resample it. Settings → Media capture and the queue control share a persisted collection pause. Presets are 10, 20 (default) and 30 minutes; custom values accept whole minutes from 10 through 1,440. Changes apply to newly queued jobs, including single-post previews; existing jobs and cooldown timestamps are unchanged. The gap starts when the current collection finishes or its active job is cancelled, rather than when it was queued. Restarting the worker preserves timestamps and progress.
 
 A process-lifetime PostgreSQL advisory lock permits one worker. Source/storage capture shares a transaction advisory lock with manual uploads, so another upload cannot overlap a source operation. The worker polls only the local database every ten seconds while idle. A running operation may finish after Pause. Access denial, rate limits, login requirements, challenges, source validation or storage failure pause the entire queue. No automatic source retry occurs; Resume is an explicit owner action after review. Successful assets from a partial source/storage failure remain usable.
 
@@ -59,3 +59,11 @@ Public-preview refresh requests remain available to the internal API and through
 ## Direct Static Refresh Restored
 
 Library Refresh capture and Refresh capture selected again queue direct static images/video covers through the worker, without browser-helper installation. Migration 0018 adds `capture_jobs.force_refresh`; refresh requests snapshot this flag, and matching pending jobs are upgraded to forced mode without changing their cooldown. The worker re-fetches source/media and rewrites checksum-identical files under existing object keys, preserving asset identity, alt text, workflow and visibility. Rendered-CDN duplicates can upgrade provenance. Public HTML completeness remains unconfirmed; a separately labelled helper action is available for missing carousel slides.
+
+## Object Pacing Settings
+
+`app_settings.preferences.postDelay` stores mode fixed/random, seconds and minSeconds/maxSeconds. Missing preferences resolve to fixed 30 seconds with a 10–60-second random range. Configuration affects subsequent completion scheduling; an already scheduled deadline is preserved. Queue UI displays seconds for short waits. Worker polling may start a capture slightly after its eligible time. These controls govern spacing only; source restriction stops and sequential capture remain unchanged.
+
+## Per-Download Pacing Override
+
+Capture start, individual refresh and selected refresh offer Use download pacing, checked by default and reset to checked after successfully queuing a download. Migration 0019 stores `capture_jobs.pacing_enabled` (true for existing jobs). An unchecked new job skips its own object and collection delays while preserving previously scheduled waits, sequential work and access-restriction stops. Repeated requests for an already pending scope reuse that job; cancel and requeue to change its pacing choice.

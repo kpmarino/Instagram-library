@@ -1,8 +1,11 @@
+import { postDelayInput, swatchDelayInput } from './pacing'
 import { z } from 'zod'
 import { capturePauseInput, defaultCapturePause } from './capture'
 import { contrast } from '../colors/color'
 export const preferencesInput = z
   .object({
+    postDelay: postDelayInput.default(() => postDelayInput.parse({})),
+    swatchDelay: swatchDelayInput.default(() => swatchDelayInput.parse({})),
     capturePauseMinutes: capturePauseInput.default(defaultCapturePause),
     mode: z.enum(['light', 'dark', 'system']).default('system'),
     palette: z.enum(['sage', 'sand', 'slate']).default('sage'),

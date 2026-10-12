@@ -61,3 +61,7 @@ Library requests accept validated `sort` values: `saved-desc` (default), `saved-
 ## Forced Static Refresh Jobs
 
 Migration 0018 adds `capture_jobs.force_refresh`, default false for existing jobs. New refresh requests set it; a repeated refresh upgrades an already pending job. It controls rewriting of downloaded checksum-identical media without altering cooldowns or asset owner metadata.
+
+## Download Pacing Overrides
+
+Migration 0019 adds `capture_jobs.pacing_enabled`, default true. Object fixed/random settings are stored in existing `app_settings.preferences.postDelay` JSONB and sampled into `capture_queue.next_post_at` after completion; disabled jobs store an immediate deadline and skip their own collection cooldown. Catalog jobs persist their independent override in existing `options.pacingEnabled`; swatch delay settings live in preferences.swatchDelay.

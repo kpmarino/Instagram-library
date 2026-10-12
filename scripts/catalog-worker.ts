@@ -20,7 +20,7 @@ process.on('SIGINT', () => (stopping = true))
 process.on('SIGTERM', () => (stopping = true))
 await recoverCatalogWorker(getDb())
 console.log(
-  'Product catalog worker ready. No Instagram capture; two-second request spacing, one operation at a time.',
+  'Product catalog worker ready. No Instagram capture; saved swatch request pacing, one operation at a time.',
 )
 try {
   while (!stopping) {

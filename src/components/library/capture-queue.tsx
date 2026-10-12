@@ -1,3 +1,5 @@
+import { Checkbox } from '@/components/ui/checkbox'
+import { FieldLabel } from '@/components/ui/field'
 import { useEffect, useState, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { CapturePauseField } from './capture-pause-field'
@@ -29,11 +31,15 @@ type QueueState = {
   current: { title: string | null; canonicalUrl: string } | null
 }
 export function CaptureQueue({
+  pacingEnabled,
+  onPacingChange,
   scope,
   name,
   onExpired,
   onCaptured,
 }: {
+  pacingEnabled: boolean
+  onPacingChange: (value: boolean) => void
   scope: string
   name: string
   onExpired: () => void
@@ -82,6 +88,7 @@ export function CaptureQueue({
     setError('')
     try {
       await libraryRequest('', { action, input })
+      if (action === 'queue-capture') onPacingChange(true)
       if (action === 'settings-save') {
         dirty.current = false
         window.dispatchEvent(new Event('library-settings-saved'))
@@ -102,8 +109,8 @@ export function CaptureQueue({
   const nextAt = pending.some((j) => j.status === 'active')
     ? queue?.control.nextPostAt
     : queue?.control.nextCollectionAt
-  const remaining = nextAt
-    ? Math.max(0, Math.ceil((new Date(nextAt).getTime() - clock) / 60000))
+  const remainingSeconds = nextAt
+    ? Math.max(0, Math.ceil((new Date(nextAt).getTime() - clock) / 1000))
     : 0
   return (
     <Card>
@@ -121,6 +128,7 @@ export function CaptureQueue({
             onClick={() =>
               mutate('queue-capture', {
                 scope,
+                pacingEnabled,
               })
             }
           >
@@ -128,6 +136,14 @@ export function CaptureQueue({
           </Button>
           <span className="text-sm">{name}</span>
         </div>
+        <FieldLabel>
+          <Checkbox
+            checked={pacingEnabled}
+            onCheckedChange={(checked) => onPacingChange(!!checked)}
+            disabled={busy}
+          />
+          Use download pacing
+        </FieldLabel>
         <CapturePauseField
           value={minutes}
           disabled={busy || !queue}
@@ -150,9 +166,9 @@ export function CaptureQueue({
         )}
         <p className="text-sm text-muted-foreground">
           New links are saved immediately. Start capture queues the selected
-          collection. Posts have a one-minute minimum pause; collection pauses
-          begin when the current collection finishes. A running capture may
-          finish after Pause.
+          collection. Object pauses follow Settings → Media capture; collection
+          pauses begin when the current collection finishes. A running capture
+          may finish after Pause.
         </p>
         {error && (
           <p role="alert" className="text-sm text-destructive">
@@ -178,8 +194,8 @@ export function CaptureQueue({
             <p role="status" className="text-sm">
               {queue?.current
                 ? `Capturing: ${queue.current.title || queue.current.canonicalUrl}`
-                : remaining
-                  ? `Next capture in about ${remaining} minute${remaining === 1 ? '' : 's'}.`
+                : remainingSeconds
+                  ? `Next capture in about ${remainingSeconds < 60 ? `${remainingSeconds} seconds` : `${Math.ceil(remainingSeconds / 60)} minutes`}.`
                   : 'Waiting for the capture worker.'}
             </p>
             <Button

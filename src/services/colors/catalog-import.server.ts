@@ -1,9 +1,12 @@
+import { preferencesInput } from '../../domain/settings/preferences'
+import { delaySeconds } from '../../domain/settings/pacing'
 import { createHash } from 'node:crypto'
 import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import sharp from 'sharp'
 import type { getDb } from '../../db/client.server'
 import {
+  appSettings,
   catalogImports,
   catalogImportTasks,
   colorSets,
@@ -79,6 +82,7 @@ export async function catalogMutation(
         brand: z.string().trim().min(1).max(100),
         url: z.url().max(2000),
         options: catalogOptions.default({
+          pacingEnabled: true,
           imageSource: 'listing',
           imageIndices: [1],
           allCollections: true,
@@ -328,7 +332,15 @@ export async function catalogTick(db: DB, deps: CatalogDeps = {}) {
       .from(catalogImports)
       .where(eq(catalogImports.id, run.id))
     if (active?.status !== 'running') throw new Paused()
-    await new Promise((resolve) => setTimeout(resolve, deps.pauseMs ?? 2000))
+    const [settings] = await db.select().from(appSettings)
+    const pauseMs = !catalogOptions.parse(run.options).pacingEnabled
+      ? 0
+      : (deps.pauseMs ??
+        delaySeconds(
+          preferencesInput.parse(settings?.preferences ?? {}).swatchDelay,
+        ) * 1000)
+    if (pauseMs > 0)
+      await new Promise((resolve) => setTimeout(resolve, pauseMs))
     const [current] = await db
       .select({ status: catalogImports.status })
       .from(catalogImports)

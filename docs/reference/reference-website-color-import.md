@@ -53,3 +53,9 @@ Color sets are a separate collection type, outside personal library collections.
 Swatches support favorite, pin, NEW/USED/DONE, notes, hashtags, alt text, metadata editing, selection, bulk metadata/move/status/favorite/pin and recoverable Trash. Trashed colors are excluded from matching. Color-set groups support rename/brand/source editing, favorite/pin and removal without deleting colors or images. Finish/cancel active catalog work before removing its group.
 
 `color-set-update` edits by ID; `color-set-delete` removes grouping. `swatches-edit` accepts up to 500 IDs, validated metadata patch, optional destination set and reversible `trashed` flag. `swatches-trash-list` lists recoverable swatches. These actions require the owner session, same-origin POST and JSON input as other workspace mutations.
+
+## Swatch Download Pacing
+
+Settings → Media capture stores independent `swatchDelay` preferences: Fixed, Random range or Off. The default remains a fixed two seconds per product website request. Off removes that deliberate delay while retaining sequential requests, local worker polling, host validation and restriction stops. Settings are read for each request; tests can inject pauseMs separately. This setting never disables Instagram object pauses. No schema migration is required.
+
+The import form also offers Use download pacing, checked by default. Its per-import `options.pacingEnabled` flag is stored with the catalog job. Unchecking skips configured delays for that import; the checkbox returns to checked for the next new import. Existing imports without the field retain pacing.

@@ -88,3 +88,5 @@ Library sorting supports author/title A–Z and Z–A, saved newest/oldest, and 
 Full-image refresh now uses a manual browser-helper flow for individual or selected posts, with fresh no-cache CDN requests, completed-carousel checks, known crop rejection and forced rewriting of identical stored files. The public-preview queue is separately labelled and is not full refresh.
 
 Direct static refresh was restored after the helper-only regression: Refresh capture queues images and video covers without an extension and forces existing byte-identical objects to be rewritten. A separately named optional helper action handles carousel slides absent from public HTML.
+
+Object capture spacing defaults to fixed 30 seconds and supports a custom fixed duration or random range. Independent swatch website pacing supports Fixed, Random and Off in Settings → Media capture. Timers are persisted for object capture; collection cooldowns remain separate.

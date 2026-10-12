@@ -41,6 +41,7 @@ export function CatalogImportControls({
   const [jobs, setJobs] = useState<Job[]>([]),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
+    [pacingEnabled, setPacingEnabled] = useState(true),
     [scope, setScope] = useState('all'),
     [source, setSource] = useState('listing'),
     [numbers, setNumbers] = useState('1'),
@@ -98,6 +99,20 @@ export function CatalogImportControls({
           analyzes swatches automatically.
         </p>
       </div>
+      <Field>
+        <FieldLabel>
+          <Checkbox
+            checked={pacingEnabled}
+            onCheckedChange={(checked) => setPacingEnabled(!!checked)}
+            disabled={busy}
+          />
+          Use download pacing
+        </FieldLabel>
+        <FieldDescription>
+          On by default. Uncheck to skip deliberate pauses for this import;
+          requests remain sequential.
+        </FieldDescription>
+      </Field>
       <FieldGroup>
         <Field>
           <FieldLabel htmlFor="catalog-source">Catalog source URL</FieldLabel>
@@ -131,6 +146,7 @@ export function CatalogImportControls({
                 brand,
                 url,
                 options: {
+                  pacingEnabled,
                   allCollections: scope === 'all',
                   imageSource: source,
                   imageIndices: imageNumbers(numbers),
@@ -138,6 +154,7 @@ export function CatalogImportControls({
                 },
               },
             })
+            setPacingEnabled(true)
             setNotice(
               'Import queued. You can leave this page; the catalog worker processes it in the background.',
             )

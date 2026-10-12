@@ -1,3 +1,4 @@
+import { Checkbox } from '@/components/ui/checkbox'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
@@ -12,6 +13,7 @@ export function BrowserCapture({
 }) {
   const [code, setCode] = useState(''),
     [busy, setBusy] = useState(false),
+    [pacingEnabled, setPacingEnabled] = useState(true),
     [postUrl, setPostUrl] = useState(''),
     [notice, setNotice] = useState('')
   return (
@@ -37,30 +39,44 @@ export function BrowserCapture({
         · Extract, then use Load unpacked on your browser’s extensions page.
       </p>
       {!fullRefreshOnly && (
-        <Button
-          type="button"
-          variant="outline"
-          className="self-start"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true)
-            try {
-              await libraryRequest('', {
-                action: 'queue-capture',
-                input: { scope: `item:${itemId}`, refresh: true },
-              })
-              setNotice(
-                'Static images and video covers are queued for refresh. Existing files will be re-downloaded. The queue shows pacing and pause status; browser assistance is optional when slides are missing from the public page.',
-              )
-            } catch (e) {
-              setNotice((e as Error).message)
-            } finally {
-              setBusy(false)
-            }
-          }}
-        >
-          Refresh capture (static images)
-        </Button>
+        <>
+          <FieldLabel>
+            <Checkbox
+              checked={pacingEnabled}
+              onCheckedChange={(checked) => setPacingEnabled(!!checked)}
+              disabled={busy}
+            />
+            Use download pacing
+          </FieldLabel>
+          <Button
+            type="button"
+            variant="outline"
+            className="self-start"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true)
+              try {
+                await libraryRequest('', {
+                  action: 'queue-capture',
+                  input: {
+                    scope: `item:${itemId}`,
+                    refresh: true,
+                    pacingEnabled,
+                  },
+                })
+                setNotice(
+                  'Static images and video covers are queued for refresh. Existing files will be re-downloaded. The queue shows pacing and pause status; browser assistance is optional when slides are missing from the public page.',
+                )
+              } catch (e) {
+                setNotice((e as Error).message)
+              } finally {
+                setBusy(false)
+              }
+            }}
+          >
+            Refresh capture (static images)
+          </Button>
+        </>
       )}
       <Button
         type="button"

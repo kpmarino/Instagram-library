@@ -59,7 +59,8 @@ export function CapturePauseField({
       </div>
       <FieldDescription>
         10–1,440 whole minutes. Applies to new jobs after a collection finishes;
-        existing jobs keep their pause. Posts retain a one-minute minimum pause.
+        existing jobs keep their pause. Object spacing is configured separately
+        in Settings.
       </FieldDescription>
     </Field>
   )

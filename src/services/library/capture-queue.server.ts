@@ -1,3 +1,4 @@
+import { delaySeconds } from '../../domain/settings/pacing'
 import { createHash } from 'node:crypto'
 import { capturePauseInput } from '../../domain/settings/capture'
 import { preferencesInput } from '../../domain/settings/preferences'
@@ -27,6 +28,7 @@ export const queueInput = z
       .optional(),
     ids: z.array(z.uuid()).min(1).max(250).optional(),
     refresh: z.boolean().default(false),
+    pacingEnabled: z.boolean().default(true),
     cooldownMinutes: capturePauseInput.optional(),
   })
   .strict()
@@ -47,6 +49,7 @@ export async function readCaptureQueue(db: Db) {
       status: captureJobs.status,
       cooldownMinutes: captureJobs.cooldownMinutes,
       forceRefresh: captureJobs.forceRefresh,
+      pacingEnabled: captureJobs.pacingEnabled,
       createdAt: captureJobs.createdAt,
       total: sql<number>`(select count(*)::int from capture_job_items where job_id = capture_jobs.id)`,
       done: sql<number>`(select count(*)::int from capture_job_items where job_id = capture_jobs.id and status in ('captured','skipped'))`,
@@ -144,7 +147,8 @@ export async function mutateCaptureQueue(
       if (job.status === 'active')
         await updateControl({
           nextCollectionAt: new Date(
-            now.getTime() + job.cooldownMinutes * 60000,
+            now.getTime() +
+              (job.pacingEnabled ? job.cooldownMinutes : 0) * 60000,
           ),
         })
       return
@@ -250,7 +254,13 @@ export async function mutateCaptureQueue(
         )
       const [job] = await tx
         .insert(captureJobs)
-        .values({ scope, name, cooldownMinutes, forceRefresh: input.refresh })
+        .values({
+          scope,
+          name,
+          cooldownMinutes,
+          forceRefresh: input.refresh,
+          pacingEnabled: input.pacingEnabled,
+        })
         .returning()
       await tx.insert(captureJobItems).values(
         items.map((item, position) => ({
@@ -302,7 +312,7 @@ export async function mutateCaptureQueue(
       if (awaiting) return { itemId: awaiting.itemId }
       if (control.nextPostAt && now < control.nextPostAt)
         throw new LibraryInputError(
-          'Wait for the one-minute post pause before continuing.',
+          'Wait for the configured object pause before continuing.',
         )
       const [next] = await tx
         .select()
@@ -322,7 +332,8 @@ export async function mutateCaptureQueue(
           .where(eq(captureJobs.id, job.id))
         await updateControl({
           nextCollectionAt: new Date(
-            now.getTime() + job.cooldownMinutes * 60000,
+            now.getTime() +
+              (job.pacingEnabled ? job.cooldownMinutes : 0) * 60000,
           ),
         })
         return { completed: true }
@@ -396,12 +407,19 @@ export async function mutateCaptureQueue(
           ),
         )
         .limit(1)
+      const [settings] = await tx.select().from(appSettings)
+      const pause = job.pacingEnabled
+        ? delaySeconds(
+            preferencesInput.parse(settings?.preferences ?? {}).postDelay,
+          )
+        : 0
       await updateControl({
-        nextPostAt: new Date(now.getTime() + 60000),
+        nextPostAt: new Date(now.getTime() + pause * 1000),
         ...(!pending
           ? {
               nextCollectionAt: new Date(
-                now.getTime() + job.cooldownMinutes * 60000,
+                now.getTime() +
+                  (job.pacingEnabled ? job.cooldownMinutes : 0) * 60000,
               ),
             }
           : {}),

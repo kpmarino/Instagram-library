@@ -7,6 +7,7 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuCheckboxItem,
   DropdownMenuLabel,
 } from '@/components/ui/dropdown-menu'
 import { AccountNavigation } from './account-navigation'
@@ -98,6 +99,7 @@ export function LibraryPage() {
     LinkItem | null | undefined
   >(undefined)
   const [fullRefreshIds, setFullRefreshIds] = useState<string[] | null>(null)
+  const [pacingEnabled, setPacingEnabled] = useState(true)
   const [refreshBusy, setRefreshBusy] = useState(false)
   async function refreshCapture(ids: string[]) {
     setRefreshBusy(true)
@@ -105,13 +107,14 @@ export function LibraryPage() {
     try {
       const result = await libraryRequest('', {
         action: 'queue-capture',
-        input: { ids, refresh: true },
+        input: { ids, refresh: true, pacingEnabled },
       })
       setNotice(
         result.duplicate
           ? 'Refresh is already queued for these posts.'
-          : `Static capture refresh queued for ${result.total} post${result.total === 1 ? '' : 's'}. Images and video covers use the saved queue pauses.`,
+          : `Static capture refresh queued for ${result.total} post${result.total === 1 ? '' : 's'}. ${pacingEnabled ? 'Saved queue pauses apply.' : 'Deliberate pacing is off for this download.'}`,
       )
+      setPacingEnabled(true)
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) expire()
       else setError((e as Error).message)
@@ -323,6 +326,8 @@ export function LibraryPage() {
               </summary>
               <div className="mt-3">
                 <CaptureQueue
+                  pacingEnabled={pacingEnabled}
+                  onPacingChange={setPacingEnabled}
                   scope={collection}
                   name={
                     collection === 'all'
@@ -511,6 +516,12 @@ export function LibraryPage() {
                       >
                         Refresh capture selected
                       </DropdownMenuItem>
+                      <DropdownMenuCheckboxItem
+                        checked={pacingEnabled}
+                        onCheckedChange={setPacingEnabled}
+                      >
+                        Use download pacing
+                      </DropdownMenuCheckboxItem>
                       <DropdownMenuItem
                         onClick={() => setFullRefreshIds([...selected])}
                       >
@@ -643,6 +654,8 @@ export function LibraryPage() {
                           : undefined
                       }
                       refreshBusy={refreshBusy}
+                      pacingEnabled={pacingEnabled}
+                      onPacingChange={setPacingEnabled}
                       onBrowserCapture={
                         item.canonicalUrl.includes('instagram.com/')
                           ? () => setFullRefreshIds([item.id])

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 export const catalogOptions = z
   .object({
+    pacingEnabled: z.boolean().default(true),
     imageSource: z.enum(['listing', 'detail']).default('listing'),
     imageIndices: z
       .array(z.number().int().min(1).max(20))

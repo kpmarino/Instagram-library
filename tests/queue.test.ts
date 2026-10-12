@@ -636,3 +636,140 @@ it('forces queued static refresh to rewrite existing CDN bytes without an extens
     contentType: 'video',
   })
 })
+
+it('persists the configured object deadline once after completion', async () => {
+  const { workspaceMutation } =
+    await import('../src/services/workspace/workspace.server')
+  await db.delete(schema.captureJobs)
+  await db.update(schema.captureQueue).set({
+    paused: 0,
+    stopReason: null,
+    nextPostAt: null,
+    nextCollectionAt: null,
+  })
+  const items = await db
+    .insert(schema.savedItems)
+    .values(
+      [0, 1].map((index) => ({
+        source: 'instagram',
+        originalUrl: `https://www.instagram.com/p/PACING${index}/`,
+        canonicalUrl: `https://www.instagram.com/p/PACING${index}/`,
+      })),
+    )
+    .returning()
+  await workspaceMutation(
+    database,
+    'settings-save',
+    { preferences: { postDelay: { mode: 'fixed', seconds: 30 } } },
+    'owner',
+  )
+  const job = (await mutateCaptureQueue(
+    database,
+    'queue-capture',
+    { ids: items.map((x) => x.id) },
+    t,
+  )) as { id: string }
+  const first = (await mutateCaptureQueue(database, 'queue-next', {}, t)) as {
+    itemId: string
+  }
+  await mutateCaptureQueue(
+    database,
+    'queue-finish-post',
+    { jobId: job.id, itemId: first.itemId, outcome: 'skipped' },
+    t,
+  )
+  expect(
+    new Date((await readCaptureQueue(database)).control.nextPostAt!).getTime(),
+  ).toBe(t.getTime() + 30000)
+  await workspaceMutation(
+    database,
+    'settings-save',
+    {
+      preferences: {
+        postDelay: { mode: 'random', minSeconds: 10, maxSeconds: 60 },
+      },
+    },
+    'owner',
+  )
+  const later = new Date(t.getTime() + 30000)
+  const second = (await mutateCaptureQueue(
+    database,
+    'queue-next',
+    {},
+    later,
+  )) as { itemId: string }
+  await mutateCaptureQueue(
+    database,
+    'queue-finish-post',
+    { jobId: job.id, itemId: second.itemId, outcome: 'skipped' },
+    later,
+  )
+  const deadline = (await readCaptureQueue(database)).control.nextPostAt!
+  const delta = new Date(deadline).getTime() - later.getTime()
+  expect(delta).toBeGreaterThanOrEqual(10000)
+  expect(delta).toBeLessThanOrEqual(60000)
+  expect((await readCaptureQueue(database)).control.nextPostAt).toEqual(
+    deadline,
+  )
+})
+
+it('disables deliberate object and collection pauses only for the requested job', async () => {
+  await db.delete(schema.captureJobs)
+  await db.update(schema.captureQueue).set({
+    paused: 0,
+    stopReason: null,
+    nextPostAt: null,
+    nextCollectionAt: null,
+  })
+  const items = await db
+    .insert(schema.savedItems)
+    .values(
+      [0, 1].map((i) => ({
+        source: 'instagram',
+        originalUrl: `https://www.instagram.com/p/NOPACING${i}/`,
+        canonicalUrl: `https://www.instagram.com/p/NOPACING${i}/`,
+      })),
+    )
+    .returning()
+  const job = (await mutateCaptureQueue(
+    database,
+    'queue-capture',
+    { ids: items.map((x) => x.id), pacingEnabled: false },
+    t,
+  )) as { id: string }
+  expect((await readCaptureQueue(database)).jobs[0].pacingEnabled).toBe(false)
+  for (let n = 0; n < 2; n++) {
+    const current = (await mutateCaptureQueue(
+      database,
+      'queue-next',
+      {},
+      t,
+    )) as { itemId: string }
+    await mutateCaptureQueue(
+      database,
+      'queue-finish-post',
+      { jobId: job.id, itemId: current.itemId, outcome: 'skipped' },
+      t,
+    )
+    expect(
+      new Date(
+        (await readCaptureQueue(database)).control.nextPostAt!,
+      ).getTime(),
+    ).toBe(t.getTime())
+  }
+  expect(
+    new Date(
+      (await readCaptureQueue(database)).control.nextCollectionAt!,
+    ).getTime(),
+  ).toBe(t.getTime())
+  const next = (await mutateCaptureQueue(
+    database,
+    'queue-capture',
+    { ids: items.map((x) => x.id) },
+    t,
+  )) as { id: string }
+  expect(
+    (await readCaptureQueue(database)).jobs.find((x) => x.id === next.id)
+      ?.pacingEnabled,
+  ).toBe(true)
+})

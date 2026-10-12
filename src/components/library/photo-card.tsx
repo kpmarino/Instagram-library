@@ -15,6 +15,7 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuCheckboxItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuRadioGroup,
@@ -100,6 +101,8 @@ export function PhotoCard({
   onEdit,
   onRefreshCapture,
   onBrowserCapture,
+  pacingEnabled = true,
+  onPacingChange,
   refreshBusy,
   selected,
   onSelect,
@@ -110,6 +113,8 @@ export function PhotoCard({
   onHashtag?: (tag: string, mode: 'exact' | 'similar') => void
   onDetails: () => void
   onMove: () => void
+  pacingEnabled?: boolean
+  onPacingChange?: (value: boolean) => void
   onBrowserCapture?: () => void
   onRefreshCapture?: () => void
   refreshBusy?: boolean
@@ -260,6 +265,14 @@ export function PhotoCard({
                   >
                     Refresh capture
                   </DropdownMenuItem>
+                )}
+                {onRefreshCapture && onPacingChange && (
+                  <DropdownMenuCheckboxItem
+                    checked={pacingEnabled}
+                    onCheckedChange={onPacingChange}
+                  >
+                    Use download pacing
+                  </DropdownMenuCheckboxItem>
                 )}
                 {onBrowserCapture && (
                   <DropdownMenuItem onClick={onBrowserCapture}>

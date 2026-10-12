@@ -1,3 +1,4 @@
+import { PacingField } from './pacing-field'
 import { CapturePauseField } from './capture-pause-field'
 import { AdminOverview } from './admin-overview'
 import { useEffect, useState, useRef } from 'react'
@@ -177,11 +178,26 @@ export function SettingsPage() {
               <CardContent>
                 <FieldGroup>
                   {section === 'capture' && (
-                    <CapturePauseField
-                      value={p.capturePauseMinutes}
-                      onChange={(value) => set('capturePauseMinutes', value)}
-                      disabled={busy || !authenticated}
-                    />
+                    <>
+                      <PacingField
+                        label="Pause between objects"
+                        value={p.postDelay}
+                        onChange={(value) => set('postDelay', value)}
+                        disabled={busy || !authenticated}
+                      />
+                      <PacingField
+                        label="Swatch website download pause"
+                        value={p.swatchDelay}
+                        onChange={(value) => set('swatchDelay', value)}
+                        allowOff
+                        disabled={busy || !authenticated}
+                      />
+                      <CapturePauseField
+                        value={p.capturePauseMinutes}
+                        onChange={(value) => set('capturePauseMinutes', value)}
+                        disabled={busy || !authenticated}
+                      />
+                    </>
                   )}
                   {section === 'account' && (
                     <>

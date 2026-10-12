@@ -175,6 +175,7 @@ export const captureJobs = pgTable(
     scope: text('scope').notNull(),
     name: text('name').notNull(),
     status: text('status').notNull().default('queued'),
+    pacingEnabled: boolean('pacing_enabled').notNull().default(true),
     forceRefresh: boolean('force_refresh').notNull().default(false),
     cooldownMinutes: integer('cooldown_minutes').notNull().default(20),
     createdAt: createdAt(),

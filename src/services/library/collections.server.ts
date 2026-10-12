@@ -160,7 +160,8 @@ export async function manageCollection(
           .update(captureQueue)
           .set({
             nextCollectionAt: new Date(
-              Date.now() + active.cooldownMinutes * 60000,
+              Date.now() +
+                (active.pacingEnabled ? active.cooldownMinutes : 0) * 60000,
             ),
           })
           .where(eq(captureQueue.id, 1))
