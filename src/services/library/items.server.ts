@@ -11,6 +11,11 @@ export const editInput = z
     notes: z.string().max(20000),
   })
   .strict()
+// Catalog reference media has a separate color-set lifecycle, including favorites.
+function archiveVisibility(alias = 'saved_items') {
+  const t = sql.identifier(alias)
+  return sql`(${t}.canonical_url NOT LIKE 'https://local.invalid/products/%' AND ${t}.canonical_url NOT LIKE 'https://local.invalid/swatches/%')`
+}
 export async function listItems(
   db: ReturnType<typeof getDb>,
   query: string,
@@ -19,6 +24,7 @@ export async function listItems(
   hashtag = '',
   filter = 'all',
   selectAll = false,
+  hashtagMode = 'exact',
 ) {
   const pattern = `%${query.replace(/[\\%_]/g, '\\$&')}%`
   const search = query
@@ -37,6 +43,7 @@ export async function listItems(
   >`ARRAY(SELECT DISTINCT lower(m[2]) FROM regexp_matches(coalesce(saved_items.metadata_overrides->>'caption',saved_items.caption, ''), '(^|[^[:alnum:]_])#([[:alnum:]_]+)', 'g') AS m UNION SELECT jsonb_array_elements_text(saved_items.manual_hashtags) ORDER BY 1)`
   const where = and(
     isNull(savedItems.deletedAt),
+    archiveVisibility(),
     filter === 'favorites'
       ? eq(savedItems.favorite, true)
       : filter === 'done' || filter === 'used'
@@ -48,7 +55,11 @@ export async function listItems(
       : collection === 'unfiled'
         ? sql`NOT EXISTS (SELECT 1 FROM item_collections WHERE item_id = ${savedItems.id})`
         : sql`EXISTS (SELECT 1 FROM item_collections WHERE item_id = ${savedItems.id} AND collection_id = ${collection}::uuid)`,
-    hashtag ? sql`lower(${hashtag}) = ANY(${hashtags})` : undefined,
+    hashtag
+      ? hashtagMode === 'similar'
+        ? sql`exists(select 1 from unnest(${hashtags}) tag where tag ilike ${`%${hashtag.replace(/[\\%_]/g, '\\$&')}%`})`
+        : sql`lower(${hashtag}) = ANY(${hashtags})`
+      : undefined,
   )
   const rows = await db
     .select({
@@ -63,6 +74,7 @@ export async function listItems(
       altText: savedItems.altText,
       manualHashtags: savedItems.manualHashtags,
       metadataOverrides: savedItems.metadataOverrides,
+      contentType: savedItems.contentType,
       sourceCreator: savedItems.creator,
       sourceCaption: savedItems.caption,
       sourceMetadata: savedItems.sourceMetadata,
@@ -103,7 +115,7 @@ export async function listItems(
     .from(collections)
     .leftJoin(
       itemCollections,
-      sql`${collections.id}=${itemCollections.collectionId} AND EXISTS(select 1 from saved_items si where si.id=item_collections.item_id AND si.deleted_at IS NULL)`,
+      sql`${collections.id}=${itemCollections.collectionId} AND EXISTS(select 1 from saved_items si where si.id=item_collections.item_id AND si.deleted_at IS NULL AND ${archiveVisibility('si')})`,
     )
     .groupBy(collections.id)
     .orderBy(desc(collections.pinned), collections.name)
@@ -113,12 +125,12 @@ export async function listItems(
       unfiled: sql<number>`count(*) filter (where not exists (select 1 from item_collections where item_id = saved_items.id))::int`,
     })
     .from(savedItems)
-    .where(isNull(savedItems.deletedAt))
+    .where(and(isNull(savedItems.deletedAt), archiveVisibility()))
   const facets = await db
     .select({ tag: sql<string>`h.tag`, count: sql<number>`count(*)::int` })
     .from(savedItems)
     .innerJoin(sql`lateral unnest(${hashtags}) as h(tag)`, sql`true`)
-    .where(isNull(savedItems.deletedAt))
+    .where(and(isNull(savedItems.deletedAt), archiveVisibility()))
     .groupBy(sql`h.tag`)
     .orderBy(sql`h.tag`)
     .limit(100)

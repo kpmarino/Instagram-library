@@ -27,15 +27,7 @@ import {
 } from '@/domain/colors/color'
 import { parseSwatchList } from '@/domain/colors/catalog'
 import { libraryRequest } from './api'
-type Swatch = {
-  id: string
-  setIds: string[]
-  brand: string
-  name: string
-  hex: string
-  productUrl: string | null
-  imageItemId: string | null
-}
+import { SwatchLibrary, type CatalogSwatch as Swatch } from './swatch-library'
 export function ColorPanel({
   imageUrl,
   asPage = false,
@@ -177,13 +169,14 @@ export function ColorPanel({
           <Title>Color sets & swatches</Title>
           <Description>
             Import product swatches, select an image region and find approximate
-            matches. Pixel analysis runs locally. Website imports contact only
-            the page and images you choose.
+            matches. Pixel analysis runs locally. Website imports follow the
+            catalog scope and image choices you configure.
           </Description>
         </Header>
         <Tabs value={active} onValueChange={setActive}>
           <TabsList>
             <TabsTrigger value="sets">Color sets</TabsTrigger>
+            <TabsTrigger value="library">Swatch library</TabsTrigger>
             <TabsTrigger value="import">Bulk import</TabsTrigger>
             <TabsTrigger value="match">Color matching</TabsTrigger>
           </TabsList>
@@ -192,12 +185,20 @@ export function ColorPanel({
               sets={sets}
               swatches={swatches}
               onChanged={reload}
-              onView={() => setActive('match')}
+              onView={() => setActive('library')}
               onChoose={(set) => {
                 setSetId(set.id)
                 setBrand(set.brand)
                 setFilter(set.id)
               }}
+            />
+          </TabsContent>
+          <TabsContent value="library">
+            <SwatchLibrary
+              swatches={swatches}
+              sets={sets}
+              reload={reload}
+              selectedSet={filter}
             />
           </TabsContent>
           <TabsContent value="import">

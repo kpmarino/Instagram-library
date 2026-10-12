@@ -42,3 +42,8 @@ Planning records intent and decisions; technical references record implemented b
 - [ADR 006: Color Workspace](ADR-006-color-workspace.md) — implementation decision; pending human review.
 
 - [Library UI and Color Sets](19_LIBRARY_UI_AND_COLOR_SETS.md) — user-directed refinement and website import boundary.
+
+- [Automatic Catalog Imports](20_AUTOMATIC_CATALOG_IMPORTS.md) — all-collections default and configurable listing/detail images.
+
+- [Swatch Collections and Capture Metadata](21_SWATCH_COLLECTIONS_AND_CAPTURE_METADATA.md) — separate color reference lifecycle and verified source mapping.
+- [Instagram Video Capture Options](22_INSTAGRAM_VIDEO_CAPTURE_OPTIONS.md) — observed blob player and review-only recording alternatives.

@@ -15,6 +15,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Spinner } from '@/components/ui/spinner'
 import { libraryRequest, ApiError } from './api'
 export type LinkItem = {
+  contentType?: string | null
   id: string
   title: string | null
   notes: string | null

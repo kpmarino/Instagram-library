@@ -8,6 +8,7 @@ export type SiteSwatch = {
   productUrl: string
   imageUrl: string | null
   color: string | null
+  images?: string[]
 }
 export function publicCatalogUrl(raw: string) {
   let u: URL
@@ -174,18 +175,42 @@ export function parseSiteCatalog(html: string, base: string) {
     seen.add(productUrl)
     const img = card.find('img').first()
     const color = card.attr('data-hex') ?? card.attr('data-color') ?? null
+    const images = [
+      ...new Set(
+        card
+          .find('img')
+          .map((_, image) =>
+            absolute($(image).attr('src') ?? $(image).attr('data-src')),
+          )
+          .get()
+          .filter((value): value is string => !!value),
+      ),
+    ].slice(0, 20)
     swatches.push({
       name,
       productUrl,
       imageUrl: absolute(img.attr('src') ?? img.attr('data-src')),
+      images,
       color: color && /^#[\da-f]{6}$/i.test(color) ? color : null,
     })
   })
   const groups: { name: string; url: string }[] = []
   const keys = new Set<string>()
+  const isDndIndex =
+    u.hostname.endsWith('dndgel.com') &&
+    u.pathname.endsWith('/dnd-duo') &&
+    u.searchParams.get('view') === 'collections'
   $('a[href*="/collections/"]').each((_, element) => {
-    const name = $(element).text().trim().replace(/\s+/g, ' '),
-      url = absolute($(element).attr('href'))
+    let name = $(element).text().trim().replace(/\s+/g, ' ')
+    if (
+      isDndIndex &&
+      $(element).parents('main').length &&
+      name &&
+      !/^All /i.test(name) &&
+      !/^DND /i.test(name)
+    )
+      name = `DND ${name}`
+    const url = absolute($(element).attr('href'))
     if (
       name &&
       url &&
@@ -211,7 +236,17 @@ export function parseSiteCatalog(html: string, base: string) {
   const next = absolute(
     $('a[rel="next"],a[aria-label*="Next"]').first().attr('href'),
   )
+  const collectionIndexUrl = absolute(
+    $('a[href]')
+      .filter((_, e) => $(e).text().trim() === 'All Collections')
+      .first()
+      .attr('href'),
+  )
   return {
+    collectionIndexUrl:
+      collectionIndexUrl && new URL(collectionIndexUrl).origin === u.origin
+        ? collectionIndexUrl
+        : null,
     url: u.href,
     swatches,
     groups: groups.slice(0, 100),
@@ -220,4 +255,53 @@ export function parseSiteCatalog(html: string, base: string) {
     notice:
       'One page only. Review the first product images before import. Colors extracted from images are approximate; filters and linked collections are source categories, not inferred memberships.',
   }
+}
+
+export function colorCollectionGroups(
+  groups: { name: string; url: string }[],
+  brand: string,
+) {
+  return groups.filter(
+    (x) =>
+      !/(starter kit|swatch(es)?|gel tips|rhinestone|tools?)/i.test(x.name) &&
+      (!/dnd/i.test(brand) || /^DND\s/i.test(x.name)),
+  )
+}
+export function parseProductGallery(html: string, base: string) {
+  const $ = load(html),
+    u = publicCatalogUrl(base),
+    images: { url: string; alt: string }[] = [],
+    seen = new Set<string>()
+  const add = (raw: string | undefined, alt = '') => {
+    try {
+      const url = raw ? publicCatalogUrl(new URL(raw, u).href).href : ''
+      if (url && !seen.has(url) && images.length < 20) {
+        seen.add(url)
+        images.push({ url, alt: alt.slice(0, 200) })
+      }
+    } catch {}
+  }
+  $(
+    'media-gallery img, .product__media img, [data-product-gallery] img, .product-gallery img',
+  ).each((_, img) =>
+    add($(img).attr('src') ?? $(img).attr('data-src'), $(img).attr('alt')),
+  )
+  if (!images.length)
+    $('script[type="application/ld+json"]').each((_, script) => {
+      try {
+        const data = JSON.parse($(script).text())
+        for (const node of [
+          ...(Array.isArray(data) ? data : [data]),
+          ...(data['@graph'] ?? []),
+        ]) {
+          if (node['@type'] === 'Product')
+            for (const img of Array.isArray(node.image)
+              ? node.image
+              : [node.image])
+              add(typeof img === 'string' ? img : img?.url, node.name)
+        }
+      } catch {}
+    })
+  if (!images.length) add($('meta[property="og:image"]').attr('content'))
+  return { url: u.href, images }
 }

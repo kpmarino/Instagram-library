@@ -69,12 +69,38 @@ export function parsePublicPost(html: string, url: string) {
     )
   if (urls.length > MAX_ASSETS || urls.some((value) => !allowedMedia(value)))
     throw new CaptureStopped('Post media uses an unsupported source host.')
-  const caption = meta('og:description').slice(0, 20000)
-  // Username is only taken from the post URL; no inferred attribution from UI text.
-  const creator = new URL(url).pathname.match(
-    /^\/([A-Za-z0-9._]+)\/(?:p|reel|tv)\//,
-  )?.[1]
-  return { sourceId, caption, creator, urls }
+  const description = meta('og:description').slice(0, 20000)
+  const pageTitle = meta('og:title').slice(0, 20000)
+  const wrapped = description.match(
+    /^[^\n]*? - ([A-Za-z0-9._]+) on ([^:]+): "([\s\S]*)"\.?\s*$/,
+  )
+  const titled = pageTitle.match(/^(.+?) on Instagram: "([\s\S]*)"$/)
+  const fromUrl = (value: string) =>
+    new URL(value).pathname.match(/^\/([A-Za-z0-9._]+)\/(?:p|reel|tv)\//)?.[1]
+  const creator = fromUrl(meta('og:url')) ?? fromUrl(url) ?? wrapped?.[1]
+  const caption = wrapped?.[3] ?? titled?.[2] ?? description
+  const title = caption.split('\n')[0].slice(0, 500) || undefined
+  const contentType =
+    /\/(reel|tv)\//.test(meta('og:url')) ||
+    meta('og:video') ||
+    meta('og:video:secure_url')
+      ? 'video'
+      : 'image'
+  return {
+    sourceId,
+    caption,
+    creator,
+    title,
+    contentType,
+    urls,
+    metadata: {
+      displayName: titled?.[1],
+      publishedDateText: wrapped?.[2],
+      openGraphTitle: pageTitle,
+      openGraphDescription: description,
+      sourceUrl: meta('og:url'),
+    },
+  }
 }
 async function boundedFetch(
   url: string,

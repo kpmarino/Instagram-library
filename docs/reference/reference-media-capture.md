@@ -67,3 +67,9 @@ Multipart uploads may include a `sourceInfo` JSON string with `url`, `creator`, 
 Source creator/caption and capture provenance are stored separately from owner title/notes. Source imports remain partial regardless of expectedCount because full post completeness was not verified. No publication date is inferred from comment timestamps. The library displays a private archived image preview, creator and caption, and search includes source creator/caption. The viewer links back to the original source. There is no automatic unsave action.
 
 Current limitation: a browser agent downloaded the displayed image and passed its file and observed metadata to this endpoint for the single-post test. A user-operated browser handoff/extension remains unimplemented. The separately started public-preview capture button is documented in the [queue contract](reference-capture-queue.md). This test is evidence of capture feasibility, not a completed collection importer.
+
+## Public Metadata and Reel Covers
+
+Public capture maps a verified source/submitted URL to creator, strips recognized Instagram description wrappers from the caption and stores display name/date text/Open Graph originals as provenance. It fills the first-caption-line title only when no owner title exists, preserves owner overrides and classifies Reel content as video even when only an image is available. Browser-selected capture also fills title and content type. Hashtags derive from the caption and owner hashtags; card menus offer exact or substring-similar matches across the library.
+
+Public/browser-selected image files are previews. An Instagram JPEG cover is not a captured video and remains partial. See [Video Capture Options](../../about-this-repo/planning/22_INSTAGRAM_VIDEO_CAPTURE_OPTIONS.md) for a review-only proposal; no blob extraction or recording integration is implemented.

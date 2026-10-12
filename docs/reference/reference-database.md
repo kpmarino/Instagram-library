@@ -35,3 +35,7 @@ Migration 0002 adds singleton `capture_queue` controls/timestamps, `capture_jobs
 0004 adds saved-item favorite/pin/workflow/deleted_at/manual_hashtags/alt_text/metadata_overrides, collection favorite, asset alt_text/workflow, and color_swatches/app_settings/audit_events/ai_requests. 0005 adds reserved AI tokens for stable reservation accounting even if policy caps change. 0006 adds color_analyses with asset foreign key, region/palette/ranking JSON and method/time provenance. Source originals remain separate from owner overrides; Trash retains rows/objects. See [Color Contracts](reference-color-workspace.md) and [Architecture](../explanations/explanation-color-workspace-architecture.md).
 
 Migrations 0007–0008 add `color_sets`, `color_set_swatches`, optional swatch source image/set references and `app_settings.owner_name`. Existing swatches receive brand sets and memberships; one product can belong to several sets without copying the product row.
+
+Migrations 0009–0011 add `catalog_imports` and `catalog_import_tasks`, per-set task uniqueness, source/image policies and independent update timestamps for durable background catalog imports.
+
+Migrations 0012–0013 add separate swatch lifecycle metadata (favorite, pin, workflow, notes, hashtags, alt text and soft deletion) and color-set favorite/pin/removal state. Removing a color set detaches swatches without removing its private media; personal library collection tables remain independent.

@@ -19,7 +19,9 @@ The account menu shows the owner display name and signed-in state, links to `/se
 
 Color sets and many-to-many memberships allow one product swatch to belong to a brand set and a named source collection without duplicating its identity. Manual imports without an explicit set receive their brand set, or Unbranded. Existing imported swatches are migrated into brand sets.
 
-## Website Import Boundary
+## Original Website Import Boundary
+
+The following describes the initial delivery. The later direct request for an automatic all-collections default supersedes it; see [Automatic Catalog Imports](20_AUTOMATIC_CATALOG_IMPORTS.md).
 
 The owner previews one supplied public HTTPS page, then selects up to 25 products to import sequentially. The first image in each product card is archived privately and its central 50% region supplies an approximate dominant color unless explicit HEX is present. Product names, original image references and product links are retained. Named source collection links prepare the next preview/set; they do not infer per-product memberships. Product-type filters are displayed separately. Pagination is owner-driven, not an automatic crawl of all pages.
 

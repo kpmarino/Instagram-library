@@ -57,6 +57,9 @@ export function ItemDetails({ item }: { item: LinkItem }) {
             ? 'Partial capture'
             : 'Link only'}
       </p>
+      {item.contentType === 'video' && !item.videoCount && (
+        <p className="text-muted-foreground">Video post · video not captured</p>
+      )}
       {!!item.assetCount && (
         <p>
           {item.assetCount} archived files
@@ -98,8 +101,10 @@ export function PhotoCard({
   selected,
   onSelect,
   onPatch,
+  onHashtag,
 }: {
   item: LinkItem
+  onHashtag?: (tag: string, mode: 'exact' | 'similar') => void
   onDetails: () => void
   onMove: () => void
   onEdit: () => void
@@ -169,7 +174,30 @@ export function PhotoCard({
             title={item.hashtags?.map((t) => `#${t}`).join(' ')}
           >
             {item.hashtags?.length
-              ? item.hashtags.map((t) => `#${t}`).join(' ')
+              ? item.hashtags.map((t) => (
+                  <DropdownMenu key={t}>
+                    <DropdownMenuTrigger
+                      render={
+                        <button
+                          className="mr-2 underline-offset-2 hover:underline"
+                          aria-label={`Filter hashtag ${t}`}
+                        />
+                      }
+                    >
+                      #{t}
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent>
+                      <DropdownMenuItem onClick={() => onHashtag?.(t, 'exact')}>
+                        All matching #{t}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => onHashtag?.(t, 'similar')}
+                      >
+                        Similar hashtags containing {t}
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                ))
               : '\u00a0'}
           </CardDescription>
         </CardHeader>

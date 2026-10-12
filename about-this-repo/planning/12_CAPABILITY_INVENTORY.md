@@ -71,4 +71,8 @@ Bulk color/image/folder imports, local rectangular-region analysis, saved color/
 
 ## Compact UI and Product Website Imports
 
-Implemented for review: pin/heart/status/overflow card controls, hashtags on cards, search/filter/selection hierarchy, addressable settings sections, owner display name and administration tables; explicit color sets with multiple product memberships; public-page preview and selected first-image product imports. DND is identified from the owner-supplied DND Duo URL. Automatic full-catalog traversal and calibrated manufacturer color data remain unimplemented.
+Implemented for review: pin/heart/status/overflow card controls, hashtags on cards, search/filter/selection hierarchy, addressable settings sections, owner display name and administration tables; explicit color sets with multiple product memberships; public-page preview and selected first-image product imports. DND is identified from the owner-supplied DND Duo URL. Automatic discovered-collection/pagination traversal is implemented by the subsequent catalog queue. Calibrated manufacturer color data and proof of complete publisher coverage remain unimplemented.
+
+The default catalog queue imports all discovered same-origin color collections and their pages, with first listing images; optional detail-gallery/global/per-product image positions are supported. See [automatic import scope](20_AUTOMATIC_CATALOG_IMPORTS.md).
+
+Separate swatch collections support metadata, product website links, favorites/pins/status, selection, bulk move/status/favorite and reversible Trash. Dedicated reference images are excluded from the personal library. Public capture maps verified creator/caption/title/content type with source provenance; hashtags support exact and substring-similar filtering. Video player/blob acquisition and integrated recording remain unimplemented, pending [review](22_INSTAGRAM_VIDEO_CAPTURE_OPTIONS.md).

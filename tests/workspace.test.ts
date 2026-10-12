@@ -606,3 +606,128 @@ it('retains one product across multiple color sets and validates account setting
     workspaceMutation(database, 'settings-save', { ownerName: '' }, actor),
   ).rejects.toThrow()
 })
+
+it('keeps swatch collections separate with editable metadata, website links and reversible trash', async () => {
+  const { set } = (await workspaceMutation(
+    database,
+    'color-set-save',
+    {
+      name: 'Independent catalog',
+      brand: 'DND',
+      sourceUrl: 'https://www.dndgel.com/collections/dnd-duo',
+    },
+    actor,
+  )) as any
+  const { id: imageItemId } = (await workspaceMutation(
+    database,
+    'swatch-image',
+    { hash: 'f'.repeat(64), name: 'Reference only' },
+    actor,
+  )) as any
+  await workspaceMutation(
+    database,
+    'swatches-import',
+    {
+      rows: [
+        {
+          name: 'Shade 999',
+          brand: 'DND',
+          color: '#102030',
+          colorSetId: set.id,
+          imageItemId,
+          productUrl: 'https://www.dndgel.com/products/shade-999',
+        },
+      ],
+    },
+    actor,
+  )
+  const view = (await workspaceView(database, 'colors')) as any
+  const swatch = view.swatches.find((x: any) => x.name === 'Shade 999')
+  await workspaceMutation(
+    database,
+    'swatches-edit',
+    {
+      ids: [swatch.id],
+      patch: {
+        favorite: true,
+        pinned: true,
+        workflow: 'used',
+        notes: 'Sampled',
+        hashtags: ['Nails', 'nails'],
+        altText: 'Dark swatch',
+      },
+    },
+    actor,
+  )
+  expect(
+    (await listItems(database, '', 0)).items.some((x) => x.id === imageItemId),
+  ).toBe(false)
+  await workspaceMutation(
+    database,
+    'color-set-update',
+    {
+      id: set.id,
+      patch: { name: 'Renamed catalog', favorite: true, pinned: true },
+    },
+    actor,
+  )
+  await workspaceMutation(
+    database,
+    'swatches-edit',
+    { ids: [swatch.id], patch: { trashed: true } },
+    actor,
+  )
+  expect(
+    ((await workspaceView(database, 'colors')) as any).swatches.some(
+      (x: any) => x.id === swatch.id,
+    ),
+  ).toBe(false)
+  await workspaceMutation(
+    database,
+    'swatches-edit',
+    { ids: [swatch.id], patch: { trashed: false } },
+    actor,
+  )
+  const restored = (
+    (await workspaceView(database, 'colors')) as any
+  ).swatches.find((x: any) => x.id === swatch.id)
+  expect(restored).toMatchObject({
+    favorite: true,
+    pinned: true,
+    workflow: 'used',
+    hashtags: ['nails'],
+    productUrl: 'https://www.dndgel.com/products/shade-999',
+  })
+  await workspaceMutation(database, 'color-set-delete', { id: set.id }, actor)
+  expect(
+    ((await workspaceView(database, 'colors')) as any).sets.some(
+      (x: any) => x.id === set.id,
+    ),
+  ).toBe(false)
+  expect(
+    ((await workspaceView(database, 'colors')) as any).swatches.find(
+      (x: any) => x.id === swatch.id,
+    ).setIds,
+  ).toEqual([])
+})
+it('filters exact hashtags separately from similar substring matches', async () => {
+  await db
+    .update(schema.savedItems)
+    .set({ manualHashtags: ['nails'] })
+    .where(eq(schema.savedItems.id, id))
+  await db
+    .update(schema.savedItems)
+    .set({ manualHashtags: ['nailstyle'] })
+    .where(eq(schema.savedItems.id, id2))
+  expect(
+    (await listItems(database, '', 0, 'all', 'nails')).items.map((x) => x.id),
+  ).toContain(id)
+  expect(
+    (await listItems(database, '', 0, 'all', 'nails')).items.map((x) => x.id),
+  ).not.toContain(id2)
+  expect(
+    (
+      await listItems(database, '', 0, 'all', 'nails', 'all', false, 'similar')
+    ).items.map((x) => x.id),
+  ).toEqual(expect.arrayContaining([id, id2]))
+})

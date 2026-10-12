@@ -42,6 +42,10 @@ it('uses the first product image, deduplicates cards and separates DND collectio
       productUrl: 'https://www.dndgel.com/products/pink',
       imageUrl: 'https://www.dndgel.com/dot.png',
       color: null,
+      images: [
+        'https://www.dndgel.com/dot.png',
+        'https://www.dndgel.com/alternate.png',
+      ],
     },
   ])
   expect(x.groups).toEqual([

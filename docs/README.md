@@ -42,3 +42,7 @@ These documents describe the current implementation. Future intent lives in [Pla
 - [Use Color Studio](how-to/how-to-use-color-studio.md)
 
 - [Website Color Import](reference/reference-website-color-import.md)
+
+- [Catalog Worker](runbooks/runbook-catalog-worker.md)
+
+- [Video Capture Review](../about-this-repo/planning/22_INSTAGRAM_VIDEO_CAPTURE_OPTIONS.md)

@@ -214,6 +214,9 @@ export const captureJobItems = pgTable(
 )
 
 export const colorSets = pgTable('color_sets', {
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  favorite: boolean('favorite').notNull().default(false),
+  pinned: boolean('pinned').notNull().default(false),
   id: uuid('id').primaryKey().defaultRandom(),
   name: text('name').notNull().unique(),
   brand: text('brand').notNull().default(''),
@@ -223,6 +226,13 @@ export const colorSets = pgTable('color_sets', {
 export const colorSwatches = pgTable(
   'color_swatches',
   {
+    favorite: boolean('favorite').notNull().default(false),
+    pinned: boolean('pinned').notNull().default(false),
+    workflow: text('workflow').notNull().default('new'),
+    notes: text('notes').notNull().default(''),
+    hashtags: jsonb('hashtags').$type<string[]>().notNull().default([]),
+    altText: text('alt_text'),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
     id: uuid('id').primaryKey().defaultRandom(),
     colorSetId: uuid('color_set_id').references(() => colorSets.id),
     imageUrl: text('image_url'),
@@ -320,3 +330,58 @@ export const colorAnalyses = pgTable('color_analyses', {
     .notNull(),
   createdAt: createdAt(),
 })
+
+export const catalogImports = pgTable(
+  'catalog_imports',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    name: text('name').notNull(),
+    brand: text('brand').notNull(),
+    rootUrl: text('root_url').notNull(),
+    options: jsonb('options')
+      .$type<import('../../domain/colors/catalog-import').CatalogOptions>()
+      .notNull(),
+    status: text('status').notNull().default('queued'),
+    actor: text('actor').notNull(),
+    discovered: boolean('discovered').notNull().default(false),
+    error: text('error'),
+    createdAt: createdAt(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    check(
+      'catalog_import_status',
+      sql`${t.status} IN ('queued','running','paused','complete','cancelled')`,
+    ),
+  ],
+)
+export const catalogImportTasks = pgTable(
+  'catalog_import_tasks',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    importId: uuid('import_id')
+      .notNull()
+      .references(() => catalogImports.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    setId: uuid('set_id')
+      .notNull()
+      .references(() => colorSets.id),
+    url: text('url').notNull(),
+    payload: jsonb('payload')
+      .$type<import('../../domain/colors/catalog-import').CatalogTaskPayload>()
+      .notNull(),
+    status: text('status').notNull().default('pending'),
+    error: text('error'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('catalog_task_identity').on(t.importId, t.kind, t.url, t.setId),
+    check('catalog_task_kind', sql`${t.kind} IN ('page','product')`),
+    check(
+      'catalog_task_status',
+      sql`${t.status} IN ('pending','running','complete','skipped','failed')`,
+    ),
+  ],
+)

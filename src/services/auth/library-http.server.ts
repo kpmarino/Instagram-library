@@ -1,3 +1,6 @@
+import { readCatalogResource } from '../colors/site-catalog.server'
+import { mediaType } from '../../domain/media/files'
+import { catalogMutation, catalogView } from '../colors/catalog-import.server'
 import {
   audit,
   workspaceView,
@@ -173,6 +176,21 @@ export async function handleLibrary(
         ['colors', 'settings', 'admin', 'trash', 'analyses'].includes(view)
       )
         return json(await workspaceView(database, view))
+      if (view === 'catalog-image') {
+        const source = z.string().max(2000).parse(url.searchParams.get('url'))
+        const resource = await readCatalogResource(source, 10 * 1024 * 1024)
+        const mime = mediaType(resource.bytes)
+        if (!mime.startsWith('image/'))
+          throw new LibraryInputError('Choose a supported product image.')
+        return new Response(Uint8Array.from(resource.bytes).buffer, {
+          headers: {
+            'Content-Type': mime,
+            'Cache-Control': 'private, no-store',
+            'X-Content-Type-Options': 'nosniff',
+          },
+        })
+      }
+      if (view === 'catalog-imports') return json(await catalogView(database))
       if (url.searchParams.get('view') === 'queue')
         return json(await readCaptureQueue(database))
       const query = z
@@ -204,9 +222,19 @@ export async function handleLibrary(
             .enum(['all', 'favorites', 'done', 'used'])
             .parse(url.searchParams.get('filter') ?? 'all'),
           url.searchParams.get('select') === 'all',
+          z
+            .enum(['exact', 'similar'])
+            .parse(url.searchParams.get('hashtagMode') ?? 'exact'),
         ),
       )
     }
+    if (
+      typeof body.action === 'string' &&
+      ['catalog-import-start', 'catalog-import-control'].includes(body.action)
+    )
+      return json(
+        await catalogMutation(database, body.action, body.input, digest(token)),
+      )
     if (body.action === 'ai-analyze') {
       const input = z
         .object({
@@ -233,9 +261,14 @@ export async function handleLibrary(
     if (
       typeof body.action === 'string' &&
       [
+        'site-product-gallery',
         'site-catalog-preview',
         'site-swatch-image',
         'color-set-save',
+        'color-set-update',
+        'color-set-delete',
+        'swatches-edit',
+        'swatches-trash-list',
         'color-analysis-save',
         'items-bulk',
         'collection-favorite',

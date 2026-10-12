@@ -85,9 +85,10 @@ export function LibraryPage() {
   const [collections, setCollections] = useState<Collection[]>([])
   const [collection, setCollection] = useState('all')
   const [hashtag, setHashtag] = useState('')
+  const [hashtagMode, setHashtagMode] = useState<'exact' | 'similar'>('exact')
   useEffect(() => {
     setSelected([])
-  }, [query, collection, hashtag, filter])
+  }, [query, collection, hashtag, hashtagMode, filter])
   const [hashtags, setHashtags] = useState<{ tag: string; count: number }[]>([])
   const [totals, setTotals] = useState({ all: 0, unfiled: 0 })
   const [collectionDialog, setCollectionDialog] = useState<
@@ -141,7 +142,7 @@ export function LibraryPage() {
     const timer = setTimeout(
       () => {
         libraryRequest(
-          `?q=${encodeURIComponent(query)}&page=${page}&collection=${collection}&hashtag=${encodeURIComponent(hashtag)}&filter=${filter}`,
+          `?q=${encodeURIComponent(query)}&page=${page}&collection=${collection}&hashtagMode=${hashtagMode}&hashtag=${encodeURIComponent(hashtag)}&filter=${filter}`,
           undefined,
           controller.signal,
         )
@@ -190,6 +191,7 @@ export function LibraryPage() {
     revision,
     collection,
     hashtag,
+    hashtagMode,
     browseMode,
     filter,
   ])
@@ -386,7 +388,7 @@ export function LibraryPage() {
                   aria-label="Filter by hashtag"
                   value={hashtag}
                   onChange={(e) => {
-                    setHashtag(e.target.value)
+                    ;(setHashtag(e.target.value), setHashtagMode('exact'))
                     setPage(0)
                   }}
                   disabled={!authenticated}
@@ -428,7 +430,7 @@ export function LibraryPage() {
                   onClick={async () => {
                     try {
                       const x = await libraryRequest(
-                        `?q=${encodeURIComponent(query)}&collection=${collection}&hashtag=${encodeURIComponent(hashtag)}&filter=${filter}&select=all`,
+                        `?q=${encodeURIComponent(query)}&collection=${collection}&hashtagMode=${hashtagMode}&hashtag=${encodeURIComponent(hashtag)}&filter=${filter}&select=all`,
                       )
                       setSelected(x.selectionIds)
                     } catch (e) {
@@ -572,6 +574,12 @@ export function LibraryPage() {
                             : [...xs, item.id],
                         )
                       }
+                      onHashtag={(tag, mode) => {
+                        setQuery('')
+                        setHashtag(tag)
+                        setHashtagMode(mode)
+                        setCollection('all')
+                      }}
                       onPatch={(patch) => void patchItem(item.id, patch)}
                       onDetails={() => setMediaItem(item)}
                       onMove={() => setCollectionDialog(item)}

@@ -41,10 +41,18 @@ Owner admin shows local login/view counts and AI ledger summaries. AI identifier
 
 ## Import DND or Another Product Website
 
-In Settings → Colors & sets, use the Color sets tab and expand Import from a product website. The DND Duo URL is supplied as a starting point. Preview website page, select the product swatches, then Import selected swatches & images. Up to 25 selected products process sequentially; Select up to 25 skips products successfully imported earlier in the current preview session. First images are archived privately; their central image region supplies approximate color. Product links remain available.
+In Settings → Colors & sets → Color sets, provide a brand, set name and Catalog source URL, then choose Import all collections. By default the background worker discovers color collections, follows their pagination and uses each product's first listing image. No per-product selection is required. Progress and skipped/failed items appear in the queue. You can leave this page while the worker continues.
 
-Source collections prepares a named DND collection URL/set name; preview that page before importing. Product-type filters are distinct from collection membership. Prepare next page sets the next URL; Preview website page loads it. Nothing crawls subsequent pages automatically. See [website import bounds](../reference/reference-website-color-import.md).
+Expand Customize collections and images for only one collection, detail-gallery source or image positions such as 2 or 1, 2, 3. All chosen images are archived; the first chosen image defines the swatch color. Load product gallery allows image choices for a particular product while others keep the default. Save those choices, then start the import. Manual page preview & selection remains available when desired.
+
+The catalog worker must be running; see [worker instructions](../runbooks/runbook-catalog-worker.md). Pause/cancel may allow the current operation to finish. Review before explicitly resuming access failures. See [website import bounds](../reference/reference-website-color-import.md).
 
 ## Compact Cards and Account Navigation
 
 Cards show hashtags, pin/heart icons, the single current status and an always-visible three-dot menu. Use the menu for move/edit/details or NEW/DONE/USED. Search is above the filter row, which includes hashtags, status, Select and Select all. Selected-item actions are in that row's overflow menu. The theme icon cycles system/light/dark. The account menu shows the configured display name and opens Settings or Administration. Set the name in Settings → Account.
+
+## Organize Swatches Separately
+
+In the Swatch library tab, the reference browser searches brand, name, HEX and hashtags. Select a color set or Favorites/USED/DONE/Trash filter. Use pin and heart buttons or the always-visible three-dot menu for metadata, original product website, status, moving to another color set and Trash. Select individual swatches or Select all for bulk metadata, status, favorite, pin, move or Trash. Restore swatches from the Trash filter. Product metadata shows the stored HEX and derived RGB/HSV/CMYK values; photo samples remain approximate.
+
+Each color-set menu edits the group name, brand and website, toggles favorite/pin or removes the group while retaining its swatches. Finish or cancel a related import before removing that group. These collections are separate from the personal photo library.

@@ -1,11 +1,21 @@
 import {
   readCatalogResource,
   parseSiteCatalog,
+  parseProductGallery,
 } from '../colors/site-catalog.server'
 import { createHash } from 'node:crypto'
 import { mediaStore } from '../media/storage.server'
 import { mediaType } from '../../domain/media/files'
-import { and, eq, inArray, sql, desc, isNull, isNotNull } from 'drizzle-orm'
+import {
+  and,
+  eq,
+  inArray,
+  sql,
+  desc,
+  isNull,
+  isNotNull,
+  getTableColumns,
+} from 'drizzle-orm'
 import { z } from 'zod'
 import type { getDb } from '../../db/client.server'
 import {
@@ -21,6 +31,7 @@ import {
   aiRequests,
   captureJobItems,
   colorAnalyses,
+  catalogImports,
 } from '../../db/schema'
 import { parseColor, hexColor, colorDistance } from '../../domain/colors/color'
 import { preferencesInput } from '../../domain/settings/preferences'
@@ -39,15 +50,25 @@ export async function workspaceView(db: DB, view: string) {
   if (view === 'colors') {
     const memberships = await db.select().from(colorSetSwatches)
     const swatches = await db
-      .select()
+      .select({
+        ...getTableColumns(colorSwatches),
+        previewAssetId: sql<
+          string | null
+        >`(select id from archived_assets where item_id=${colorSwatches.imageItemId} and mime_type like 'image/%' order by position,id limit 1)`,
+      })
       .from(colorSwatches)
+      .where(isNull(colorSwatches.deletedAt))
       .orderBy(colorSwatches.brand, colorSwatches.name)
       .limit(5000)
     const bySwatch = new Map<string, string[]>()
     for (const m of memberships)
       bySwatch.set(m.swatchId, [...(bySwatch.get(m.swatchId) ?? []), m.setId])
     return {
-      sets: await db.select().from(colorSets).orderBy(colorSets.name),
+      sets: await db
+        .select()
+        .from(colorSets)
+        .where(isNull(colorSets.deletedAt))
+        .orderBy(desc(colorSets.pinned), colorSets.name),
       swatches: swatches.map((x) => ({
         ...x,
         setIds: bySwatch.get(x.id) ?? [],
@@ -259,6 +280,16 @@ export async function workspaceMutation(
       .returning({ id: colorAnalyses.id })
     return { analysisId: result.id, matches }
   }
+  if (action === 'site-product-gallery') {
+    const input = z
+      .object({ url: z.url().max(2000) })
+      .strict()
+      .parse(raw)
+    const resource = await readCatalogResource(input.url)
+    if (resource.mime !== 'text/html')
+      throw new LibraryInputError('Use a public product detail page.')
+    return parseProductGallery(resource.bytes.toString('utf8'), resource.url)
+  }
   if (action === 'site-catalog-preview') {
     const input = z
       .object({ url: z.url().max(2000) })
@@ -350,10 +381,148 @@ export async function workspaceMutation(
     const [set] = await db
       .insert(colorSets)
       .values(input)
-      .onConflictDoUpdate({ target: colorSets.name, set: input })
+      .onConflictDoUpdate({
+        target: colorSets.name,
+        set: { ...input, deletedAt: null },
+      })
       .returning()
     return { set }
   }
+  if (action === 'color-set-update') {
+    const x = z
+      .object({
+        id: z.uuid(),
+        patch: z
+          .object({
+            name: z.string().trim().min(1).max(200).optional(),
+            brand: z.string().trim().max(100).optional(),
+            sourceUrl: z
+              .url()
+              .refine((v) => /^https?:\/\//.test(v))
+              .nullable()
+              .optional(),
+            favorite: z.boolean().optional(),
+            pinned: z.boolean().optional(),
+          })
+          .strict(),
+      })
+      .strict()
+      .parse(raw)
+    await db.update(colorSets).set(x.patch).where(eq(colorSets.id, x.id))
+    return { ok: true }
+  }
+  if (action === 'color-set-delete') {
+    const x = z.object({ id: z.uuid() }).strict().parse(raw)
+    const [job] = await db
+      .select({ id: catalogImports.id })
+      .from(catalogImports)
+      .where(
+        and(
+          sql`${catalogImports.status} in ('queued','running','paused')`,
+          sql`exists(select 1 from catalog_import_tasks where import_id=${catalogImports.id} and set_id=${x.id}::uuid)`,
+        ),
+      )
+    if (job)
+      throw new LibraryInputError(
+        'Cancel or finish the active catalog import before removing its set.',
+      )
+    // Delete grouping only; keep all swatches and their private media.
+    await db.transaction(async (tx) => {
+      await tx.delete(colorSetSwatches).where(eq(colorSetSwatches.setId, x.id))
+      await tx
+        .update(colorSwatches)
+        .set({ colorSetId: null })
+        .where(eq(colorSwatches.colorSetId, x.id))
+      await tx
+        .update(colorSets)
+        .set({ deletedAt: new Date() })
+        .where(eq(colorSets.id, x.id))
+    })
+    return { ok: true }
+  }
+  if (action === 'swatches-edit') {
+    const x = z
+      .object({
+        ids: z.array(z.uuid()).min(1).max(500),
+        patch: z
+          .object({
+            name: z.string().trim().min(1).max(200).optional(),
+            brand: z.string().trim().max(100).optional(),
+            hex: z
+              .string()
+              .regex(/^#[A-Fa-f0-9]{6}$/)
+              .transform((v) => v.toUpperCase())
+              .optional(),
+            productUrl: z
+              .url()
+              .refine((v) => /^https?:\/\//.test(v))
+              .nullable()
+              .optional(),
+            favorite: z.boolean().optional(),
+            pinned: z.boolean().optional(),
+            workflow: z.enum(['new', 'used', 'done']).optional(),
+            notes: z.string().max(20000).optional(),
+            hashtags: z
+              .array(
+                z
+                  .string()
+                  .regex(/^[\p{L}\p{N}_]+$/u)
+                  .max(100),
+              )
+              .max(100)
+              .transform((v) => [...new Set(v.map((t) => t.toLowerCase()))])
+              .optional(),
+            altText: z.string().max(2000).nullable().optional(),
+            trashed: z.boolean().optional(),
+          })
+          .strict(),
+        setId: z.uuid().optional(),
+      })
+      .strict()
+      .parse(raw)
+    if (x.setId) {
+      const [set] = await db
+        .select()
+        .from(colorSets)
+        .where(eq(colorSets.id, x.setId))
+      if (!set) throw new LibraryInputError('Color set not found.')
+    }
+    const { trashed, ...patch } = x.patch
+    await db.transaction(async (tx) => {
+      if (Object.keys(patch).length || trashed !== undefined)
+        await tx
+          .update(colorSwatches)
+          .set({
+            ...patch,
+            ...(trashed === undefined
+              ? {}
+              : { deletedAt: trashed ? new Date() : null }),
+          })
+          .where(inArray(colorSwatches.id, x.ids))
+      if (x.setId) {
+        await tx
+          .delete(colorSetSwatches)
+          .where(inArray(colorSetSwatches.swatchId, x.ids))
+        await tx
+          .update(colorSwatches)
+          .set({ colorSetId: x.setId })
+          .where(inArray(colorSwatches.id, x.ids))
+        await tx
+          .insert(colorSetSwatches)
+          .values(x.ids.map((swatchId) => ({ swatchId, setId: x.setId! })))
+          .onConflictDoNothing()
+      }
+    })
+    return { ok: true }
+  }
+  if (action === 'swatches-trash-list')
+    return {
+      swatches: await db
+        .select()
+        .from(colorSwatches)
+        .where(isNotNull(colorSwatches.deletedAt))
+        .limit(500),
+    }
   if (action === 'swatches-import') {
     const row = z
       .object({

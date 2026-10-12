@@ -75,7 +75,7 @@ export async function captureQueueTick(
         .for('update')
       if (item.deletedAt) return { stopReason: undefined, skipped: true }
       const captureSignal = AbortSignal.timeout(120000)
-      const source = await download(item.canonicalUrl, undefined, captureSignal)
+      const source = await download(item.originalUrl, undefined, captureSignal)
       const existing = await tx
         .select()
         .from(archivedAssets)
@@ -103,11 +103,7 @@ export async function captureQueueTick(
           bucket: store.bucket,
           objectKey: key,
           originalUrl: file.originalUrl,
-          role: file.mime.startsWith('video/')
-            ? 'original'
-            : source.files.some((f) => f.mime.startsWith('video/'))
-              ? 'preview'
-              : 'original',
+          role: file.mime.startsWith('video/') ? 'original' : 'preview',
           mimeType: file.mime,
           byteSize: file.bytes.byteLength,
           sha256: hash,
@@ -121,12 +117,15 @@ export async function captureQueueTick(
         .set({
           source: 'instagram',
           sourceId: source.sourceId,
-          caption: item.caption || source.caption,
-          creator: item.creator || source.creator,
+          title: item.title || source.title,
+          contentType: source.contentType,
+          caption: source.caption || item.caption,
+          creator: source.creator || item.creator,
           archiveStatus:
             item.archiveStatus === 'archived' ? 'archived' : 'partial',
           sourceMetadata: {
             ...item.sourceMetadata,
+            ...source.metadata,
             publicCapture: {
               capturedAt: new Date().toISOString(),
               method: 'public-page',

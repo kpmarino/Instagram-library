@@ -134,6 +134,15 @@ it('archives one post under one item and preserves owner metadata', async () => 
   const store = { bucket: 'test', put: vi.fn(), remove: vi.fn(), get: vi.fn() }
   const source = vi.fn(async () => ({
     sourceId: 'QUEUE',
+    title: 'Public caption',
+    contentType: 'image',
+    metadata: {
+      displayName: undefined,
+      publishedDateText: undefined,
+      openGraphTitle: '',
+      openGraphDescription: '',
+      sourceUrl: 'https://www.instagram.com/artist/p/QUEUE/',
+    },
     stopReason: undefined,
     caption: 'Public caption #nails',
     creator: 'artist',
@@ -294,6 +303,15 @@ it('retains successful files after storage failure and blocks later source calls
   })
   const source = vi.fn(async () => ({
     sourceId: 'PARTIAL',
+    title: undefined,
+    contentType: 'image',
+    metadata: {
+      displayName: undefined,
+      publishedDateText: undefined,
+      openGraphTitle: '',
+      openGraphDescription: '',
+      sourceUrl: 'https://www.instagram.com/p/PARTIAL/',
+    },
     caption: '',
     creator: undefined,
     urls: [],
@@ -325,4 +343,25 @@ it('retains successful files after storage failure and blocks later source calls
   expect((await readCaptureQueue(database)).control.paused).toBe(1)
   expect(await captureQueueTick(database, store, source)).toBe('idle')
   expect(source).toHaveBeenCalledTimes(1)
+})
+
+it('maps verified public Reel fields and keeps source wrappers as provenance', () => {
+  const page =
+    html
+      .replace(
+        'https://www.instagram.com/p/QUEUE/',
+        'https://www.instagram.com/artist/reel/QUEUE/',
+      )
+      .replace(
+        'content="Caption"',
+        'content="12 likes, 2 comments - artist on October 6, 2026: &quot;A nail look #nails&quot;. "',
+      ) +
+    '<meta property="og:title" content="Artist Name on Instagram: &quot;A nail look #nails&quot;">'
+  const post = parsePublicPost(page, 'https://www.instagram.com/reel/QUEUE/')
+  expect(post.creator).toBe('artist')
+  expect(post.caption).toBe('A nail look #nails')
+  expect(post.title).toBe('A nail look #nails')
+  expect(post.contentType).toBe('video')
+  expect(post.metadata.displayName).toBe('Artist Name')
+  expect(post.metadata.publishedDateText).toBe('October 6, 2026')
 })

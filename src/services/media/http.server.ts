@@ -223,7 +223,10 @@ export async function handleMedia(
           itemId,
           bucket: store.bucket,
           objectKey: key,
-          role: 'original',
+          role:
+            sourceInfo && entry.mime.startsWith('image/')
+              ? 'preview'
+              : 'original',
           mimeType: entry.mime,
           byteSize: entry.bytes.byteLength,
           sha256: entry.hash,
@@ -255,8 +258,16 @@ export async function handleMedia(
                 sourceId: sourceInfo.sourceId,
                 creator: sourceInfo.creator,
                 caption: sourceInfo.caption,
+                title:
+                  item.title || sourceInfo.caption.split('\n')[0].slice(0, 500),
+                contentType: /\/(reel|tv)\//.test(sourceInfo.url)
+                  ? 'video'
+                  : entries.some((e) => e.mime.startsWith('video/'))
+                    ? 'video'
+                    : 'image',
                 sourceMetadata: {
                   ...item.sourceMetadata,
+                  sourceUrl: sourceInfo.url,
                   browserCapture: {
                     capturedAt: sourceInfo.capturedAt,
                     method: sourceInfo.method,
