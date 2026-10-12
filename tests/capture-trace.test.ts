@@ -76,3 +76,12 @@ it('identifies an initial-HTML crop rather than claiming the rendered post has n
   })
   expect(JSON.stringify(trace)).not.toContain('oh=secret')
 })
+
+it('finds a non-article post image by its verified OG path without collecting unrelated images', () => {
+  const full =
+    'https://scontent.cdninstagram.com/post.jpg?stp=dst-jpegr_e35_tt6&oh=original'
+  const html = `<meta property="og:url" content="https://www.instagram.com/p/TRACE/"><meta property="og:image" content="https://scontent.cdninstagram.com/post.jpg?stp=c288.0.864.864a_dst-jpg_s640x640"><main><img src="${full}"><a href="/p/OTHER/"><img src="https://scontent.cdninstagram.com/other.jpg?stp=dst-jpg_e35_tt6"></a><img src="https://scontent.cdninstagram.com/profile.jpg?stp=dst-jpg_s150x150_tt6"></main>`
+  expect(
+    parsePublicPost(html, 'https://www.instagram.com/p/TRACE/').urls,
+  ).toEqual([full])
+})

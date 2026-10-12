@@ -217,7 +217,11 @@ export function SwatchLibrary({
       {error && <p role="alert">{error}</p>}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {rows.slice(page * 24, page * 24 + 24).map((x) => (
-          <article key={x.id} className="min-w-0 rounded-xl border bg-card p-3">
+          <article
+            data-object-id={x.id}
+            key={x.id}
+            className="min-w-0 rounded-xl border bg-card p-3"
+          >
             <div className="flex items-center gap-3">
               <Checkbox
                 checked={selected.includes(x.id)}

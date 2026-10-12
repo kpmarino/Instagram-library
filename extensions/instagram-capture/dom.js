@@ -119,7 +119,9 @@
     const video =
       player ||
       [...root.querySelectorAll('video')].find((el) => active(el, root))
-    const target = player || root
+    // Instagram can insert the cover alongside the player, within the same slide.
+    const target =
+      player?.closest?.('li') || player?.parentElement || player || root
     const images = [...target.querySelectorAll('img')]
       .filter((el) => (player ? true : active(el, root)))
       .filter(

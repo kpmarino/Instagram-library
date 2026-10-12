@@ -39,3 +39,18 @@ it('rejects credential URLs, unexpected metadata and unverified completeness', (
     ),
   ).toThrow()
 })
+
+it('accepts uncropped static transforms and rejects small thumbnail transforms', async () => {
+  const { isUncroppedInstagramMediaUrl } =
+    await import('../src/domain/media/source-info')
+  const url = (stp: string) =>
+    `https://scontent.cdninstagram.com/photo.jpg?stp=${stp}&oh=signed`
+  expect(isUncroppedInstagramMediaUrl(url('dst-jpegr_e35_tt6'))).toBe(true)
+  expect(isUncroppedInstagramMediaUrl(url('dst-jpg_e35_tt6'))).toBe(true)
+  expect(isUncroppedInstagramMediaUrl(url('dst-jpg_s150x150_tt6'))).toBe(false)
+  expect(
+    isUncroppedInstagramMediaUrl(
+      url('c288.0.864.864a_dst-jpg_e35_s640x640_tt6'),
+    ),
+  ).toBe(false)
+})

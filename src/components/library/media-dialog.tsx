@@ -108,6 +108,7 @@ export function MediaDialog({
       }}
     >
       <DialogContent
+        data-object-id={item.id}
         className="max-w-[calc(100vw_-_2rem)] sm:max-w-3xl max-h-[90dvh] overflow-hidden p-0 flex flex-col gap-0"
         showCloseButton={!busy}
       >
@@ -179,7 +180,11 @@ export function MediaDialog({
               {assets.length ? (
                 <ol className="flex flex-col gap-4">
                   {assets.map((asset, index) => (
-                    <li key={asset.id} className="flex flex-col gap-2">
+                    <li
+                      key={asset.id}
+                      data-object-id={asset.id}
+                      className="flex flex-col gap-2"
+                    >
                       {asset.disabledAt && (
                         <p className="text-sm text-muted-foreground">
                           Disabled ·{' '}

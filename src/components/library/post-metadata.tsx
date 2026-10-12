@@ -103,6 +103,12 @@ export function PostMetadata({
             {new Date(item.savedAt).toLocaleDateString()}
           </dd>
         </div>
+        <div className="col-span-2 min-w-0">
+          <dt className="text-muted-foreground">Object ID</dt>
+          <dd className="mt-1 break-all font-mono text-xs select-all">
+            {item.id}
+          </dd>
+        </div>
       </dl>
     </div>
   )

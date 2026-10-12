@@ -141,7 +141,11 @@ export function PhotoCard({
 }) {
   const name = itemName(item)
   return (
-    <article aria-label={`Saved item: ${name}`} className="min-w-0">
+    <article
+      data-object-id={item.id}
+      aria-label={`Saved item: ${name}`}
+      className="min-w-0"
+    >
       <Card size="sm" className="h-full">
         <CardContent>
           <div className="relative">

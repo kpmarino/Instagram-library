@@ -16,12 +16,11 @@ export function isInstagramMediaUrl(value: string) {
   }
 }
 export function isUncroppedInstagramMediaUrl(value: string) {
-  return (
-    isInstagramMediaUrl(value) &&
-    !/(?:^|_)c\d+(?:[._x]|$)/i.test(
-      new URL(value).searchParams.get('stp') || '',
-    )
-  )
+  if (!isInstagramMediaUrl(value)) return false
+  const transform = new URL(value).searchParams.get('stp') || ''
+  if (/(?:^|_)c\d+(?:[._x]|$)/i.test(transform)) return false
+  const size = transform.match(/(?:^|_)s(\d+)x(\d+)(?:_|$)/i)
+  return !size || Math.max(Number(size[1]), Number(size[2])) > 180
 }
 export const browserSourceInfo = z
   .object({

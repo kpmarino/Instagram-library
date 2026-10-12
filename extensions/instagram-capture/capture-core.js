@@ -36,7 +36,9 @@ export function cdnUrl(value) {
 export function uncroppedCdnUrl(value) {
   if (!cdnUrl(value)) return false
   const transform = new URL(value).searchParams.get('stp') || ''
-  return !/(?:^|_)c\d+(?:[._x]|$)/i.test(transform)
+  if (/(?:^|_)c\d+(?:[._x]|$)/i.test(transform)) return false
+  const size = transform.match(/(?:^|_)s(\d+)x(\d+)(?:_|$)/i)
+  return !size || Math.max(Number(size[1]), Number(size[2])) > 180
 }
 export function bestImage(src, srcset = '', currentSrc = '') {
   const candidates = srcset

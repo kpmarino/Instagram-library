@@ -293,6 +293,33 @@ it('detects a visible video without an image or labelled player in the actual DO
   expect(controls[0].click).toHaveBeenCalledOnce()
   page.personalLibraryCapture.step('previous')
   expect(controls[1].click).toHaveBeenCalledOnce()
+  // The cover is a sibling of the player, not a descendant.
+  const coverUrl =
+    'https://scontent.cdninstagram.com/cover.jpg?stp=dst-jpg_e35_tt6'
+  const cover = {
+    naturalWidth: 1440,
+    parentElement: root,
+    getBoundingClientRect: () => box,
+    closest: () => null,
+    getAttribute: (key) => (key === 'src' ? coverUrl : ''),
+  }
+  const player = {
+    parentElement: root,
+    getBoundingClientRect: () => box,
+    closest: () => null,
+    matches: () => false,
+    querySelector: (key) => (key === 'video' ? video : null),
+  }
+  const previousQuery = root.querySelectorAll
+  root.querySelectorAll = (selector) =>
+    selector === '[aria-label="Video player"]'
+      ? [player]
+      : selector === 'img'
+        ? [cover]
+        : previousQuery(selector)
+  page.document.querySelectorAll = (selector) =>
+    selector === '[aria-label="Video player"],video' ? [player, video] : []
+  expect(page.personalLibraryCapture.snapshot().image.src).toBe(coverUrl)
 })
 
 it('rechecks navigation after video playback stops even when a cover was already exposed', async () => {
@@ -332,4 +359,13 @@ it('does not declare a playing or paused unfinished video complete at the one-mi
     expect(adapter.pause).toHaveBeenCalledTimes(24)
     expect(adapter.next).not.toHaveBeenCalled()
   }
+})
+
+it('prefers a post image over small stp thumbnails without rewriting signed URLs', () => {
+  const thumb =
+    'https://scontent.cdninstagram.com/thumb.jpg?stp=dst-jpg_s150x150_tt6&oh=thumb'
+  const full =
+    'https://scontent.cdninstagram.com/full.jpg?stp=dst-jpegr_e35_tt6&oh=original'
+  expect(bestImage(thumb, `${thumb} 150w, ${full} 1440w`)).toBe(full)
+  expect(bestImage(thumb)).toBe(null)
 })

@@ -29,3 +29,7 @@ Use the [project design guidance](../../AGENTS.md) for future UI work. The scope
 Inside Capture & uploads, Image capture and video recording contains three separately labelled flows: Normal image refresh, Browser-assisted images & slides, and Record video playback. Normal refresh reads the public response without running Instagram JavaScript. The helper reads an already rendered page, waits for unresolved video/cover state, navigates slides and downloads images/covers; it does not capture original videos. Recording is a separate user-picked tab workflow. Post type is shown with an explicit unconfirmed slide count rather than guessing completeness from image/video classification.
 
 A user-observed uncropped CDN image may appear only after the browser loads the page. Waiting for DOM content can resolve this in a rendered browser, but waiting on an already downloaded HTML response cannot. Ordinary still/slide capture without per-post helper steps remains a requested browser-rendering integration, not an implemented capability.
+
+## Object Identifiers
+
+Each saved-item card and its detail dialog expose the saved-item UUID as `data-object-id`. Individual archived-media rows expose their asset UUID with the same attribute; color-swatch cards expose the swatch UUID. Post details display a selectable Object ID below the saved/collection metadata so a problem report can identify the exact object regardless of sorting or position. These attributes reuse existing database keys and require no migration.

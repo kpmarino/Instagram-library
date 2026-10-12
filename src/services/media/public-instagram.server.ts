@@ -1,3 +1,4 @@
+import { isUncroppedInstagramMediaUrl } from '../../domain/media/source-info'
 import { traceUrl, type TraceRecorder } from '../../domain/media/capture-trace'
 import { load } from 'cheerio'
 import {
@@ -40,13 +41,7 @@ function allowedMedia(value: string) {
   )
 }
 function uncroppedImage(value: string) {
-  try {
-    if (!allowedMedia(value)) return false
-    const transform = new URL(value).searchParams.get('stp') || ''
-    return !/(?:^|_)c\d+(?:[._x]|$)/i.test(transform)
-  } catch {
-    return false
-  }
+  return isUncroppedInstagramMediaUrl(value)
 }
 export function parsePublicPost(
   html: string,
@@ -103,7 +98,9 @@ export function parsePublicPost(
       if (allowedMedia(value))
         reason = accepted
           ? 'Allowed CDN; no explicit crop transform'
-          : 'Explicit crop transform in stp'
+          : /(?:^|_)c\d+(?:[._x]|$)/i.test(transform)
+            ? 'Explicit crop transform in stp'
+            : 'Small thumbnail size in stp'
     } catch {}
     trace?.(
       'image candidate',
@@ -117,9 +114,37 @@ export function parsePublicPost(
     )
     return accepted
   }
+  // A public post may render without article. Only admit an outside image when
+  // its CDN path matches this verified post's OG image; never harvest related tiles.
+  let postImagePath = ''
+  try {
+    if (allowedMedia(meta('og:image')))
+      postImagePath = new URL(meta('og:image')).pathname
+  } catch {}
+  const images = $('article img, [aria-label="Video player"] img').add(
+    $('main img').filter((_i, el) => {
+      try {
+        return (
+          !!postImagePath &&
+          new URL($(el).attr('src') || '').pathname === postImagePath
+        )
+      } catch {
+        return false
+      }
+    }),
+  )
+  trace?.(
+    'post-bound fallback',
+    'checked',
+    'public-instagram.server.ts:parsePublicPost',
+    {
+      imageElements: images.length,
+      policy: 'Outside article requires matching verified OG media path',
+    },
+  )
   // Prefer post-body CDN files over branded Open Graph cards. Never alter signed URLs.
   const bodyImages: string[] = []
-  $('article img, [aria-label="Video player"] img').each((_i, el) => {
+  images.each((_i, el) => {
     const image = $(el),
       alt = image.attr('alt') || ''
     if (/profile picture/i.test(alt)) {

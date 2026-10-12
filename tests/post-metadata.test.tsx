@@ -17,6 +17,8 @@ it('shows a caption once instead of repeating its automatically derived title', 
     />,
   )
   expect(output.split(caption)).toHaveLength(2)
+  expect(output).toContain('Object ID')
+  expect(output).toContain('>post</dd>')
   expect(output).toContain('Description')
   expect(output).toContain('Hashtags')
   expect(output).toContain('Filter hashtag nails')

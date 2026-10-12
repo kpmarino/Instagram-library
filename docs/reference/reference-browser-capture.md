@@ -33,3 +33,9 @@ Pairing input optionally sets `forceRefresh`; it is included in the helper code.
 Library individual/selected refresh actions use direct static capture. Separately labelled full-carousel helper actions open this manual per-post browser flow. Public-preview retrieval remains separately labelled and can be incomplete or cropped by the publisher. No server-rendered browser, logged-in extraction or unattended carousel traversal is added.
 
 Track granted, required and revoked access in the [local permissions register](../runbooks/runbook-local-permissions.md).
+
+## Static Image Transform Selection
+
+Helper 0.1.2 accepts unchanged Instagram CDN image URLs such as `stp=dst-jpg_e35_tt6` and `stp=dst-jpegr_e35_tt6`. It rejects explicit crop transforms and small `s150x150`-style variants whose longest edge is at most 180 pixels. The transform is a quality signal, not proof that an image belongs to the selected post; selection remains confined to the post/active slide. A video cover may be injected alongside its player in the same slide, so the helper checks that frame as well as the player itself.
+
+An uncropped video cover can still be a 640-pixel rendition. The application preserves the exposed signed URL and actual bytes; it does not fabricate a larger file by removing query parameters. Ordinary image refresh still reads initial HTML. Its non-article fallback requires a matching verified Open Graph media path and does not render JavaScript.
