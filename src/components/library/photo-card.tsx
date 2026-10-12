@@ -157,7 +157,7 @@ export function PhotoCard({
               >
                 {item.previewAssetId ? (
                   <img
-                    src={`/api/media?asset=${item.previewAssetId}`}
+                    src={`/api/media?asset=${item.previewAssetId}&v=${encodeURIComponent(item.updatedAt || item.savedAt)}`}
                     alt={item.altText || `Archived preview of ${name}`}
                     loading="lazy"
                     className="h-full w-full object-cover"

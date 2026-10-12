@@ -1,6 +1,6 @@
 import { itemSortInput } from '../../domain/items/sorting'
 import { LibraryInputError } from './collections.server'
-import { desc, eq, or, ilike, sql, and, isNull } from 'drizzle-orm'
+import { desc, eq, or, ilike, sql, and, isNull, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import { savedItems, collections, itemCollections } from '../../db/schema'
 import type { getDb } from '../../db/client.server'
@@ -17,17 +17,7 @@ function archiveVisibility(alias = 'saved_items') {
   const t = sql.identifier(alias)
   return sql`(${t}.canonical_url NOT LIKE 'https://local.invalid/products/%' AND ${t}.canonical_url NOT LIKE 'https://local.invalid/swatches/%')`
 }
-export async function listItems(
-  db: ReturnType<typeof getDb>,
-  query: string,
-  page: number,
-  collection = 'all',
-  hashtag = '',
-  filter = 'all',
-  selectAll = false,
-  hashtagMode = 'exact',
-  sort = 'saved-desc',
-) {
+export function libraryItemOrder(sort = 'saved-desc') {
   const order = itemSortInput.parse(sort)
   const direction = order.endsWith('-asc') ? sql`asc` : sql`desc`
   const author = sql`nullif(lower(trim(regexp_replace(coalesce(saved_items.metadata_overrides->>'creator', saved_items.creator, ''), '^@', ''))), '')`
@@ -39,6 +29,28 @@ export async function listItems(
       : order.startsWith('updated-')
         ? savedItems.updatedAt
         : savedItems.savedAt
+  return [
+    desc(savedItems.pinned),
+    sql`${key} ${direction} nulls last`,
+    desc(savedItems.id),
+  ]
+}
+export async function listItems(
+  db: ReturnType<typeof getDb>,
+  query: string,
+  page: number,
+  collection = 'all',
+  hashtag = '',
+  filter = 'all',
+  selectAll = false,
+  hashtagMode = 'exact',
+  sort = 'saved-desc',
+  visibleIds?: string[],
+) {
+  const order = libraryItemOrder(sort)
+  const requestedIds = visibleIds
+    ? z.array(z.uuid()).min(1).max(250).parse(visibleIds)
+    : undefined
   const pattern = `%${query.replace(/[\\%_]/g, '\\$&')}%`
   const search = query
     ? or(
@@ -58,6 +70,7 @@ export async function listItems(
   const where = and(
     isNull(savedItems.deletedAt),
     archiveVisibility(),
+    requestedIds ? inArray(savedItems.id, requestedIds) : undefined,
     filter === 'favorites'
       ? eq(savedItems.favorite, true)
       : filter === 'done' || filter === 'used'
@@ -108,13 +121,9 @@ export async function listItems(
     })
     .from(savedItems)
     .where(where)
-    .orderBy(
-      desc(savedItems.pinned),
-      sql`${key} ${direction} nulls last`,
-      desc(savedItems.id),
-    )
-    .limit(26)
-    .offset(page * 25)
+    .orderBy(...order)
+    .limit(requestedIds ? requestedIds.length : 26)
+    .offset(requestedIds ? 0 : page * 25)
   const [matching] = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(savedItems)
@@ -155,7 +164,7 @@ export async function listItems(
       .select({ id: savedItems.id })
       .from(savedItems)
       .where(where)
-      .orderBy(savedItems.id)
+      .orderBy(...order)
       .limit(501)
     if (selected.length > 500)
       throw new LibraryInputError(
@@ -165,7 +174,7 @@ export async function listItems(
   }
   return {
     selectionIds,
-    items: rows.slice(0, 25),
+    items: requestedIds ? rows : rows.slice(0, 25),
     hasMore: rows.length > 25,
     total: matching.count,
     totalPages: Math.max(1, Math.ceil(matching.count / 25)),

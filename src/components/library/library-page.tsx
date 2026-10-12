@@ -49,6 +49,36 @@ export function LibraryPage() {
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(0)
   const [filter, setFilter] = useState('all')
+  const [captureProgress, setCaptureProgress] = useState('')
+  const visibleItems = useRef<LinkItem[]>([])
+  visibleItems.current = items
+  async function refreshCapturedCards() {
+    const snapshot = visibleItems.current
+    try {
+      const results = await Promise.all(
+        Array.from({ length: Math.ceil(snapshot.length / 250) }, (_, i) =>
+          libraryRequest('', {
+            action: 'items-read',
+            input: {
+              ids: snapshot.slice(i * 250, (i + 1) * 250).map((x) => x.id),
+            },
+          }),
+        ),
+      )
+      const updates = new Map<string, LinkItem>(
+        results
+          .flatMap((x) => x.items)
+          .map((item: LinkItem) => [item.id, item]),
+      )
+      setItems((current) => current.map((item) => updates.get(item.id) ?? item))
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) expire()
+      else
+        setError(
+          'Capture progress updated, but library cards could not refresh. Retry by refreshing the library.',
+        )
+    }
+  }
   const [selected, setSelected] = useState<string[]>([])
   const [bulkKind, setBulkKind] = useState<'move' | 'edit' | 'trash' | null>(
     null,
@@ -324,12 +354,19 @@ export function LibraryPage() {
             <details className="rounded-lg border px-4 py-3">
               <summary className="cursor-pointer text-sm font-medium">
                 Media capture queue
+                {captureProgress && (
+                  <span className="ml-3 text-muted-foreground" role="status">
+                    {captureProgress}
+                  </span>
+                )}
               </summary>
               <div className="mt-3">
                 <CaptureQueue
                   pacingEnabled={pacingEnabled}
                   onPacingChange={setPacingEnabled}
                   scope={collection}
+                  sort={sort}
+                  onProgress={setCaptureProgress}
                   name={
                     collection === 'all'
                       ? 'All items'
@@ -339,7 +376,7 @@ export function LibraryPage() {
                           'Collection'
                   }
                   onExpired={expire}
-                  onCaptured={() => setRevision((r) => r + 1)}
+                  onCaptured={() => void refreshCapturedCards()}
                 />
               </div>
             </details>
@@ -462,7 +499,7 @@ export function LibraryPage() {
                   onClick={async () => {
                     try {
                       const x = await libraryRequest(
-                        `?q=${encodeURIComponent(query)}&collection=${collection}&hashtagMode=${hashtagMode}&hashtag=${encodeURIComponent(hashtag)}&filter=${filter}&select=all`,
+                        `?q=${encodeURIComponent(query)}&collection=${collection}&hashtagMode=${hashtagMode}&hashtag=${encodeURIComponent(hashtag)}&filter=${filter}&sort=${sort}&select=all`,
                       )
                       setSelected(x.selectionIds)
                     } catch (e) {
@@ -639,7 +676,14 @@ export function LibraryPage() {
                         setSelected((xs) =>
                           xs.includes(item.id)
                             ? xs.filter((x) => x !== item.id)
-                            : [...xs, item.id],
+                            : [...xs, item.id].sort((a, b) => {
+                                const order = new Map(
+                                  items.map((x, i) => [x.id, i]),
+                                )
+                                return (
+                                  (order.get(a) ?? -1) - (order.get(b) ?? -1)
+                                )
+                              }),
                         )
                       }
                       onHashtag={(tag, mode) => {

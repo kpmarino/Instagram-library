@@ -37,6 +37,7 @@ export type LinkItem = {
   sourceCreator?: string | null
   sourceCaption?: string | null
   sourceMetadata?: Record<string, unknown>
+  updatedAt?: string
   savedAt: string
 }
 export function LinkDialog({

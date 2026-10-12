@@ -1,3 +1,5 @@
+import { libraryItemOrder } from './items.server'
+import { itemSortInput } from '../../domain/items/sorting'
 import { delaySeconds } from '../../domain/settings/pacing'
 import { createHash } from 'node:crypto'
 import { capturePauseInput } from '../../domain/settings/capture'
@@ -27,6 +29,7 @@ export const queueInput = z
       ])
       .optional(),
     ids: z.array(z.uuid()).min(1).max(250).optional(),
+    sort: itemSortInput.default('saved-desc'),
     refresh: z.boolean().default(false),
     pacingEnabled: z.boolean().default(true),
     cooldownMinutes: capturePauseInput.optional(),
@@ -163,12 +166,14 @@ export async function mutateCaptureQueue(
     }
     if (action === 'queue-capture') {
       const input = queueInput.parse(raw)
-      const ids = input.ids ? [...new Set(input.ids)].sort() : undefined
+      const ids = input.ids ? [...new Set(input.ids)] : undefined
       const scope =
         input.scope ??
         (ids!.length === 1
           ? `item:${ids![0]}`
-          : `selection:${createHash('sha256').update(ids!.join(',')).digest('hex')}`)
+          : `selection:${createHash('sha256')
+              .update([...ids!].sort().join(','))
+              .digest('hex')}`)
       const [settings] = await tx.select().from(appSettings)
       const cooldownMinutes =
         input.cooldownMinutes ??
@@ -253,7 +258,7 @@ export async function mutateCaptureQueue(
                     : sql`exists(select 1 from item_collections where item_id = ${savedItems.id} and collection_id = ${scope}::uuid)`,
           ),
         )
-        .orderBy(asc(savedItems.savedAt), asc(savedItems.id))
+        .orderBy(...libraryItemOrder(input.sort))
         .limit(251)
       if (!items.length)
         throw new LibraryInputError(
@@ -265,6 +270,10 @@ export async function mutateCaptureQueue(
         throw new LibraryInputError(
           'Capture up to 250 posts in a collection at a time. Split this collection first.',
         )
+      if (ids) {
+        const positions = new Map(ids.map((id, position) => [id, position]))
+        items.sort((a, b) => positions.get(a.id)! - positions.get(b.id)!)
+      }
       const excluded = ids ? ids.length - items.length : 0
       if (excluded)
         name = `Refresh ${items.length} posts (${ids!.length} selected)`

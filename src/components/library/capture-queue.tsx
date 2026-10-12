@@ -1,3 +1,4 @@
+import type { ItemSort } from '@/domain/items/sorting'
 import { Link } from '@tanstack/react-router'
 import { Checkbox } from '@/components/ui/checkbox'
 import { FieldLabel } from '@/components/ui/field'
@@ -38,12 +39,16 @@ export function CaptureQueue({
   pacingEnabled,
   onPacingChange,
   scope,
+  sort,
+  onProgress,
   name,
   onExpired,
   onCaptured,
 }: {
   pacingEnabled: boolean
   onPacingChange: (value: boolean) => void
+  sort: ItemSort
+  onProgress: (message: string) => void
   scope: string
   name: string
   onExpired: () => void
@@ -72,7 +77,16 @@ export function CaptureQueue({
         if (!dirty.current) setMinutes(result.cooldownMinutes)
         setClock(Date.now())
         const progress = result.jobs.map((j) => `${j.id}:${j.done}`).join('|')
-        if (previousProgress && previousProgress !== progress) onCaptured()
+        if (previousProgress !== progress) onCaptured()
+        const active =
+          result.jobs.find((j) => j.status === 'active') ??
+          result.jobs.find((j) => j.status === 'queued') ??
+          result.jobs[0]
+        onProgress(
+          active
+            ? `${active.done}/${active.total} processed · ${result.control.paused ? 'paused' : result.current ? 'capturing' : active.status}`
+            : '',
+        )
         previousProgress = progress
       } catch (e) {
         if (controller.signal.aborted) return
@@ -153,6 +167,7 @@ export function CaptureQueue({
             onClick={() =>
               mutate('queue-capture', {
                 scope,
+                sort,
                 pacingEnabled,
               })
             }

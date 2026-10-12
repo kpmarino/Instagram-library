@@ -238,6 +238,26 @@ export async function handleLibrary(
       return json(
         await catalogMutation(database, body.action, body.input, digest(token)),
       )
+    if (body.action === 'items-read') {
+      const { ids } = z
+        .object({ ids: z.array(z.uuid()).min(1).max(250) })
+        .strict()
+        .parse(body.input)
+      return json(
+        await listItems(
+          database,
+          '',
+          0,
+          'all',
+          '',
+          'all',
+          false,
+          'exact',
+          'saved-desc',
+          ids,
+        ),
+      )
+    }
     if (body.action === 'browser-pair')
       return json(
         await createBrowserPair(

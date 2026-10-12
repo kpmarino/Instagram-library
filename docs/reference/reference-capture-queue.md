@@ -77,3 +77,9 @@ Activity history lives on `/settings?section=activity`, with result, processed c
 ## Selected Count versus Eligible Count
 
 The URL parser recognizes both bare and username-prefixed Instagram posts. Migration 0020 repairs legacy classification. Selected refresh reports excluded non-Instagram/removed items instead of silently implying every selection was queued, and job labels distinguish requested versus eligible counts. Previously completed jobs are not rerun by the repair. Explicit Refresh capture can queue complete Instagram posts again.
+
+## Display Order and Live Progress
+
+Explicit selected IDs retain their supplied order in immutable job-item positions. Select all uses the gallery’s pinned-first sort and filters, including items beyond the loaded page. Individual selection follows the displayed card order. Collection Start capture snapshots the current gallery sort; later sorting, metadata edits and captures do not reorder an existing job. Pending-job deduplication still compares the same selection set and never replaces its positions.
+
+The library polls its local queue every five seconds. The collapsed queue summary shows processed count and current state. When progress changes, owner-authenticated `items-read` requests refresh loaded card metadata in batches of at most 250 IDs. These reads make no Instagram requests and preserve card positions, selection and scroll. Thumbnail URLs include the item update timestamp to refresh byte-identical asset IDs after forced capture. This keeps all loaded infinite-scroll pages current rather than refreshing only the most recent page.

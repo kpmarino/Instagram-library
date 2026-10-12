@@ -896,3 +896,123 @@ it('repairs legacy Instagram classification and canonical identity without losin
     ),
   ).toBe(true)
 })
+
+it('snapshots explicit selection order and preserves a pending job when the same selection is reordered', async () => {
+  const rows = await db
+    .insert(schema.savedItems)
+    .values(
+      ['Zebra selection', 'Alpha selection', 'Middle selection'].map(
+        (title, i) => ({
+          title,
+          source: 'instagram',
+          originalUrl: `https://www.instagram.com/p/ORDER${i}/`,
+          canonicalUrl: `https://www.instagram.com/p/ORDER${i}/`,
+        }),
+      ),
+    )
+    .returning()
+  const ids = [rows[2].id, rows[0].id, rows[1].id]
+  const job = await mutateCaptureQueue(
+    database,
+    'queue-capture',
+    { ids, refresh: true },
+    t,
+  )
+  const positions = await db
+    .select()
+    .from(schema.captureJobItems)
+    .where(eq(schema.captureJobItems.jobId, job!.id as string))
+    .orderBy(schema.captureJobItems.position)
+  expect(positions.map((x) => x.itemId)).toEqual(ids)
+  const duplicate = await mutateCaptureQueue(
+    database,
+    'queue-capture',
+    { ids: [...ids].reverse(), refresh: true },
+    t,
+  )
+  expect(duplicate!.id).toBe(job!.id)
+  expect(duplicate!.duplicate).toBe(true)
+  expect(
+    (
+      await db
+        .select()
+        .from(schema.captureJobItems)
+        .where(eq(schema.captureJobItems.jobId, job!.id as string))
+        .orderBy(schema.captureJobItems.position)
+    ).map((x) => x.itemId),
+  ).toEqual(ids)
+  const exact = await listItems(
+    database,
+    '',
+    0,
+    'all',
+    '',
+    'all',
+    false,
+    'exact',
+    'saved-desc',
+    ids,
+  )
+  expect(new Set(exact.items.map((x) => x.id))).toEqual(new Set(ids))
+  expect(exact.items).toHaveLength(3)
+  await mutateCaptureQueue(database, 'queue-cancel', { id: job!.id }, t)
+})
+
+it('uses the same pinned and alphabetical order for Select all and collection capture', async () => {
+  const folder = await createCollection(database, {
+    name: 'Ordered collection',
+  })
+  const rows = await db
+    .insert(schema.savedItems)
+    .values(
+      ['Zebra sort', 'Alpha sort', 'Middle sort'].map((title, i) => ({
+        title,
+        source: 'instagram',
+        originalUrl: `https://www.instagram.com/p/SORT${i}/`,
+        canonicalUrl: `https://www.instagram.com/p/SORT${i}/`,
+        pinned: i === 0,
+      })),
+    )
+    .returning()
+  await db
+    .insert(schema.itemCollections)
+    .values(rows.map((x) => ({ itemId: x.id, collectionId: folder.id })))
+  const list = await listItems(
+    database,
+    '',
+    0,
+    folder.id,
+    '',
+    'all',
+    true,
+    'exact',
+    'title-asc',
+  )
+  expect(list.selectionIds).toEqual([rows[0].id, rows[1].id, rows[2].id])
+  const job = await mutateCaptureQueue(
+    database,
+    'queue-capture',
+    { scope: folder.id, sort: 'title-asc', refresh: true },
+    t,
+  )
+  const positions = await db
+    .select()
+    .from(schema.captureJobItems)
+    .where(eq(schema.captureJobItems.jobId, job!.id as string))
+    .orderBy(schema.captureJobItems.position)
+  expect(positions.map((x) => x.itemId)).toEqual(list.selectionIds)
+  await db
+    .update(schema.savedItems)
+    .set({ title: 'ZZZ after selection' })
+    .where(eq(schema.savedItems.id, rows[1].id))
+  expect(
+    (
+      await db
+        .select()
+        .from(schema.captureJobItems)
+        .where(eq(schema.captureJobItems.jobId, job!.id as string))
+        .orderBy(schema.captureJobItems.position)
+    ).map((x) => x.itemId),
+  ).toEqual(list.selectionIds)
+  await mutateCaptureQueue(database, 'queue-cancel', { id: job!.id }, t)
+})
