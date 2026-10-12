@@ -40,7 +40,7 @@ export function BrowserHelperGuide() {
           </li>
           <li>
             Pin Personal Library — Instagram capture to your browser toolbar.
-            The Codex in-app browser cannot load the helper.
+            Use the browser where you installed the helper.
           </li>
         </ol>
         <h4 className="mt-2 font-medium">Capture a post</h4>

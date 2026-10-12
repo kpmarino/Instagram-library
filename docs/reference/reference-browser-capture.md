@@ -18,7 +18,7 @@ The helper is sourced in `extensions/instagram-capture/`. `npm run browser:packa
 
 When the active video player has no supported image or poster yet, carousel capture checks the rendered DOM every 2.5 seconds for at most 48 checks (about two minutes), before advancing. A newly exposed CDN image is retained as a video cover, even if the video element has disappeared after playback. It never starts playback. Available covers are captured immediately. Stop, a changed post/identified slide, and access restrictions abort the wait; a timeout leaves traversal incomplete and prevents forced attachment.
 
-Chrome/Edge installation and real-tab recording permission remain user-operated. The in-app browser cannot load this extension and may not support display capture. See the [capture guide](../how-to/how-to-capture-instagram-in-browser.md).
+Chrome/Edge installation and real-tab recording permission remain user-operated. Kevin reports that the helper is installed in the in-app browser. Installed-popup execution is not yet verified through the available agent controls; page automation does not expose an extension launcher. Chrome/Edge remain the documented setup path. Recording support depends on the browser. See the [capture guide](../how-to/how-to-capture-instagram-in-browser.md).
 
 ## Capture Management
 
@@ -31,3 +31,5 @@ Full CDN ingestion hides superseded previews rather than deleting them. Duplicat
 Pairing input optionally sets `forceRefresh`; it is included in the helper code. The helper requests CDN bytes with `cache: no-store`, rewinds and walks the carousel, and refuses forced attachment if the end was not reached. Browser-CDN uploads with `forceRefresh: true` require `reachedEnd: true` and reject known `stp` crop transforms. Signed references are never rewritten to invent image variants. Storage writes preserve the received bytes; identical hashes rewrite the existing object key and return a `refreshed` count. Asset identifiers, owner workflow/alt text and visibility decisions are retained. Known previews are superseded through the existing visibility service.
 
 Library individual/selected refresh actions use direct static capture. Separately labelled full-carousel helper actions open this manual per-post browser flow. Public-preview retrieval remains separately labelled and can be incomplete or cropped by the publisher. No server-rendered browser, logged-in extraction or unattended carousel traversal is added.
+
+Track granted, required and revoked access in the [local permissions register](../runbooks/runbook-local-permissions.md).

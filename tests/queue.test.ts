@@ -1016,3 +1016,56 @@ it('uses the same pinned and alphabetical order for Select all and collection ca
   ).toEqual(list.selectionIds)
   await mutateCaptureQueue(database, 'queue-cancel', { id: job!.id }, t)
 })
+
+it('rejects cropped public CDN variants and selects an exposed uncropped alternative without changing its signature', () => {
+  const crop =
+    'https://scontent.cdninstagram.com/photo.jpg?stp=c0.150.640.640a_dst-jpg&oh=crop'
+  const full =
+    'https://scontent.cdninstagram.com/photo.jpg?stp=dst-jpg_e35&oh=signed-original'
+  const page = `${html}<article><img src="${crop}" srcset="${crop} 1440w, ${full} 1080w"></article>`
+  expect(
+    parsePublicPost(page, 'https://www.instagram.com/p/QUEUE/').urls,
+  ).toEqual([full])
+  const croppedOnly = html.replace(
+    /content="https:\/\/scontent.cdninstagram.com\/[^"]+"/,
+    `content="${crop}"`,
+  )
+  expect(() =>
+    parsePublicPost(croppedOnly, 'https://www.instagram.com/p/QUEUE/'),
+  ).toThrow('No uncropped')
+})
+
+it('downloads uncropped CDN bytes unchanged with no-store and never fetches a cropped-only preview', async () => {
+  const bytes = Buffer.from('ffd8ff000102030405060708090a0b', 'hex')
+  const full =
+    'https://scontent.cdninstagram.com/uncropped.jpg?oh=original-signature'
+  const page = `${html}<article><img src="${full}"></article>`
+  let fetchCount = 0
+  const fetcher = vi.fn<typeof fetch>(async () =>
+    ++fetchCount === 1
+      ? new Response(page, { headers: { 'content-type': 'text/html' } })
+      : new Response(bytes, { headers: { 'content-type': 'image/jpeg' } }),
+  )
+  const post = await downloadPublicPost(
+    'https://www.instagram.com/p/QUEUE/',
+    fetcher,
+  )
+  expect(fetcher).toHaveBeenCalledTimes(2)
+  expect(fetcher.mock.calls[1][0]).toBe(full)
+  expect(
+    fetcher.mock.calls.every(([, options]) => options?.cache === 'no-store'),
+  ).toBe(true)
+  expect(post.files[0].bytes).toEqual(bytes)
+  const croppedPage = html.replace(
+    'https://scontent.cdninstagram.com/photo.jpg',
+    'https://scontent.cdninstagram.com/photo.jpg?stp=c0.150.640.640a_dst-jpg',
+  )
+  const croppedFetch = vi.fn<typeof fetch>(
+    async () =>
+      new Response(croppedPage, { headers: { 'content-type': 'text/html' } }),
+  )
+  await expect(
+    downloadPublicPost('https://www.instagram.com/p/QUEUE/', croppedFetch),
+  ).rejects.toThrow('No uncropped')
+  expect(croppedFetch).toHaveBeenCalledTimes(1)
+})

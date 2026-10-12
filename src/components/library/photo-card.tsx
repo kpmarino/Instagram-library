@@ -58,6 +58,16 @@ export function ItemDetails({ item }: { item: LinkItem }) {
             ? 'Partial capture'
             : 'Link only'}
       </p>
+      {!!item.sourceMetadata?.publicCapture &&
+        !(
+          item.sourceMetadata?.browserCapture as
+            { reachedEnd?: boolean } | undefined
+        )?.reachedEnd && (
+          <p className="text-muted-foreground">
+            Public-page capture only. Open the post in the browser to capture
+            carousel slides and larger images that its HTML does not expose.
+          </p>
+        )}
       {item.contentType === 'video' && !item.videoCount && (
         <p className="text-muted-foreground">Video post · video not captured</p>
       )}
@@ -160,7 +170,7 @@ export function PhotoCard({
                     src={`/api/media?asset=${item.previewAssetId}&v=${encodeURIComponent(item.updatedAt || item.savedAt)}`}
                     alt={item.altText || `Archived preview of ${name}`}
                     loading="lazy"
-                    className="h-full w-full object-cover"
+                    className="h-full w-full object-contain"
                   />
                 ) : (
                   <span className="flex flex-col items-center gap-3 text-muted-foreground">

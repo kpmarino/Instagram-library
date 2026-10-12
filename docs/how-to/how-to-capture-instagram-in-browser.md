@@ -22,7 +22,7 @@ Video slides contribute static covers, not their video originals. The archive re
 4. Play the post normally in Instagram. Stop recording in the library or stop sharing in the browser.
 5. Review the video, confirm that it shows the selected post and choose **Attach recording**, or discard it.
 
-Recordings are re-encoded playback with explicit provenance; controls and audio availability depend on your browser and what was played. Limits are ten minutes or 64 MiB. The Codex in-app browser may not support tab recording; Chrome/Edge are the intended testing browsers. No playback endpoint or blob stream is extracted.
+Recordings are re-encoded playback with explicit provenance; controls and audio availability depend on your browser and what was played. Limits are ten minutes or 64 MiB. The Codex in-app browser’s installed-helper and tab-recording execution remain unverified; Chrome/Edge are the intended testing browsers. No playback endpoint or blob stream is extracted.
 
 ## Test Public Preview Capture
 
@@ -55,3 +55,5 @@ Open a saved item’s media viewer and use the persistent three-dot menu beside 
 ## Browser Documentation
 
 Chrome documents [temporary activeTab access](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab) and [extension-origin network requests](https://developer.chrome.com/docs/extensions/develop/concepts/network-requests). Browser tab recording uses [getDisplayMedia](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getDisplayMedia) and [MediaRecorder](https://developer.mozilla.org/en-US/docs/Web/API/MediaRecorder), with user permission and explicit review.
+
+Track granted, required and revoked access in the [local permissions register](../runbooks/runbook-local-permissions.md).

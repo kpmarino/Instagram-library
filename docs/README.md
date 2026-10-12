@@ -26,6 +26,7 @@ These documents describe the current implementation. Future intent lives in [Pla
 ## Operate and Recover
 
 - [Local Development Troubleshooting](runbooks/runbook-local-development.md)
+- [Local Permissions and Cleanup](runbooks/runbook-local-permissions.md)
 
 ## Standards
 

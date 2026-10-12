@@ -38,6 +38,15 @@ function allowedMedia(value: string) {
     )
   )
 }
+function uncroppedImage(value: string) {
+  try {
+    if (!allowedMedia(value)) return false
+    const transform = new URL(value).searchParams.get('stp') || ''
+    return !/(?:^|_)c\d+(?:[._x]|$)/i.test(transform)
+  } catch {
+    return false
+  }
+}
 export function parsePublicPost(html: string, url: string) {
   const sourceId = instagramPostId(url)
   const $ = load(html)
@@ -72,15 +81,24 @@ export function parsePublicPost(html: string, url: string) {
       })
       .filter((x) => {
         try {
-          return allowedMedia(x.url)
+          return uncroppedImage(x.url)
         } catch {
           return false
         }
       })
       .sort((a, b) => b.size - a.size)
-    const url = srcset[0]?.url || image.attr('src')
+    const src = image.attr('src')
+    const url = srcset[0]?.url || (src && uncroppedImage(src) ? src : undefined)
     if (url) bodyImages.push(url)
   })
+  if (!bodyImages.length && meta('og:image')) {
+    let supported = false
+    try {
+      supported = allowedMedia(meta('og:image'))
+    } catch {}
+    if (!supported)
+      throw new CaptureStopped('Post media uses an unsupported source host.')
+  }
   const imageSelection = bodyImages.length
     ? 'rendered-cdn'
     : 'open-graph-preview'
@@ -89,13 +107,15 @@ export function parsePublicPost(html: string, url: string) {
       [
         meta('og:video'),
         meta('og:video:secure_url'),
-        ...(bodyImages.length ? bodyImages : [meta('og:image')]),
+        ...(bodyImages.length
+          ? bodyImages
+          : [meta('og:image')].filter(uncroppedImage)),
       ].filter(Boolean),
     ),
   ]
   if (!urls.length)
     throw new CaptureStopped(
-      'No public media is available. A browser session or another source connector is needed.',
+      'No uncropped public media is exposed. Browser capture is needed; no cropped preview was downloaded.',
     )
   if (urls.length > MAX_ASSETS || urls.some((value) => !allowedMedia(value)))
     throw new CaptureStopped('Post media uses an unsupported source host.')
@@ -130,7 +150,8 @@ export function parsePublicPost(html: string, url: string) {
       openGraphDescription: description,
       sourceUrl: meta('og:url'),
       imageSelection,
-      carouselNeedsBrowser: $('._9zm2').length > 0,
+      carouselNeedsBrowser:
+        $('._9zm2,[aria-label="Next"],[aria-label="Next image"]').length > 0,
     },
   }
 }
@@ -150,6 +171,7 @@ async function boundedFetch(
     const response = await fetcher(current, {
       redirect: 'manual',
       credentials: 'omit',
+      cache: 'no-store',
       headers: {
         'User-Agent': 'InstagramLibrary/0.1 personal-archive',
         Accept: '*/*',
