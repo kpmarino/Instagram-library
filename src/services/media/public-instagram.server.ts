@@ -1,3 +1,4 @@
+import { traceUrl, type TraceRecorder } from '../../domain/media/capture-trace'
 import { load } from 'cheerio'
 import {
   mediaType,
@@ -47,8 +48,16 @@ function uncroppedImage(value: string) {
     return false
   }
 }
-export function parsePublicPost(html: string, url: string) {
+export function parsePublicPost(
+  html: string,
+  url: string,
+  trace?: TraceRecorder,
+) {
   const sourceId = instagramPostId(url)
+  trace?.('parse', 'started', 'public-instagram.server.ts:parsePublicPost', {
+    sourceId,
+    htmlCharacters: html.length,
+  })
   const $ = load(html)
   const meta = (key: string) =>
     $(`meta[property="${key}"]`).first().attr('content') ?? ''
@@ -65,14 +74,70 @@ export function parsePublicPost(html: string, url: string) {
     throw new CaptureStopped(
       'Public post identity could not be verified. Login or source access may be required.',
     )
+  trace?.(
+    'identity',
+    'verified',
+    'public-instagram.server.ts:parsePublicPost',
+    { sourceId },
+  )
+  trace?.(
+    'selectors',
+    'checked',
+    'public-instagram.server.ts:parsePublicPost',
+    {
+      selector: 'article img, [aria-label="Video player"] img',
+      imageElements: $('article img, [aria-label="Video player"] img').length,
+      nextControls: $('._9zm2,[aria-label="Next"],[aria-label="Next image"]')
+        .length,
+      ogImagePresent: Boolean(meta('og:image')),
+      ogVideoPresent: Boolean(meta('og:video') || meta('og:video:secure_url')),
+      renderedBrowser: false,
+    },
+  )
+  const inspectImage = (value: string) => {
+    const accepted = uncroppedImage(value)
+    let reason = 'Invalid or unsupported CDN URL'
+    try {
+      if (allowedMedia(value))
+        reason = accepted
+          ? 'Allowed CDN; no explicit crop transform'
+          : 'Explicit crop transform in stp'
+    } catch {}
+    trace?.(
+      'image candidate',
+      accepted ? 'accepted' : 'rejected',
+      'public-instagram.server.ts:uncroppedImage',
+      {
+        url: traceUrl(value),
+        reason,
+      },
+    )
+    return accepted
+  }
   // Prefer post-body CDN files over branded Open Graph cards. Never alter signed URLs.
   const bodyImages: string[] = []
   $('article img, [aria-label="Video player"] img').each((_i, el) => {
     const image = $(el),
       alt = image.attr('alt') || ''
-    if (/profile picture/i.test(alt)) return
+    if (/profile picture/i.test(alt)) {
+      trace?.(
+        'image element',
+        'rejected',
+        'public-instagram.server.ts:parsePublicPost',
+        { reason: 'Profile picture' },
+      )
+      return
+    }
     const width = Number(image.attr('width'))
-    if (width && width <= 180) return
+    if (width && width <= 180) {
+      trace?.(
+        'image element',
+        'rejected',
+        'public-instagram.server.ts:parsePublicPost',
+        { reason: 'Width at most 180', width },
+      )
+      return
+    }
     const srcset = (image.attr('srcset') || '')
       .split(',')
       .map((part) => {
@@ -81,15 +146,29 @@ export function parsePublicPost(html: string, url: string) {
       })
       .filter((x) => {
         try {
-          return uncroppedImage(x.url)
+          return inspectImage(x.url)
         } catch {
           return false
         }
       })
       .sort((a, b) => b.size - a.size)
     const src = image.attr('src')
-    const url = srcset[0]?.url || (src && uncroppedImage(src) ? src : undefined)
-    if (url) bodyImages.push(url)
+    const url = srcset[0]?.url || (src && inspectImage(src) ? src : undefined)
+    if (url) {
+      trace?.(
+        'image choice',
+        'selected',
+        'public-instagram.server.ts:parsePublicPost',
+        {
+          url: traceUrl(url),
+          srcsetDescriptor: srcset[0]?.size || 0,
+          selection: srcset[0]
+            ? 'Largest exposed uncropped srcset candidate'
+            : 'Image src',
+        },
+      )
+      bodyImages.push(url)
+    }
   })
   if (!bodyImages.length && meta('og:image')) {
     let supported = false
@@ -109,10 +188,21 @@ export function parsePublicPost(html: string, url: string) {
         meta('og:video:secure_url'),
         ...(bodyImages.length
           ? bodyImages
-          : [meta('og:image')].filter(uncroppedImage)),
+          : [meta('og:image')].filter(inspectImage)),
       ].filter(Boolean),
     ),
   ]
+  trace?.(
+    'selection',
+    urls.length ? 'selected' : 'empty',
+    'public-instagram.server.ts:parsePublicPost',
+    {
+      selectedFiles: urls.length,
+      imageSelection,
+      bodyImages: bodyImages.length,
+      policy: 'Signed URLs unchanged; no cropped fallback; initial HTML only',
+    },
+  )
   if (!urls.length)
     throw new CaptureStopped(
       'No uncropped public media is exposed. Browser capture is needed; no cropped preview was downloaded.',
@@ -161,6 +251,7 @@ async function boundedFetch(
   allow: (url: string) => boolean,
   fetcher: typeof fetch,
   signal: AbortSignal,
+  trace?: TraceRecorder,
 ) {
   let current = url
   for (let redirects = 0; redirects <= 2; redirects++) {
@@ -168,6 +259,11 @@ async function boundedFetch(
       throw new CaptureStopped(
         'Unexpected source redirect. Review before resuming.',
       )
+    trace?.('fetch', 'requested', 'public-instagram.server.ts:boundedFetch', {
+      url: traceUrl(current),
+      limitBytes: limit,
+      redirect: redirects,
+    })
     const response = await fetcher(current, {
       redirect: 'manual',
       credentials: 'omit',
@@ -177,6 +273,11 @@ async function boundedFetch(
         Accept: '*/*',
       },
       signal,
+    })
+    trace?.('fetch', 'response', 'public-instagram.server.ts:boundedFetch', {
+      url: traceUrl(current),
+      httpStatus: response.status,
+      contentType: (response.headers.get('content-type') || '').slice(0, 100),
     })
     if ([401, 403, 429].includes(response.status)) {
       await response.body?.cancel()
@@ -214,6 +315,10 @@ async function boundedFetch(
       }
       chunks.push(part.value)
     }
+    trace?.('fetch', 'read', 'public-instagram.server.ts:boundedFetch', {
+      url: traceUrl(current),
+      bytes: size,
+    })
     return {
       bytes: Buffer.concat(chunks),
       type: response.headers.get('content-type') ?? '',
@@ -225,6 +330,7 @@ export async function downloadPublicPost(
   url: string,
   fetcher: typeof fetch = fetch,
   signal = AbortSignal.timeout(90000),
+  trace?: TraceRecorder,
 ) {
   instagramPostId(url)
   const page = await boundedFetch(
@@ -239,10 +345,11 @@ export async function downloadPublicPost(
     },
     fetcher,
     signal,
+    trace,
   )
   if (!page.type.includes('text/html'))
     throw new CaptureStopped('Source did not return an Instagram page.')
-  const post = parsePublicPost(page.bytes.toString('utf8'), url)
+  const post = parsePublicPost(page.bytes.toString('utf8'), url, trace)
   const files = []
   let total = 0
   // One post operation, with sequential media requests and no discovery/crawling.
@@ -255,6 +362,7 @@ export async function downloadPublicPost(
         allowedMedia,
         fetcher,
         signal,
+        trace,
       )
       total += asset.bytes.byteLength
       if (total > MAX_CAPTURE_BYTES)

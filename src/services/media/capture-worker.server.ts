@@ -1,8 +1,11 @@
+import sharp from 'sharp'
+import { createCaptureTrace, traceUrl } from '../../domain/media/capture-trace'
 import { supersedePreviews } from './asset-visibility.server'
 import { createHash } from 'node:crypto'
 import { and, eq, sql } from 'drizzle-orm'
 import type { getDb } from '../../db/client.server'
 import {
+  auditEvents,
   archivedAssets,
   captureJobItems,
   captureJobs,
@@ -39,6 +42,7 @@ export async function captureQueueTick(
   await mutateCaptureQueue(db, 'queue-next', {}, now)
   const current = (await readCaptureQueue(db)).current
   if (!current) return 'waiting'
+  const { trace, record } = createCaptureTrace(current.jobId, current.itemId)
   try {
     const result = await db.transaction(async (tx) => {
       const lock = await tx.execute(
@@ -76,7 +80,24 @@ export async function captureQueueTick(
         .for('update')
       if (item.deletedAt) return { stopReason: undefined, skipped: true }
       const captureSignal = AbortSignal.timeout(120000)
-      const source = await download(item.originalUrl, undefined, captureSignal)
+      record(
+        'capture',
+        'started',
+        'capture-worker.server.ts:captureQueueTick',
+        { url: traceUrl(item.originalUrl), forceRefresh: job.forceRefresh },
+      )
+      const source = await download(
+        item.originalUrl,
+        undefined,
+        captureSignal,
+        record,
+      )
+      record(
+        'download',
+        'completed',
+        'capture-worker.server.ts:captureQueueTick',
+        { files: source.files.length },
+      )
       const existing = await tx
         .select()
         .from(archivedAssets)
@@ -85,7 +106,34 @@ export async function captureQueueTick(
       let position = Math.max(-1, ...existing.map((a) => a.position)) + 1
       let stopReason = source.stopReason
       for (const file of source.files) {
+        if (file.mime.startsWith('image/')) {
+          try {
+            const image = await sharp(file.bytes).metadata()
+            record(
+              'image dimensions',
+              'decoded',
+              'capture-worker.server.ts:captureQueueTick',
+              {
+                width: image.width || 0,
+                height: image.height || 0,
+                format: image.format || 'unknown',
+              },
+            )
+          } catch {
+            record(
+              'image dimensions',
+              'unavailable',
+              'capture-worker.server.ts:captureQueueTick',
+            )
+          }
+        }
         const hash = createHash('sha256').update(file.bytes).digest('hex')
+        record(
+          'archive',
+          hashes.has(hash) ? 'duplicate' : 'new file',
+          'capture-worker.server.ts:captureQueueTick',
+          { bytes: file.bytes.byteLength, mime: file.mime, sha256: hash },
+        )
         if (hashes.has(hash)) {
           if (job.forceRefresh) {
             const old = existing.find((asset) => asset.sha256 === hash)
@@ -97,6 +145,12 @@ export async function captureQueueTick(
                 captureSignal,
               )
             } catch {
+              record(
+                'storage',
+                'failed',
+                'capture-worker.server.ts:captureQueueTick',
+                { reason: 'Storage write failed' },
+              )
               stopReason = 'Media storage failed. Review before resuming.'
               break
             }
@@ -130,6 +184,12 @@ export async function captureQueueTick(
         try {
           await store.put(key, file.bytes, file.mime, captureSignal)
         } catch {
+          record(
+            'storage',
+            'failed',
+            'capture-worker.server.ts:captureQueueTick',
+            { reason: 'Storage write failed' },
+          )
           stopReason = 'Media storage failed. Review before resuming.'
           break
         }
@@ -176,8 +236,18 @@ export async function captureQueueTick(
         .where(eq(savedItems.id, item.id))
       return { stopReason, skipped: false }
     })
-    if (!result) return 'busy'
+    if (!result) {
+      trace.outcome = 'busy'
+      return 'busy'
+    }
     if (result.stopReason) {
+      trace.outcome = 'blocked'
+      record(
+        'capture',
+        'stopped',
+        'capture-worker.server.ts:captureQueueTick',
+        { reason: result.stopReason },
+      )
       await mutateCaptureQueue(db, 'queue-block', {
         reason: 'Capture failed',
         detail: result.stopReason.slice(0, 240),
@@ -194,8 +264,22 @@ export async function captureQueueTick(
       },
       new Date(),
     )
+    trace.outcome = result.skipped ? 'skipped' : 'captured'
+    record(
+      'capture',
+      trace.outcome,
+      'capture-worker.server.ts:captureQueueTick',
+    )
     return 'captured'
   } catch (error) {
+    trace.outcome = 'blocked'
+    record('capture', 'stopped', 'capture-worker.server.ts:captureQueueTick', {
+      errorType: error instanceof Error ? error.name : 'Unknown',
+      reason:
+        error instanceof CaptureStopped
+          ? error.message.slice(0, 240)
+          : 'Unexpected failure; raw exception omitted to protect credentials',
+    })
     // No automatic retries, credentials, alternate identities or access workarounds.
     await mutateCaptureQueue(db, 'queue-block', {
       reason: 'Capture failed',
@@ -208,5 +292,18 @@ export async function captureQueueTick(
       'Capture queue stopped. Review the queue status; no automatic retry.',
     )
     return 'blocked'
+  } finally {
+    // Outside the media transaction: failures remain reviewable after rollback.
+    if (trace.events.length) {
+      try {
+        await db.insert(auditEvents).values({
+          kind: 'capture_debug',
+          actor: 'capture-worker',
+          detail: JSON.stringify(trace),
+        })
+      } catch {
+        console.error('Capture debug log could not be saved.')
+      }
+    }
   }
 }

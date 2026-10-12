@@ -1,3 +1,4 @@
+import { readCaptureQueue } from '../library/capture-queue.server'
 import { capturePauseInput } from '../../domain/settings/capture'
 import {
   readCatalogResource,
@@ -8,6 +9,7 @@ import { createHash } from 'node:crypto'
 import { mediaStore } from '../media/storage.server'
 import { mediaType } from '../../domain/media/files'
 import {
+  ne,
   and,
   eq,
   inArray,
@@ -89,9 +91,17 @@ export async function workspaceView(db: DB, view: string) {
   }
   if (view === 'admin')
     return {
+      captureQueue: await readCaptureQueue(db),
+      captureTraces: await db
+        .select()
+        .from(auditEvents)
+        .where(eq(auditEvents.kind, 'capture_debug'))
+        .orderBy(desc(auditEvents.createdAt))
+        .limit(50),
       events: await db
         .select()
         .from(auditEvents)
+        .where(ne(auditEvents.kind, 'capture_debug'))
         .orderBy(desc(auditEvents.createdAt))
         .limit(100),
       traffic: await db

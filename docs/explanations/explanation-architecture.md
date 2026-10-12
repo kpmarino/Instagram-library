@@ -60,3 +60,7 @@ Collection management shares the queue control lock when cancelling jobs, and a 
 The separate preview adds pure color analysis, source-preserving bulk annotations and workflow flags, settings/audit and a provider-neutral AI reservation gateway. See [Color Workspace Architecture](explanation-color-workspace-architecture.md). External AI drivers remain unconfigured, and the [Instagram Video Review](../../about-this-repo/planning/18_INSTAGRAM_VIDEO_REVIEW.md) adds no acquisition code.
 
 User-invoked browser carousel capture and reviewed tab recording now feed the existing bounded private-media storage service. A separate expiring, single-use, one-item pairing grant allows an extension upload without exposing owner/Instagram cookies. The public preview worker cannot navigate JavaScript carousels; the browser helper and manual recorder are separate acquisition paths. See [browser capture contracts](../reference/reference-browser-capture.md).
+
+## Capture Diagnostics
+
+Normal capture diagnostics use the existing audit event store with a versioned, bounded JSON trace. Source parsing/fetching emits diagnostic steps; the worker persists them outside the media transaction so failed captures remain reviewable. Owner-only administration retrieves the latest 50 attempts. See [capture debugging](../reference/reference-capture-debugging.md) for event coverage, redaction and crash limitations. The trace does not change source access, navigation or retry policy.

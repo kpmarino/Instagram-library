@@ -50,3 +50,7 @@ These documents describe the current implementation. Future intent lives in [Pla
 
 - [Capture Instagram in the Browser](how-to/how-to-capture-instagram-in-browser.md)
 - [Browser Capture Contracts](reference/reference-browser-capture.md)
+
+- [Post Details Pattern](reference/reference-post-details.md)
+
+- [Capture debugging](reference/reference-capture-debugging.md): inspect normal capture attempts and source-code references in Administration.

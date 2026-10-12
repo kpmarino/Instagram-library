@@ -1,3 +1,4 @@
+import { CaptureDebugLog } from './capture-debug-log'
 import {
   Card,
   CardHeader,
@@ -14,6 +15,11 @@ import {
 } from '@/components/ui/table'
 import { Badge } from '@/components/ui/badge'
 type AdminData = {
+  captureTraces?: { id: string; createdAt: string; detail: string | null }[]
+  captureQueue?: {
+    control: { paused: number | boolean; stopReason?: string | null }
+    jobs: { id: string; status: string }[]
+  }
   traffic: { kind: string; count: number }[]
   usage: {
     requests: number
@@ -77,6 +83,7 @@ export function AdminOverview({ data }: { data: AdminData }) {
           </CardHeader>
         </Card>
       </div>
+      <CaptureDebugLog initial={data} />
       <section aria-label="AI usage">
         <h3 className="mb-3 font-medium">AI usage & conversations</h3>
         <p className="mb-3 text-sm text-muted-foreground">
