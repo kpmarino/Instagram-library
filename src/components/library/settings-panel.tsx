@@ -1,3 +1,4 @@
+import { BrowserHelperGuide } from './browser-helper-guide'
 import { CaptureActivity } from './capture-activity'
 import { PacingField } from './pacing-field'
 import { CapturePauseField } from './capture-pause-field'
@@ -202,6 +203,7 @@ export function SettingsPage() {
                         onChange={(value) => set('capturePauseMinutes', value)}
                         disabled={busy || !authenticated}
                       />
+                      <BrowserHelperGuide />
                     </>
                   )}
                   {section === 'account' && (

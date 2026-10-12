@@ -3,7 +3,7 @@
 ## Capture a Full Carousel
 
 1. Open the saved post's details in [the local library](http://127.0.0.1:3001/), then expand **Capture from Instagram**.
-2. Download the browser helper ZIP and extract it into a stable folder. In Chrome's extensions page (or Edge's extensions page), enable Developer mode and use **Load unpacked** to select that folder. Installation and its permission prompt are user actions.
+2. Open **Settings → Media capture → Instagram browser helper** for the download and setup instructions. Download the browser helper ZIP and extract it into a stable folder. In Chrome's extensions page (or Edge's extensions page), enable Developer mode and use **Load unpacked** to select that folder. Installation and its permission prompt are user actions.
 3. In the saved post, choose Prepare forced full refresh and copy its one-post pairing code. It expires after ten minutes; generating a new one replaces the previous code.
 4. Open that same Instagram post in Chrome/Edge, invoke **Personal Library — Instagram capture**, paste the code and choose **Capture carousel images**. Keep the popup open.
 5. Review the downloaded files, then choose **Attach to paired post**. Return to the library and refresh captured media.
