@@ -4,6 +4,7 @@ const sections = [
   'appearance',
   'accessibility',
   'capture',
+  'activity',
   'colors',
   'account',
   'admin',

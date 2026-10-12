@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import { Checkbox } from '@/components/ui/checkbox'
 import { FieldLabel } from '@/components/ui/field'
 import { useEffect, useState, useRef } from 'react'
@@ -264,40 +265,13 @@ export function CaptureQueue({
             ))}
           </ul>
         )}
-        <details>
-          <summary className="cursor-pointer text-sm font-medium">
-            Capture activity log
-          </summary>
-          <p className="mt-2 text-sm text-muted-foreground">
-            The 100 most recent completed or cancelled captures. Starting a new
-            capture clears older results from the current log; history is
-            retained.
-          </p>
-          {queue?.history.length ? (
-            <ul
-              aria-label="Capture activity history"
-              className="mt-3 flex max-h-64 flex-col gap-2 overflow-y-auto overscroll-contain text-sm"
-            >
-              {queue.history.map((job) => (
-                <li key={job.id}>
-                  <span>
-                    {job.name} · {job.done}/{job.total} processed · {job.status}
-                  </span>
-                  <time
-                    dateTime={job.createdAt}
-                    className="block text-xs text-muted-foreground"
-                  >
-                    Queued {new Date(job.createdAt).toLocaleString()}
-                  </time>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-2 text-sm text-muted-foreground">
-              No past captures.
-            </p>
-          )}
-        </details>
+        <Link
+          to="/settings"
+          search={{ section: 'activity' }}
+          className="self-start text-sm underline underline-offset-4"
+        >
+          View capture activity in Settings
+        </Link>
       </CardContent>
     </Card>
   )

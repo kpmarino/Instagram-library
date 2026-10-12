@@ -70,4 +70,6 @@ Capture start, individual refresh and selected refresh offer Use download pacing
 
 ## Current Log and Activity History
 
-The visible log lists queued/running captures. Once idle it shows only the latest result. Starting or refreshing a capture clears older finished rows immediately; the collapsed Capture activity log retains the 100 most recent completed/cancelled jobs independently of the pending-job limit. It includes queued time, name, progress and outcome. Older records remain in PostgreSQL. Queue reads return history alongside jobs; no schema migration or record deletion is required.
+The visible log lists queued/running captures. Once idle it shows only the latest result. Starting or refreshing a capture clears older finished rows immediately; Settings → Activity log retains the 100 most recent completed/cancelled jobs independently of the pending-job limit. It includes queued time, name, progress and outcome. Older records remain in PostgreSQL. Queue reads return history alongside jobs; no schema migration or record deletion is required.
+
+Activity history lives on `/settings?section=activity`, with result, processed count and queued time. The queue panel links to that page and displays only current capture progress. Refresh activity reloads the saved records; this page has no settings-save action.

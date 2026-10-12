@@ -1,3 +1,4 @@
+import { CaptureActivity } from './capture-activity'
 import { PacingField } from './pacing-field'
 import { CapturePauseField } from './capture-pause-field'
 import { AdminOverview } from './admin-overview'
@@ -108,6 +109,7 @@ export function SettingsPage() {
     { id: 'appearance', label: 'Appearance' },
     { id: 'accessibility', label: 'Accessibility' },
     { id: 'capture', label: 'Media capture' },
+    { id: 'activity', label: 'Activity log' },
     { id: 'colors', label: 'Colors & sets' },
     { id: 'account', label: 'Account' },
     { id: 'admin', label: 'Administration' },
@@ -172,11 +174,14 @@ export function SettingsPage() {
                 <CardDescription>
                   {section === 'admin'
                     ? 'Login audit, local traffic and AI accounting.'
-                    : 'Changes are saved for this library.'}
+                    : section === 'activity'
+                      ? 'Review past capture runs and their results.'
+                      : 'Changes are saved for this library.'}
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 <FieldGroup>
+                  {section === 'activity' && <CaptureActivity />}
                   {section === 'capture' && (
                     <>
                       <PacingField
@@ -457,7 +462,7 @@ export function SettingsPage() {
                     {saved}
                   </p>
                 )}
-                {!['admin', 'trash'].includes(section) && (
+                {!['admin', 'trash', 'activity'].includes(section) && (
                   <div className="mt-6 flex justify-end">
                     <Button onClick={save} disabled={busy || !authenticated}>
                       {busy ? 'Saving…' : 'Save settings'}

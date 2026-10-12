@@ -92,3 +92,5 @@ Direct static refresh was restored after the helper-only regression: Refresh cap
 Object capture spacing defaults to fixed 30 seconds and supports a custom fixed duration or random range. Independent swatch website pacing supports Fixed, Random and Off in Settings → Media capture. Timers are persisted for object capture; collection cooldowns remain separate.
 
 Capture results are separated into a compact current log and a collapsed recent activity history. Post captions use bounded, keyboard-focusable scroll blocks with scroll containment, including inside the media dialog.
+
+Capture activity history is available under Settings → Activity log; the library queue retains current-run progress and a link to that page.
