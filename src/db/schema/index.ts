@@ -62,6 +62,8 @@ export const savedItems = pgTable(
 export const archivedAssets = pgTable(
   'archived_assets',
   {
+    disabledAt: timestamp('disabled_at', { withTimezone: true }),
+    disabledReason: text('disabled_reason'),
     id: uuid('id').primaryKey().defaultRandom(),
     itemId: uuid('item_id')
       .notNull()

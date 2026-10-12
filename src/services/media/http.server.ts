@@ -1,5 +1,6 @@
+import { supersedePreviews } from './asset-visibility.server'
 import { createHash } from 'node:crypto'
-import { asc, eq, sql, and } from 'drizzle-orm'
+import { asc, eq, sql, and, isNull } from 'drizzle-orm'
 import { z } from 'zod'
 import type { getDb } from '../../db/client.server'
 import { archivedAssets, savedItems } from '../../db/schema'
@@ -82,7 +83,14 @@ export async function handleMedia(
         const [asset] = await database
           .select()
           .from(archivedAssets)
-          .where(eq(archivedAssets.id, id))
+          .where(
+            and(
+              eq(archivedAssets.id, id),
+              params.get('includeDisabled') === '1'
+                ? undefined
+                : isNull(archivedAssets.disabledAt),
+            ),
+          )
           .limit(1)
         if (!asset) return json({ error: 'Media not found.' }, 404)
         const range = request.headers.get('range') || undefined
@@ -116,12 +124,21 @@ export async function handleMedia(
           mimeType: archivedAssets.mimeType,
           position: archivedAssets.position,
           role: archivedAssets.role,
+          disabledAt: archivedAssets.disabledAt,
+          disabledReason: archivedAssets.disabledReason,
           byteSize: archivedAssets.byteSize,
           altText: archivedAssets.altText,
           workflow: archivedAssets.workflow,
         })
         .from(archivedAssets)
-        .where(eq(archivedAssets.itemId, itemId))
+        .where(
+          and(
+            eq(archivedAssets.itemId, itemId),
+            params.get('includeDisabled') === '1'
+              ? undefined
+              : isNull(archivedAssets.disabledAt),
+          ),
+        )
         .orderBy(asc(archivedAssets.position), asc(archivedAssets.id))
       return json({ ...item, assets })
     }
@@ -242,6 +259,8 @@ export async function handleMedia(
               .update(archivedAssets)
               .set({
                 role: 'source-image',
+                disabledAt: sql`case when disabled_reason='superseded-preview' then null else disabled_at end`,
+                disabledReason: sql`case when disabled_reason='superseded-preview' then null else disabled_reason end`,
                 originalUrl: sourceInfo.assets?.[index]?.url,
               })
               .where(
@@ -282,6 +301,7 @@ export async function handleMedia(
         hashes.add(entry.hash)
         saved++
       }
+      await supersedePreviews(tx, itemId)
       const status = sourceInfo
         ? hashes.size
           ? 'partial'
@@ -332,7 +352,22 @@ export async function handleMedia(
             : {}),
         })
         .where(eq(savedItems.id, itemId))
-      return json({ saved, duplicate, failed, status, assetCount: hashes.size })
+      const [visibleCount] = await tx
+        .select({ count: sql<number>`count(*)::int` })
+        .from(archivedAssets)
+        .where(
+          and(
+            eq(archivedAssets.itemId, itemId),
+            isNull(archivedAssets.disabledAt),
+          ),
+        )
+      return json({
+        saved,
+        duplicate,
+        failed,
+        status,
+        assetCount: visibleCount.count,
+      })
     })
   } catch (e) {
     if (e instanceof InputError) return json({ error: e.message }, e.status)

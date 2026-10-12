@@ -1,3 +1,12 @@
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+} from '@/components/ui/dropdown-menu'
+import { MoreHorizontal } from 'lucide-react'
+import { Checkbox } from '@/components/ui/checkbox'
 import { BrowserCapture } from './browser-capture'
 import { RecordPost } from './record-post'
 import { libraryRequest } from './api'
@@ -24,6 +33,8 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Spinner } from '@/components/ui/spinner'
 import type { LinkItem } from './link-dialog'
 type Asset = {
+  disabledAt: string | null
+  disabledReason: string | null
   role: string
   id: string
   mimeType: string
@@ -45,6 +56,7 @@ export function MediaDialog({
 }) {
   const [assets, setAssets] = useState<Asset[]>([])
   const [status, setStatus] = useState('pending')
+  const [showDisabled, setShowDisabled] = useState(false)
   const [files, setFiles] = useState<File[]>([])
   const [expected, setExpected] = useState('')
   const [busy, setBusy] = useState(false)
@@ -52,7 +64,7 @@ export function MediaDialog({
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [revision, setRevision] = useState(0)
-  const endpoint = `/api/media?item=${item.id}`
+  const endpoint = `/api/media?item=${item.id}${showDisabled ? '&includeDisabled=1' : ''}`
   useEffect(() => {
     const controller = new AbortController()
     setLoading(true)
@@ -103,7 +115,15 @@ export function MediaDialog({
             attach files you already have.
           </DialogDescription>
         </DialogHeader>
-        <ItemDetails item={item} />
+        <ItemDetails
+          item={{
+            ...item,
+            assetCount: assets.filter((a) => !a.disabledAt).length,
+            videoCount: assets.filter(
+              (a) => !a.disabledAt && a.mimeType.startsWith('video/'),
+            ).length,
+          }}
+        />
         {!item.canonicalUrl.startsWith('https://local.invalid/') && (
           <details>
             <summary className="cursor-pointer text-sm font-medium">
@@ -162,10 +182,70 @@ export function MediaDialog({
                   ? 'Partial / completeness unconfirmed'
                   : status}
             </p>
+            <FieldLabel>
+              <Checkbox
+                checked={showDisabled}
+                onCheckedChange={(checked) => setShowDisabled(!!checked)}
+              />
+              Manage hidden and archived captures
+            </FieldLabel>
             {assets.length ? (
               <ol className="flex flex-col gap-4">
                 {assets.map((asset, index) => (
                   <li key={asset.id} className="flex flex-col gap-2">
+                    {asset.disabledAt && (
+                      <p className="text-sm text-muted-foreground">
+                        Disabled ·{' '}
+                        {asset.disabledReason === 'superseded-preview'
+                          ? 'Replaced by full CDN images'
+                          : asset.disabledReason === 'owner-archived'
+                            ? 'Archived'
+                            : 'Hidden by owner'}
+                      </p>
+                    )}
+                    <DropdownMenu>
+                      <DropdownMenuTrigger
+                        render={
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            className="self-end"
+                            aria-label={`Manage capture ${index + 1}`}
+                          />
+                        }
+                      >
+                        <MoreHorizontal />
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuGroup>
+                          {(['active', 'hidden', 'archived'] as const).map(
+                            (visibility) => (
+                              <DropdownMenuItem
+                                key={visibility}
+                                onClick={async () => {
+                                  try {
+                                    await libraryRequest('', {
+                                      action: 'asset-edit',
+                                      input: { id: asset.id, visibility },
+                                    })
+                                    setRevision((r) => r + 1)
+                                  } catch (e) {
+                                    setError((e as Error).message)
+                                  }
+                                }}
+                              >
+                                {visibility === 'active'
+                                  ? 'Restore to gallery'
+                                  : visibility === 'hidden'
+                                    ? 'Hide capture'
+                                    : 'Archive capture'}
+                              </DropdownMenuItem>
+                            ),
+                          )}
+                        </DropdownMenuGroup>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                     <p className="text-sm">
                       Media {index + 1}
                       {asset.role === 'recorded-playback'
@@ -243,13 +323,13 @@ export function MediaDialog({
                         className="max-h-96 w-full rounded-lg"
                         controls
                         preload="none"
-                        src={`/api/media?asset=${asset.id}`}
+                        src={`/api/media?asset=${asset.id}${asset.disabledAt ? '&includeDisabled=1' : ''}`}
                       />
                     ) : (
                       <img
                         className="max-h-96 w-full rounded-lg object-contain"
                         loading="lazy"
-                        src={`/api/media?asset=${asset.id}`}
+                        src={`/api/media?asset=${asset.id}${asset.disabledAt ? '&includeDisabled=1' : ''}`}
                         alt={
                           asset.altText ||
                           item.altText ||
@@ -259,7 +339,7 @@ export function MediaDialog({
                     )}
                     <a
                       className="text-sm underline underline-offset-4"
-                      href={`/api/media?asset=${asset.id}`}
+                      href={`/api/media?asset=${asset.id}${asset.disabledAt ? '&includeDisabled=1' : ''}`}
                       target="_blank"
                       rel="noopener noreferrer"
                     >
@@ -270,7 +350,8 @@ export function MediaDialog({
               </ol>
             ) : (
               <p className="text-sm text-muted-foreground">
-                No files attached yet.
+                No active captures. Enable capture management to view hidden or
+                archived files.
               </p>
             )}
           </section>

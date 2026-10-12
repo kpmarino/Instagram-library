@@ -10,13 +10,13 @@
 
 The helper walks only that post, starting from its first slide, and selects full CDN files at the largest size exposed in its rendered image references. It never captures page screenshots. `_9zm2` is a fallback for Next; source markup changes may require a selector update. Unsupported slides, unchanged navigation and access restrictions stop the walk. Closing the popup stops work. Failure requires explicit retry and a new pairing code; no automatic source retry occurs.
 
-Video slides contribute static covers, not their video originals. The archive remains partial until you review completeness. Older previews remain stored; clean CDN images take precedence for the card preview.
+Video slides contribute static covers, not their video originals. The archive remains partial until you review completeness. Older source previews are hidden automatically when full CDN images arrive; their stored bytes and metadata remain recoverable.
 
 ## Record a Video
 
 1. Open the local library in Chrome or Edge and sign in. Open the Instagram post in another tab in that browser.
-2. In the saved item's **Capture from Instagram** section, choose **Choose Instagram tab & record**.
-3. Use the browser's picker to select the Instagram tab and enable tab audio if desired. Screen/window selections are rejected. The app does not request your microphone or camera.
+2. In the saved item's **Capture from Instagram** section, choose **Start recording**.
+3. Use the browser's picker to select the Instagram tab and enable tab audio if desired. Then choose the browser’s **Share** button to grant recording access to that tab. This browser-owned label cannot be changed by the app; it does not publish the recording. Screen/window selections are rejected. The app does not request your microphone or camera.
 4. Play the post normally in Instagram. Stop recording in the library or stop sharing in the browser.
 5. Review the video, confirm that it shows the selected post and choose **Attach recording**, or discard it.
 
@@ -35,6 +35,10 @@ npm run capture:worker
 ```
 
 One job at a time, post pacing and collection cooldown remain enforced. Public server HTML may provide only an Open Graph preview; use the browser helper for the rendered carousel. `PREVIEW_ONLY` is no longer a capture-disabling setting. The primary worktree/database are separate from the preview database.
+
+## Manage Stored Captures
+
+Open a saved item’s media viewer and use the persistent three-dot menu beside a capture to **Hide capture**, **Archive capture** or **Restore to gallery**. Hidden and archived files are excluded from gallery thumbnails and active file counts. Enable **Manage hidden and archived captures** to inspect retained files and restore them. These actions change database visibility; they do not delete storage objects, modify Instagram saves or remove the library item. An explicitly restored preview stays visible on subsequent captures.
 
 ## Browser Documentation
 

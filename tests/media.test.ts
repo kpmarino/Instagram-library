@@ -498,3 +498,150 @@ it('does not allow unauthenticated pairing or reintroduce a preview-only queue b
     else process.env.PREVIEW_ONLY = old
   }
 })
+
+it('disables superseded previews, filters counts/streams and lets the owner restore them', async () => {
+  const { supersedePreviews } =
+      await import('../src/services/media/asset-visibility.server'),
+    { workspaceMutation } =
+      await import('../src/services/workspace/workspace.server')
+  const [old] = await db
+    .insert(schema.archivedAssets)
+    .values({
+      itemId,
+      bucket: 'private',
+      objectKey: 'legacy-preview-test',
+      role: 'preview',
+      mimeType: 'image/jpeg',
+      byteSize: 30,
+      sha256: 'e'.repeat(64),
+      position: 15,
+    })
+    .returning()
+  const [local] = await db
+    .insert(schema.archivedAssets)
+    .values({
+      itemId,
+      bucket: 'private',
+      objectKey: 'owner-original-test',
+      role: 'original',
+      mimeType: 'image/jpeg',
+      byteSize: 30,
+      sha256: 'd'.repeat(64),
+      position: 16,
+    })
+    .returning()
+  await supersedePreviews(database, itemId)
+  const [disabled] = await db
+    .select()
+    .from(schema.archivedAssets)
+    .where(eq(schema.archivedAssets.id, old.id))
+  expect(disabled.disabledAt).not.toBeNull()
+  expect(disabled.disabledReason).toBe('superseded-preview')
+  const visible = await (await handle(req())).json()
+  expect(visible.assets.some((x: any) => x.id === old.id)).toBe(false)
+  expect(visible.assets.some((x: any) => x.id === local.id)).toBe(true)
+  expect(
+    (await handle(req(undefined, undefined, { asset: old.id }))).status,
+  ).toBe(404)
+  const expanded = await handle(
+    new Request(`${origin}/api/media?item=${itemId}&includeDisabled=1`, {
+      headers: { cookie: `library_session=${token}` },
+    }),
+  )
+  expect((await expanded.json()).assets.some((x: any) => x.id === old.id)).toBe(
+    true,
+  )
+  const listing = await listItems(database, 'Captured caption', 0)
+  expect(listing.items[0].assetCount).toBe(visible.assets.length)
+  await workspaceMutation(
+    database,
+    'asset-edit',
+    { id: old.id, disabled: false },
+    'owner',
+  )
+  await supersedePreviews(database, itemId)
+  const [restored] = await db
+    .select()
+    .from(schema.archivedAssets)
+    .where(eq(schema.archivedAssets.id, old.id))
+  expect(restored.disabledAt).toBeNull()
+  expect(restored.disabledReason).toBe('owner-restored')
+  expect(
+    (await (await handle(req())).json()).assets.some(
+      (x: any) => x.id === old.id,
+    ),
+  ).toBe(true)
+})
+it('recognizes legacy public originals without disabling local uploads or videos', async () => {
+  const { supersedePreviews } =
+    await import('../src/services/media/asset-visibility.server')
+  await db
+    .update(schema.savedItems)
+    .set({ sourceMetadata: { publicCapture: { method: 'public-page' } } })
+    .where(eq(schema.savedItems.id, itemId))
+  const [old] = await db
+    .insert(schema.archivedAssets)
+    .values({
+      itemId,
+      bucket: 'private',
+      objectKey: 'legacy-cdn-crop',
+      originalUrl: 'https://scontent.cdninstagram.com/crop.jpg',
+      role: 'original',
+      mimeType: 'image/jpeg',
+      byteSize: 30,
+      sha256: 'c'.repeat(64),
+      createdAt: new Date(0),
+      position: 17,
+    })
+    .returning()
+  await supersedePreviews(database, itemId)
+  expect(
+    (
+      await db
+        .select()
+        .from(schema.archivedAssets)
+        .where(eq(schema.archivedAssets.id, old.id))
+    )[0].disabledReason,
+  ).toBe('superseded-preview')
+  expect(
+    (await (await handle(req())).json()).assets.some((x: any) =>
+      x.mimeType.startsWith('video/'),
+    ),
+  ).toBe(true)
+})
+
+it('keeps hidden and archived captures recoverable without changing owner metadata', async () => {
+  const { workspaceMutation } =
+    await import('../src/services/workspace/workspace.server')
+  const [asset] = await db
+    .select()
+    .from(schema.archivedAssets)
+    .where(eq(schema.archivedAssets.itemId, itemId))
+  for (const visibility of ['hidden', 'archived', 'active'] as const) {
+    await workspaceMutation(
+      database,
+      'asset-edit',
+      { id: asset.id, visibility },
+      'owner',
+    )
+    const [updated] = await db
+      .select()
+      .from(schema.archivedAssets)
+      .where(eq(schema.archivedAssets.id, asset.id))
+    expect(updated.objectKey).toBe(asset.objectKey)
+    expect(updated.sha256).toBe(asset.sha256)
+    expect(updated.altText).toBe(asset.altText)
+    expect(updated.disabledAt === null).toBe(visibility === 'active')
+    expect(updated.disabledReason).toBe(
+      visibility === 'active'
+        ? 'owner-restored'
+        : visibility === 'archived'
+          ? 'owner-archived'
+          : 'owner-disabled',
+    )
+    const visible = await (await handle(req())).json()
+    expect(visible.assets.some((x: any) => x.id === asset.id)).toBe(
+      visibility === 'active',
+    )
+  }
+})

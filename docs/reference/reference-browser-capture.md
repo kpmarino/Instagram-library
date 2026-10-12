@@ -17,3 +17,9 @@ CDN files receive source-image role and originalUrl, and are preferred over earl
 The helper is sourced in `extensions/instagram-capture/`. `npm run browser:package` creates ignored `public/browser-helper.zip`; production prebuild packages it automatically. The helper uses activeTab/scripting and specific CDN/loopback host permissions, without persistent Instagram page or cookie access. It downloads raw CDN bytes, without cropping/resizing or screenshot overlays, using the largest exposed image reference. No account credentials, network manifests or private application state are inspected.
 
 Chrome/Edge installation and real-tab recording permission remain user-operated. The in-app browser cannot load this extension and may not support display capture. See the [capture guide](../how-to/how-to-capture-instagram-in-browser.md).
+
+## Capture Management
+
+Owner `asset-edit` mutations accept `visibility: active | hidden | archived`; the compatibility boolean `disabled` cannot be supplied with visibility. Default item counts, thumbnails and media list/stream requests exclude disabled files. Owner-authorized `GET /api/media?item=…&includeDisabled=1` lists all retained captures, and the same query flag on an asset request permits inspection. Disabled media requests without the flag return 404. The flag never bypasses owner authentication.
+
+Full CDN ingestion hides superseded previews rather than deleting them. Duplicate source-image ingestion preserves explicit owner-hidden, owner-archived or restored state. The viewer exposes these states through an always-visible capture menu and a management checkbox.

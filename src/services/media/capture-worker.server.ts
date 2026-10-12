@@ -1,3 +1,4 @@
+import { supersedePreviews } from './asset-visibility.server'
 import { createHash } from 'node:crypto'
 import { and, eq, sql } from 'drizzle-orm'
 import type { getDb } from '../../db/client.server'
@@ -116,6 +117,7 @@ export async function captureQueueTick(
         hashes.add(hash)
       }
       if (!hashes.size) throw new Error('No media was archived.')
+      await supersedePreviews(tx, item.id)
       await tx
         .update(savedItems)
         .set({

@@ -41,3 +41,9 @@ Migrations 0009–0011 add `catalog_imports` and `catalog_import_tasks`, per-set
 Migrations 0012–0013 add separate swatch lifecycle metadata (favorite, pin, workflow, notes, hashtags, alt text and soft deletion) and color-set favorite/pin/removal state. Removing a color set detaches swatches without removing its private media; personal library collection tables remain independent.
 
 Migration 0014 adds `browser_capture_pairs`: hashed primary token, saved-item foreign key, owner actor digest, expiry, atomic usedAt and createdAt. This is a one-post media-upload grant, not an owner session. Existing asset roles now distinguish source-image and recorded-playback without changing their storage/checksum schema.
+
+## Capture Visibility
+
+Migration 0015 adds nullable `archived_assets.disabled_at` and `disabled_reason`. Active files have no disabling timestamp; hidden and archived states retain all bytes, attribution and owner metadata. Reasons distinguish `owner-disabled`, `owner-archived`, `superseded-preview` and the active restoration marker `owner-restored`. No storage object is deleted.
+
+The migration backfills superseded image previews only when the item already has an active source-image. Legacy public Instagram original-role images also qualify when their CDN URL, public-capture provenance and creation time identify them as older previews. Local uploads and videos are excluded. The capture services apply the same rule on later ingestion, preserving explicit owner visibility decisions.

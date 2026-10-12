@@ -54,7 +54,7 @@ export async function workspaceView(db: DB, view: string) {
         ...getTableColumns(colorSwatches),
         previewAssetId: sql<
           string | null
-        >`(select id from archived_assets where item_id=${colorSwatches.imageItemId} and mime_type like 'image/%' order by position,id limit 1)`,
+        >`(select id from archived_assets where item_id=${colorSwatches.imageItemId} and mime_type like 'image/%' and disabled_at is null order by position,id limit 1)`,
       })
       .from(colorSwatches)
       .where(isNull(colorSwatches.deletedAt))
@@ -209,10 +209,31 @@ export async function workspaceMutation(
         id: z.uuid(),
         altText: z.string().max(2000).optional(),
         workflow: z.enum(['new', 'done', 'used']).optional(),
+        disabled: z.boolean().optional(),
+        visibility: z.enum(['active', 'hidden', 'archived']).optional(),
       })
       .strict()
       .parse(raw)
-    const { id, ...patch } = x
+    if (x.disabled !== undefined && x.visibility !== undefined)
+      throw new LibraryInputError('Choose one capture visibility state.')
+    const { id, disabled, visibility, ...fields } = x
+    const state =
+      visibility ??
+      (disabled === undefined ? undefined : disabled ? 'hidden' : 'active')
+    const patch = {
+      ...fields,
+      ...(state === undefined
+        ? {}
+        : {
+            disabledAt: state === 'active' ? null : new Date(),
+            disabledReason:
+              state === 'active'
+                ? 'owner-restored'
+                : state === 'archived'
+                  ? 'owner-archived'
+                  : 'owner-disabled',
+          }),
+    }
     if (!Object.keys(patch).length)
       throw new LibraryInputError('Choose image details to update.')
     const changed = await db

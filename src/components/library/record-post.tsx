@@ -193,7 +193,9 @@ export function RecordPost({
       <h3 className="font-medium">Record video playback</h3>
       <p className="text-sm text-muted-foreground">
         Open this post in Instagram. Choose its browser tab and enable tab audio
-        in the browser picker, play the video, then stop and review. Recording
+        in the browser picker, click Share to start recording, play the video,
+        then stop and review. The Share button grants this app access to the
+        selected tab; it does not publish or send the video to anyone. Recording
         re-encodes playback and may include player controls. Up to 10 minutes or
         64 MiB.
       </p>
@@ -215,7 +217,7 @@ export function RecordPost({
           onClick={() => void start()}
           disabled={!supported || recording || uploading}
         >
-          Choose Instagram tab & record
+          Start recording
         </Button>
         {recording && (
           <>
