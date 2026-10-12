@@ -1,6 +1,7 @@
+import { createHash } from 'node:crypto'
 import { capturePauseInput } from '../../domain/settings/capture'
 import { preferencesInput } from '../../domain/settings/preferences'
-import { and, asc, eq, ne, sql } from 'drizzle-orm'
+import { and, asc, eq, ne, sql, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import {
   appSettings,
@@ -16,15 +17,22 @@ import { LibraryInputError } from './collections.server'
 type Db = ReturnType<typeof getDb>
 export const queueInput = z
   .object({
-    scope: z.union([
-      z.literal('all'),
-      z.literal('unfiled'),
-      z.uuid(),
-      z.templateLiteral(['item:', z.uuid()]),
-    ]),
+    scope: z
+      .union([
+        z.literal('all'),
+        z.literal('unfiled'),
+        z.uuid(),
+        z.templateLiteral(['item:', z.uuid()]),
+      ])
+      .optional(),
+    ids: z.array(z.uuid()).min(1).max(250).optional(),
+    refresh: z.boolean().default(false),
     cooldownMinutes: capturePauseInput.optional(),
   })
   .strict()
+  .refine((x) => !!x.scope !== !!x.ids, {
+    message: 'Choose a scope or selected posts.',
+  })
 export async function readCaptureQueue(db: Db) {
   const [settings] = await db.select().from(appSettings)
   const cooldownMinutes = preferencesInput.parse(
@@ -142,7 +150,12 @@ export async function mutateCaptureQueue(
     }
     if (action === 'queue-capture') {
       const input = queueInput.parse(raw)
-      const scope = input.scope
+      const ids = input.ids ? [...new Set(input.ids)].sort() : undefined
+      const scope =
+        input.scope ??
+        (ids!.length === 1
+          ? `item:${ids![0]}`
+          : `selection:${createHash('sha256').update(ids!.join(',')).digest('hex')}`)
       const [settings] = await tx.select().from(appSettings)
       const cooldownMinutes =
         input.cooldownMinutes ??
@@ -156,7 +169,13 @@ export async function mutateCaptureQueue(
             sql`${captureJobs.status} IN ('queued','active')`,
           ),
         )
-      if (existing) return { id: existing.id, duplicate: true }
+      if (existing) {
+        const [count] = await tx
+          .select({ total: sql<number>`count(*)::int` })
+          .from(captureJobItems)
+          .where(eq(captureJobItems.jobId, existing.id))
+        return { id: existing.id, duplicate: true, total: count.total }
+      }
       const openJobs = await tx
         .select({ id: captureJobs.id })
         .from(captureJobs)
@@ -166,7 +185,11 @@ export async function mutateCaptureQueue(
         throw new LibraryInputError(
           'The queue already has 100 pending collections.',
         )
-      let name = scope === 'all' ? 'All items' : 'Unfiled'
+      let name = ids
+        ? `Refresh ${ids.length} selected posts`
+        : scope === 'all'
+          ? 'All items'
+          : 'Unfiled'
       const singleItem = scope.startsWith('item:') ? scope.slice(5) : undefined
       if (singleItem) {
         const [item] = await tx
@@ -177,7 +200,7 @@ export async function mutateCaptureQueue(
           throw new LibraryInputError('Saved post not found.')
         name = item.title || 'Selected post'
       }
-      if (!singleItem && scope !== 'all' && scope !== 'unfiled') {
+      if (!ids && !singleItem && scope !== 'all' && scope !== 'unfiled') {
         const [folder] = await tx
           .select()
           .from(collections)
@@ -191,22 +214,30 @@ export async function mutateCaptureQueue(
         .from(savedItems)
         .where(
           and(
-            ne(savedItems.archiveStatus, 'archived'),
+            input.refresh
+              ? undefined
+              : ne(savedItems.archiveStatus, 'archived'),
             sql`${savedItems.deletedAt} IS NULL`,
             eq(savedItems.source, 'instagram'),
-            singleItem
-              ? eq(savedItems.id, singleItem)
-              : scope === 'all'
-                ? undefined
-                : scope === 'unfiled'
-                  ? sql`not exists(select 1 from item_collections where item_id = ${savedItems.id})`
-                  : sql`exists(select 1 from item_collections where item_id = ${savedItems.id} and collection_id = ${scope}::uuid)`,
+            ids
+              ? inArray(savedItems.id, ids)
+              : singleItem
+                ? eq(savedItems.id, singleItem)
+                : scope === 'all'
+                  ? undefined
+                  : scope === 'unfiled'
+                    ? sql`not exists(select 1 from item_collections where item_id = ${savedItems.id})`
+                    : sql`exists(select 1 from item_collections where item_id = ${savedItems.id} and collection_id = ${scope}::uuid)`,
           ),
         )
         .orderBy(asc(savedItems.savedAt), asc(savedItems.id))
         .limit(251)
       if (!items.length)
-        throw new LibraryInputError('No posts need capture in this collection.')
+        throw new LibraryInputError(
+          input.refresh
+            ? 'No eligible Instagram posts to refresh.'
+            : 'No posts need capture in this collection.',
+        )
       if (items.length > 250)
         throw new LibraryInputError(
           'Capture up to 250 posts in a collection at a time. Split this collection first.',
@@ -222,7 +253,7 @@ export async function mutateCaptureQueue(
           position,
         })),
       )
-      return { id: job.id, duplicate: false }
+      return { id: job.id, duplicate: false, total: items.length }
     }
     if (action === 'queue-next') {
       if (control.paused)

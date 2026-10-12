@@ -63,7 +63,7 @@ export function LibraryPage() {
       setError((e as Error).message)
     }
   }
-  const [browseMode, setBrowseMode] = useState('pages')
+  const [browseMode, setBrowseMode] = useState('infinite')
   const [totalPages, setTotalPages] = useState(1)
   const [total, setTotal] = useState(0)
   const sentinel = useRef<HTMLDivElement>(null)
@@ -94,6 +94,27 @@ export function LibraryPage() {
   const [collectionDialog, setCollectionDialog] = useState<
     LinkItem | null | undefined
   >(undefined)
+  const [refreshBusy, setRefreshBusy] = useState(false)
+  async function refreshCapture(ids: string[]) {
+    setRefreshBusy(true)
+    setError('')
+    try {
+      const result = await libraryRequest('', {
+        action: 'queue-capture',
+        input: { ids, refresh: true },
+      })
+      setNotice(
+        result.duplicate
+          ? 'These posts already have a pending capture job.'
+          : `Refresh queued for ${result.total} post${result.total === 1 ? '' : 's'}. The saved pauses and queue restrictions apply.`,
+      )
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) expire()
+      else setError((e as Error).message)
+    } finally {
+      setRefreshBusy(false)
+    }
+  }
   function created(c: Collection) {
     setCollections((prev) =>
       [...prev, c].sort(
@@ -480,6 +501,12 @@ export function LibraryPage() {
                       >
                         Color match selected
                       </DropdownMenuItem>
+                      <DropdownMenuItem
+                        disabled={refreshBusy}
+                        onClick={() => void refreshCapture(selected)}
+                      >
+                        Refresh capture selected
+                      </DropdownMenuItem>
                       <DropdownMenuItem onClick={() => setBulkKind('move')}>
                         Move selected
                       </DropdownMenuItem>
@@ -581,6 +608,12 @@ export function LibraryPage() {
                         setCollection('all')
                       }}
                       onPatch={(patch) => void patchItem(item.id, patch)}
+                      onRefreshCapture={
+                        item.canonicalUrl.includes('instagram.com/')
+                          ? () => void refreshCapture([item.id])
+                          : undefined
+                      }
+                      refreshBusy={refreshBusy}
                       onDetails={() => setMediaItem(item)}
                       onMove={() => setCollectionDialog(item)}
                       onEdit={() => setDialog(item)}

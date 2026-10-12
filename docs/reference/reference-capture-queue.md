@@ -51,3 +51,7 @@ Each operation has a two-minute source/storage deadline. HTML is bounded to 3 Mi
 ## Saved Pause Preference
 
 `app_settings.preferences.capturePauseMinutes` stores the default in existing JSONB. Migration 0016 expands the job cooldown constraint to 10–1,440 minutes without changing existing jobs. Queue reads return `cooldownMinutes`, and queue creation snapshots the saved preference if no explicit override is supplied. `settings-save` accepts `capturePauseMinutes` alone to atomically merge that field without resetting theme, accessibility or AI settings. The Settings page saves this preference with its normal Save settings action; the queue control uses Save pause. These settings never start source capture.
+
+## Refresh Selected Posts
+
+The card overflow menu offers Refresh capture; the selection actions menu offers Refresh capture selected. Post details also offer Refresh capture of this post. Requests use `queue-capture` with either a scope or `ids` (1–250 UUIDs), and `refresh: true`. Refresh includes previously complete Instagram posts, excludes Trash and non-Instagram objects, retains media and owner metadata, and uses the saved pause. A single selected post uses its existing item scope; multiple posts use a stable hash of the sorted unique selection to deduplicate repeated pending requests. New refresh jobs follow the same FIFO, post pacing, collection cooldown and stop-on-restriction rules. They refresh public previews, not logged-in carousel/video capture.

@@ -470,3 +470,74 @@ it('persists a custom pause without resetting appearance and snapshots it for ne
     queueInput.safeParse({ scope: 'all', cooldownMinutes: 1440 }).success,
   ).toBe(true)
 })
+
+it('refreshes only selected posts, including complete posts, without resetting metadata', async () => {
+  const ids = [] as string[]
+  for (let index = 0; index < 3; index++) {
+    const [item] = await db
+      .insert(schema.savedItems)
+      .values({
+        originalUrl: `https://www.instagram.com/p/REFRESH${index}/`,
+        canonicalUrl: `https://www.instagram.com/p/REFRESH${index}/`,
+        source: 'instagram',
+        archiveStatus: 'archived',
+        title: `Owner title ${index}`,
+        notes: 'Keep notes',
+      })
+      .returning()
+    ids.push(item.id)
+  }
+  const first = (await mutateCaptureQueue(
+    database,
+    'queue-capture',
+    { ids: [ids[1], ids[0], ids[0]], refresh: true },
+    t,
+  )) as { id: string; total: number }
+  expect(first.total).toBe(2)
+  const queued = await db
+    .select()
+    .from(schema.captureJobItems)
+    .where(eq(schema.captureJobItems.jobId, first.id))
+  expect(queued.map((x) => x.itemId).sort()).toEqual(ids.slice(0, 2).sort())
+  const repeated = await mutateCaptureQueue(
+    database,
+    'queue-capture',
+    { ids: ids.slice(0, 2).reverse(), refresh: true },
+    t,
+  )
+  expect(repeated).toMatchObject({ id: first.id, duplicate: true })
+  expect(
+    (
+      await db
+        .select()
+        .from(schema.savedItems)
+        .where(eq(schema.savedItems.id, ids[0]))
+    )[0],
+  ).toMatchObject({
+    title: 'Owner title 0',
+    notes: 'Keep notes',
+    archiveStatus: 'archived',
+  })
+  const single = (await mutateCaptureQueue(
+    database,
+    'queue-capture',
+    { ids: [ids[2]], refresh: true },
+    t,
+  )) as { id: string }
+  expect(
+    (
+      await db
+        .select()
+        .from(schema.captureJobs)
+        .where(eq(schema.captureJobs.id, single.id))
+    )[0].scope,
+  ).toBe(`item:${ids[2]}`)
+  await expect(
+    mutateCaptureQueue(
+      database,
+      'queue-capture',
+      { ids: [ids[0]], scope: 'all', refresh: true },
+      t,
+    ),
+  ).rejects.toThrow()
+})

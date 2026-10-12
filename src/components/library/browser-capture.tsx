@@ -39,7 +39,7 @@ export function BrowserCapture({ itemId }: { itemId: string }) {
           try {
             await libraryRequest('', {
               action: 'queue-capture',
-              input: { scope: `item:${itemId}` },
+              input: { scope: `item:${itemId}`, refresh: true },
             })
             setNotice(
               'This post is queued for public preview capture. The library queue shows pacing or pause status. Use the browser helper to capture a full carousel.',
@@ -51,7 +51,7 @@ export function BrowserCapture({ itemId }: { itemId: string }) {
           }
         }}
       >
-        Queue public preview of this post
+        Refresh capture of this post
       </Button>
       <Button
         type="button"

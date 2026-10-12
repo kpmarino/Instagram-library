@@ -98,6 +98,8 @@ export function PhotoCard({
   onDetails,
   onMove,
   onEdit,
+  onRefreshCapture,
+  refreshBusy,
   selected,
   onSelect,
   onPatch,
@@ -107,6 +109,8 @@ export function PhotoCard({
   onHashtag?: (tag: string, mode: 'exact' | 'similar') => void
   onDetails: () => void
   onMove: () => void
+  onRefreshCapture?: () => void
+  refreshBusy?: boolean
   onEdit: () => void
   selected?: boolean
   onSelect?: () => void
@@ -247,6 +251,14 @@ export function PhotoCard({
                   <Eye />
                   Details
                 </DropdownMenuItem>
+                {onRefreshCapture && (
+                  <DropdownMenuItem
+                    disabled={refreshBusy}
+                    onClick={onRefreshCapture}
+                  >
+                    Refresh capture
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuItem onClick={onEdit}>
                   <Pencil />
                   Edit metadata

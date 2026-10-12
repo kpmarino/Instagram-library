@@ -80,3 +80,5 @@ Separate swatch collections support metadata, product website links, favorites/p
 Capture management supports active, hidden and archived database states, owner inspection/restoration and automatic superseding of older source previews when full CDN images exist. Stored media and metadata are retained. See [capture visibility](../../docs/reference/reference-database.md#capture-visibility).
 
 The collection capture pause is configurable in Settings → Media capture and the queue control, with 10/20/30-minute presets and custom whole-minute values from 10 through 1,440. It persists for future jobs; existing job schedules are preserved.
+
+Individual and selected-item public-preview refresh are implemented through the existing queue, including already complete posts. Infinite scrolling is the initial browsing mode; numbered pages remain selectable.
