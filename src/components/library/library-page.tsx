@@ -463,6 +463,11 @@ export function LibraryPage() {
                   disabled={!authenticated}
                 >
                   <NativeSelectOption value="">All hashtags</NativeSelectOption>
+                  {hashtag && !hashtags.some((h) => h.tag === hashtag) && (
+                    <NativeSelectOption value={hashtag}>
+                      #{hashtag}
+                    </NativeSelectOption>
+                  )}
                   {hashtags.map((h) => (
                     <NativeSelectOption key={h.tag} value={h.tag}>
                       #{h.tag} ({h.count})
@@ -818,7 +823,17 @@ export function LibraryPage() {
       )}
       {mediaItem && authenticated && (
         <MediaDialog
+          onHashtag={(tag, mode) => {
+            setMediaItem(null)
+            setQuery('')
+            setCollection('all')
+            setFilter('all')
+            setHashtag(tag)
+            setHashtagMode(mode)
+            setPage(0)
+          }}
           onMatch={(assetId) => {
+            setMediaItem(null)
             setMatchImage(`/api/media?asset=${assetId}`)
             setColorOpen(true)
           }}

@@ -46,9 +46,9 @@ export function BrowserHelperGuide() {
         <h4 className="mt-2 font-medium">Capture a post</h4>
         <ol className="list-decimal pl-5 flex flex-col gap-2">
           <li>
-            In the library, open the item’s details → Capture from Instagram →
-            Prepare forced full refresh. Copy the one-post pairing code; it
-            expires after ten minutes.
+            In the library, open the item’s details → Capture & uploads → Image
+            capture and video recording → Connect browser for images & slides.
+            Copy the one-post pairing code; it expires after ten minutes.
           </li>
           <li>
             Open that same Instagram post in Chrome/Edge. Open the helper from

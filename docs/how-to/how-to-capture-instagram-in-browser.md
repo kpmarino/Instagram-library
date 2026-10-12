@@ -2,9 +2,9 @@
 
 ## Capture a Full Carousel
 
-1. Open the saved post's details in [the local library](http://127.0.0.1:3001/), then expand **Capture from Instagram**.
+1. Open the saved post's details in [the local library](http://127.0.0.1:3001/), then expand **Capture & uploads → Image capture and video recording**.
 2. Open **Settings → Media capture → Instagram browser helper** for the download and setup instructions. Download the browser helper ZIP and extract it into a stable folder. In Chrome's extensions page (or Edge's extensions page), enable Developer mode and use **Load unpacked** to select that folder. Installation and its permission prompt are user actions.
-3. In the saved post, choose Prepare forced full refresh and copy its one-post pairing code. It expires after ten minutes; generating a new one replaces the previous code.
+3. In the saved post, choose Connect browser for images & slides and copy its one-post pairing code. It expires after ten minutes; generating a new one replaces the previous code.
 4. Open that same Instagram post in Chrome/Edge, invoke **Personal Library — Instagram capture**, paste the code and choose **Capture carousel images**. Keep the popup open.
 5. Review the downloaded files, then choose **Attach to paired post**. Return to the library and refresh captured media.
 
@@ -17,7 +17,7 @@ Video slides contribute static covers, not their video originals. The archive re
 ## Record a Video
 
 1. Open the local library in Chrome or Edge and sign in. Open the Instagram post in another tab in that browser.
-2. In the saved item's **Capture from Instagram** section, choose **Start recording**.
+2. In the saved item's **Capture & uploads → Image capture and video recording** section, choose **Start recording**.
 3. Use the browser's picker to select the Instagram tab and enable tab audio if desired. Then choose the browser’s **Share** button to grant recording access to that tab. This browser-owned label cannot be changed by the app; it does not publish the recording. Screen/window selections are rejected. The app does not request your microphone or camera.
 4. Play the post normally in Instagram. Stop recording in the library or stop sharing in the browser.
 5. Review the video, confirm that it shows the selected post and choose **Attach recording**, or discard it.
@@ -42,7 +42,7 @@ One job at a time, post pacing and collection cooldown remain enforced. Public s
 
 Use an item’s three-dot menu → **Refresh capture**, or select items and choose **Refresh capture selected** from the filter-row actions menu. This queues static images and video covers directly through the app; no extension is required. Refresh re-downloads exposed CDN files, including identical existing files, while retaining asset identifiers and owner metadata. Queue pauses and source restriction stops still apply. Downloads are stored unchanged, without app resizing or cropping.
 
-Public server HTML may expose only a preview or some carousel slides. For missing slides, use the separate **Capture full carousel with helper** card action or **Capture full carousels with helper** selection action. This opens the manual browser-assisted flow. Choose **Prepare forced full refresh**, copy the fresh code into the helper, walk all slides, review and attach. For several posts, finish attaching each one before choosing **Next post after attaching**. This optional flow rejects known cropped CDN variants and requires reaching the last slide; signed URLs are never altered.
+Public server HTML may expose only a preview or some carousel slides. For missing slides, use the separate **Capture full carousel with helper** card action or **Capture full carousels with helper** selection action. This opens the manual browser-assisted flow. Choose **Connect browser for images & slides**, copy the fresh code into the helper, walk all slides, review and attach. For several posts, finish attaching each one before choosing **Next post after attaching**. This optional flow rejects known cropped CDN variants and requires reaching the last slide; signed URLs are never altered.
 
 Video recording remains a separate user-started browser permission flow. Static covers can be captured directly even when the post contains video.
 

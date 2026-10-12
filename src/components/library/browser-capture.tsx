@@ -1,3 +1,4 @@
+import { Separator } from '@/components/ui/separator'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -21,25 +22,14 @@ export function BrowserCapture({
       aria-label="Browser carousel capture"
       className="flex flex-col gap-3"
     >
-      <h3 className="font-medium">Capture full carousel images</h3>
-      <p className="text-sm text-muted-foreground">
-        Use the Personal Library browser helper in Chrome or Edge on one
-        Instagram post. It follows the post’s Next control, downloads CDN images
-        and shows a preview before attaching. Video slides supply a cover;
-        record their playback separately.
-      </p>
-      <p className="text-sm">
-        <a
-          className="underline underline-offset-4"
-          href="/browser-helper.zip"
-          download
-        >
-          Download browser helper
-        </a>{' '}
-        · Extract, then use Load unpacked on your browser’s extensions page.
-      </p>
       {!fullRefreshOnly && (
         <>
+          <h3 className="font-medium">Normal image refresh</h3>
+          <p className="text-sm text-muted-foreground">
+            Downloads uncropped images exposed in the public page, including
+            video cover images. It does not run the loaded Instagram page or
+            click its slide controls. Images that appear later can be missed.
+          </p>
           <FieldLabel>
             <Checkbox
               checked={pacingEnabled}
@@ -64,6 +54,8 @@ export function BrowserCapture({
                     pacingEnabled,
                   },
                 })
+                setPacingEnabled(true)
+                window.dispatchEvent(new Event('library-capture-queued'))
                 setNotice(
                   'Static images and video covers are queued for refresh. Existing files will be re-downloaded. The queue shows pacing and pause status; browser assistance is optional when slides are missing from the public page.',
                 )
@@ -74,10 +66,25 @@ export function BrowserCapture({
               }
             }}
           >
-            Refresh capture (static images)
+            Refresh images
           </Button>
+          <Separator />
         </>
       )}
+      <h3 className="font-medium">Browser-assisted images &amp; slides</h3>
+      <p className="text-sm text-muted-foreground">
+        Use this when normal refresh misses a loaded image or later slides. The
+        helper reads the rendered post, follows Next and Go back, and downloads
+        exposed CDN images. It captures still images and video covers only; use
+        Record video playback below for video files.
+      </p>
+      <a
+        className="self-start text-sm underline underline-offset-4"
+        href="/browser-helper.zip"
+        download
+      >
+        Download image &amp; slide helper
+      </a>
       <Button
         type="button"
         variant="outline"
@@ -103,7 +110,7 @@ export function BrowserCapture({
           }
         }}
       >
-        Prepare forced full refresh
+        Connect browser for images & slides
       </Button>
       {postUrl && (
         <a
