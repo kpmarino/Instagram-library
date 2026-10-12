@@ -115,6 +115,7 @@ export function LibraryPage() {
           : `Static capture refresh queued for ${result.total} post${result.total === 1 ? '' : 's'}. ${pacingEnabled ? 'Saved queue pauses apply.' : 'Deliberate pacing is off for this download.'}`,
       )
       setPacingEnabled(true)
+      window.dispatchEvent(new Event('library-capture-queued'))
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) expire()
       else setError((e as Error).message)

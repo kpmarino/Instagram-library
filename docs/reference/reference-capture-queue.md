@@ -67,3 +67,7 @@ Library Refresh capture and Refresh capture selected again queue direct static i
 ## Per-Download Pacing Override
 
 Capture start, individual refresh and selected refresh offer Use download pacing, checked by default and reset to checked after successfully queuing a download. Migration 0019 stores `capture_jobs.pacing_enabled` (true for existing jobs). An unchecked new job skips its own object and collection delays while preserving previously scheduled waits, sequential work and access-restriction stops. Repeated requests for an already pending scope reuse that job; cancel and requeue to change its pacing choice.
+
+## Current Log and Activity History
+
+The visible log lists queued/running captures. Once idle it shows only the latest result. Starting or refreshing a capture clears older finished rows immediately; the collapsed Capture activity log retains the 100 most recent completed/cancelled jobs independently of the pending-job limit. It includes queued time, name, progress and outcome. Older records remain in PostgreSQL. Queue reads return history alongside jobs; no schema migration or record deletion is required.

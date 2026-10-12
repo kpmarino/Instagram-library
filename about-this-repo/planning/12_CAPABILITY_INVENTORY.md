@@ -90,3 +90,5 @@ Full-image refresh now uses a manual browser-helper flow for individual or selec
 Direct static refresh was restored after the helper-only regression: Refresh capture queues images and video covers without an extension and forces existing byte-identical objects to be rewritten. A separately named optional helper action handles carousel slides absent from public HTML.
 
 Object capture spacing defaults to fixed 30 seconds and supports a custom fixed duration or random range. Independent swatch website pacing supports Fixed, Random and Off in Settings → Media capture. Timers are persisted for object capture; collection cooldowns remain separate.
+
+Capture results are separated into a compact current log and a collapsed recent activity history. Post captions use bounded, keyboard-focusable scroll blocks with scroll containment, including inside the media dialog.

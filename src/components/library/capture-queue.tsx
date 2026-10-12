@@ -12,6 +12,15 @@ import {
   CardContent,
 } from '@/components/ui/card'
 import { libraryRequest, ApiError } from './api'
+type CaptureJob = {
+  id: string
+  name: string
+  status: string
+  total: number
+  done: number
+  cooldownMinutes: number
+  createdAt: string
+}
 type QueueState = {
   cooldownMinutes: number
   control: {
@@ -20,14 +29,8 @@ type QueueState = {
     nextCollectionAt: string | null
     nextPostAt: string | null
   }
-  jobs: {
-    id: string
-    name: string
-    status: string
-    total: number
-    done: number
-    cooldownMinutes: number
-  }[]
+  jobs: CaptureJob[]
+  history: CaptureJob[]
   current: { title: string | null; canonicalUrl: string } | null
 }
 export function CaptureQueue({
@@ -83,12 +86,32 @@ export function CaptureQueue({
       clearTimeout(timer)
     }
   }, [revision])
+  useEffect(() => {
+    const started = () => {
+      setQueue((current) =>
+        current
+          ? {
+              ...current,
+              jobs: current.jobs.filter((job) =>
+                ['queued', 'active'].includes(job.status),
+              ),
+            }
+          : current,
+      )
+      setRevision((value) => value + 1)
+    }
+    window.addEventListener('library-capture-queued', started)
+    return () => window.removeEventListener('library-capture-queued', started)
+  }, [])
   async function mutate(action: string, input?: unknown) {
     setBusy(true)
     setError('')
     try {
       await libraryRequest('', { action, input })
-      if (action === 'queue-capture') onPacingChange(true)
+      if (action === 'queue-capture') {
+        onPacingChange(true)
+        window.dispatchEvent(new Event('library-capture-queued'))
+      }
       if (action === 'settings-save') {
         dirty.current = false
         window.dispatchEvent(new Event('library-settings-saved'))
@@ -106,6 +129,7 @@ export function CaptureQueue({
   }
   const pending =
     queue?.jobs.filter((j) => ['queued', 'active'].includes(j.status)) ?? []
+  const visibleJobs = pending.length ? pending : (queue?.jobs.slice(0, 1) ?? [])
   const nextAt = pending.some((j) => j.status === 'active')
     ? queue?.control.nextPostAt
     : queue?.control.nextCollectionAt
@@ -212,12 +236,12 @@ export function CaptureQueue({
             the queue is empty.
           </p>
         )}
-        {!!queue?.jobs.length && (
+        {!!visibleJobs.length && (
           <ul
             className="flex max-h-48 flex-col gap-2 overflow-y-auto"
-            aria-label="Queued collections"
+            aria-label="Current capture log"
           >
-            {[...queue.jobs].reverse().map((job) => (
+            {[...visibleJobs].reverse().map((job) => (
               <li
                 key={job.id}
                 className="flex flex-wrap items-center justify-between gap-2 text-sm"
@@ -240,6 +264,40 @@ export function CaptureQueue({
             ))}
           </ul>
         )}
+        <details>
+          <summary className="cursor-pointer text-sm font-medium">
+            Capture activity log
+          </summary>
+          <p className="mt-2 text-sm text-muted-foreground">
+            The 100 most recent completed or cancelled captures. Starting a new
+            capture clears older results from the current log; history is
+            retained.
+          </p>
+          {queue?.history.length ? (
+            <ul
+              aria-label="Capture activity history"
+              className="mt-3 flex max-h-64 flex-col gap-2 overflow-y-auto overscroll-contain text-sm"
+            >
+              {queue.history.map((job) => (
+                <li key={job.id}>
+                  <span>
+                    {job.name} · {job.done}/{job.total} processed · {job.status}
+                  </span>
+                  <time
+                    dateTime={job.createdAt}
+                    className="block text-xs text-muted-foreground"
+                  >
+                    Queued {new Date(job.createdAt).toLocaleString()}
+                  </time>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-2 text-sm text-muted-foreground">
+              No past captures.
+            </p>
+          )}
+        </details>
       </CardContent>
     </Card>
   )

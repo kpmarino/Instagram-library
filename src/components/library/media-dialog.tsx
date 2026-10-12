@@ -105,7 +105,7 @@ export function MediaDialog({
       }}
     >
       <DialogContent
-        className="sm:max-w-2xl max-h-[90dvh] overflow-y-auto"
+        className="sm:max-w-2xl max-h-[90dvh] overflow-y-auto overscroll-contain"
         showCloseButton={!busy}
       >
         <DialogHeader>

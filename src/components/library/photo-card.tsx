@@ -68,7 +68,13 @@ export function ItemDetails({ item }: { item: LinkItem }) {
         </p>
       )}
       {item.caption && (
-        <p className="whitespace-pre-wrap break-words">{item.caption}</p>
+        <section
+          aria-label="Post content"
+          tabIndex={0}
+          className="max-h-48 overflow-y-auto overscroll-contain rounded-lg border bg-muted/30 p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-h-64"
+        >
+          <p className="whitespace-pre-wrap break-words">{item.caption}</p>
+        </section>
       )}
       {!!item.hashtags?.length && (
         <p className="text-muted-foreground">

@@ -773,3 +773,27 @@ it('disables deliberate object and collection pauses only for the requested job'
       ?.pacingEnabled,
   ).toBe(true)
 })
+
+it('retains completed capture history separately while a new capture is queued', async () => {
+  const result = await readCaptureQueue(database)
+  const completed = result.history.find((job) => job.status === 'completed')
+  expect(completed).toBeDefined()
+  expect(result.jobs.some((job) => job.status === 'queued')).toBe(true)
+  expect(
+    result.history.every((job) =>
+      ['completed', 'cancelled'].includes(job.status),
+    ),
+  ).toBe(true)
+  expect(
+    result.history.some(
+      (job) =>
+        result.jobs.find((current) => current.id === job.id)?.status ===
+        'queued',
+    ),
+  ).toBe(false)
+  expect(
+    (await readCaptureQueue(database)).history.find(
+      (job) => job.id === completed!.id,
+    ),
+  ).toEqual(completed)
+})

@@ -41,19 +41,26 @@ export async function readCaptureQueue(db: Db) {
     settings?.preferences ?? {},
   ).capturePauseMinutes
   const [control] = await db.select().from(captureQueue)
+  const jobFields = {
+    id: captureJobs.id,
+    scope: captureJobs.scope,
+    name: captureJobs.name,
+    status: captureJobs.status,
+    cooldownMinutes: captureJobs.cooldownMinutes,
+    forceRefresh: captureJobs.forceRefresh,
+    pacingEnabled: captureJobs.pacingEnabled,
+    createdAt: captureJobs.createdAt,
+    total: sql<number>`(select count(*)::int from capture_job_items where job_id = capture_jobs.id)`,
+    done: sql<number>`(select count(*)::int from capture_job_items where job_id = capture_jobs.id and status in ('captured','skipped'))`,
+  }
+  const history = await db
+    .select(jobFields)
+    .from(captureJobs)
+    .where(sql`${captureJobs.status} IN ('completed','cancelled')`)
+    .orderBy(sql`${captureJobs.createdAt} desc`, asc(captureJobs.id))
+    .limit(100)
   const jobs = await db
-    .select({
-      id: captureJobs.id,
-      scope: captureJobs.scope,
-      name: captureJobs.name,
-      status: captureJobs.status,
-      cooldownMinutes: captureJobs.cooldownMinutes,
-      forceRefresh: captureJobs.forceRefresh,
-      pacingEnabled: captureJobs.pacingEnabled,
-      createdAt: captureJobs.createdAt,
-      total: sql<number>`(select count(*)::int from capture_job_items where job_id = capture_jobs.id)`,
-      done: sql<number>`(select count(*)::int from capture_job_items where job_id = capture_jobs.id and status in ('captured','skipped'))`,
-    })
+    .select(jobFields)
     .from(captureJobs)
     .orderBy(
       sql`case when ${captureJobs.status} IN ('queued','active') then 0 else 1 end`,
@@ -88,6 +95,7 @@ export async function readCaptureQueue(db: Db) {
       nextPostAt: null,
     },
     jobs,
+    history,
     current: current ?? null,
     serverTime: new Date().toISOString(),
     mode: 'unattended-public' as const,
