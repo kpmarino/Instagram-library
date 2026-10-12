@@ -15,6 +15,14 @@ export function isInstagramMediaUrl(value: string) {
     return false
   }
 }
+export function isUncroppedInstagramMediaUrl(value: string) {
+  return (
+    isInstagramMediaUrl(value) &&
+    !/(?:^|_)c\d+(?:[._x]|$)/i.test(
+      new URL(value).searchParams.get('stp') || '',
+    )
+  )
+}
 export const browserSourceInfo = z
   .object({
     url: z.string().url().max(4096),
@@ -25,6 +33,7 @@ export const browserSourceInfo = z
     caption: z.string().max(20000),
     capturedAt: z.iso.datetime({ offset: true }),
     method: z.enum(['browser-selected', 'browser-cdn', 'recorded-playback']),
+    forceRefresh: z.boolean().default(false),
     completeness: z.literal('visible-only'),
     assets: z
       .array(
@@ -63,6 +72,20 @@ function postId(value: string) {
 }
 export function parseBrowserSourceInfo(raw: unknown, itemUrl: string) {
   const info = browserSourceInfo.parse(raw)
+  if (
+    info.method === 'browser-cdn' &&
+    info.assets?.some((asset) => !isUncroppedInstagramMediaUrl(asset.url))
+  )
+    throw new Error(
+      'Known cropped CDN variants cannot be attached as full images.',
+    )
+  if (
+    info.forceRefresh &&
+    (info.method !== 'browser-cdn' || info.reachedEnd !== true)
+  )
+    throw new Error(
+      'Forced full refresh requires a completed browser carousel capture.',
+    )
   if (postId(info.url) !== postId(itemUrl))
     throw new Error('Captured details belong to a different post.')
   return { ...info, sourceId: postId(info.url) }

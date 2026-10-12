@@ -117,3 +117,15 @@ it('bounds traversal and stops when the post changes or access is restricted', a
     walkPost(driver([{ ...image(1), restriction: true }]), url),
   ).rejects.toThrow('restriction')
 })
+
+it('chooses uncropped references without modifying signed parameters and rejects cropped-only slides', async () => {
+  const crop =
+    'https://scontent.cdninstagram.com/photo.jpg?stp=c0.150.1080.1080a_dst-jpg&oh=signed'
+  const full =
+    'https://scontent.cdninstagram.com/photo.jpg?stp=dst-jpg_e35&oh=original'
+  expect(bestImage(crop, `${crop} 1440w, ${full} 1080w`)).toBe(full)
+  expect(bestImage(crop)).toBeNull()
+  await expect(
+    walkPost(driver([{ asset: { url: crop, kind: 'image' } }]), url),
+  ).rejects.toThrow('cropped')
+})

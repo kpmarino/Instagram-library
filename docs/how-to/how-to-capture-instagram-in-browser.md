@@ -4,7 +4,7 @@
 
 1. Open the saved post's details in [the local library](http://127.0.0.1:3001/), then expand **Capture from Instagram**.
 2. Download the browser helper ZIP and extract it into a stable folder. In Chrome's extensions page (or Edge's extensions page), enable Developer mode and use **Load unpacked** to select that folder. Installation and its permission prompt are user actions.
-3. In the saved post, generate and copy its one-post pairing code. It expires after ten minutes; generating a new one replaces the previous code.
+3. In the saved post, choose Prepare forced full refresh and copy its one-post pairing code. It expires after ten minutes; generating a new one replaces the previous code.
 4. Open that same Instagram post in Chrome/Edge, invoke **Personal Library — Instagram capture**, paste the code and choose **Capture carousel images**. Keep the popup open.
 5. Review the downloaded files, then choose **Attach to paired post**. Return to the library and refresh captured media.
 
@@ -24,7 +24,7 @@ Recordings are re-encoded playback with explicit provenance; controls and audio 
 
 ## Test Public Preview Capture
 
-The worktree preview on port 3001 now accepts live capture. In a saved post, choose **Refresh capture of this post** to queue only that item. The main library queue shows pause/cooldown/progress state; its worker must be running:
+The worktree preview on port 3001 now accepts live capture. In a saved post, choose **Refresh public preview only** to queue only that item. The main library queue shows pause/cooldown/progress state; its worker must be running:
 
 ```bash
 npm run db:migrate
@@ -38,7 +38,11 @@ One job at a time, post pacing and collection cooldown remain enforced. Public s
 
 ## Refresh One or Several Posts
 
-Use an item’s three-dot menu → **Refresh capture**, or select items and choose **Refresh capture selected** from the filter-row actions menu. Refresh queues a public-preview operation even when an item is marked complete. Existing captures are retained and matching bytes are deduplicated. The capture worker and saved pauses apply. Full carousel images still use the browser helper.
+Use an item’s three-dot menu → **Refresh capture**, or select items and choose **Refresh capture selected** from the filter-row actions menu. This opens **Force full-image refresh**, rather than the public-preview queue.
+
+Choose **Prepare forced full refresh**, open the paired Instagram post in Chrome/Edge, copy the fresh code into the helper, capture every slide, review and attach. For multiple selected posts, finish attaching the current post before choosing **Next post after attaching**. Browser-helper installation/reload and per-post interaction are user actions. Reload the unpacked helper after updating its files.
+
+Forced refresh fetches the exposed CDN files with cache disabled and rewrites stored identical files, preserving asset identifiers and owner metadata. No resizing, recompression, screenshot capture or cropping occurs. Known CDN crop transforms are rejected without altering signed URLs. If the carousel cannot reach its end, forced attachment stops. This cannot guarantee the publisher’s original camera resolution; it uses the largest uncropped references exposed by the page.
 
 The library opens in infinite scrolling mode. Choose **Numbered pages** in Browse mode when page navigation is preferred.
 

@@ -645,3 +645,60 @@ it('keeps hidden and archived captures recoverable without changing owner metada
     )
   }
 })
+
+it('forced CDN refresh rewrites identical original bytes while keeping asset metadata', async () => {
+  const [asset] = await db
+    .select()
+    .from(schema.archivedAssets)
+    .where(
+      eq(
+        schema.archivedAssets.sha256,
+        createHash('sha256').update(png).digest('hex'),
+      ),
+    )
+  const before = puts
+  const f = new FormData()
+  f.append('files', new Blob([png]), 'full.png')
+  f.append(
+    'sourceInfo',
+    JSON.stringify({
+      url: 'https://instagram.com/p/MediaTest/',
+      caption: '',
+      method: 'browser-cdn',
+      capturedAt: new Date().toISOString(),
+      completeness: 'visible-only',
+      forceRefresh: true,
+      reachedEnd: true,
+      assets: [
+        {
+          url: 'https://scontent.cdninstagram.com/full.png',
+          slide: 0,
+          kind: 'image',
+        },
+      ],
+    }),
+  )
+  const response = await handle(
+    new Request(origin + '/api/media?item=' + itemId, {
+      method: 'POST',
+      headers: { origin, cookie: `library_session=${token}` },
+      body: f,
+    }),
+  )
+  expect(response.status).toBe(200)
+  expect(await response.json()).toMatchObject({
+    saved: 0,
+    refreshed: 1,
+    duplicate: 1,
+    failed: 0,
+  })
+  expect(puts).toBe(before + 1)
+  expect(Buffer.from(objects.get(asset.objectKey)!)).toEqual(png)
+  const [updated] = await db
+    .select()
+    .from(schema.archivedAssets)
+    .where(eq(schema.archivedAssets.id, asset.id))
+  expect(updated.altText).toBe(asset.altText)
+  expect(updated.workflow).toBe(asset.workflow)
+  expect(updated.disabledReason).toBe(asset.disabledReason)
+})

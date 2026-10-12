@@ -1,3 +1,4 @@
+import { FullRefreshDialog } from './full-refresh-dialog'
 import { itemSortOptions, type ItemSort } from '@/domain/items/sorting'
 import { MoreHorizontal } from 'lucide-react'
 import {
@@ -96,26 +97,9 @@ export function LibraryPage() {
   const [collectionDialog, setCollectionDialog] = useState<
     LinkItem | null | undefined
   >(undefined)
-  const [refreshBusy, setRefreshBusy] = useState(false)
-  async function refreshCapture(ids: string[]) {
-    setRefreshBusy(true)
-    setError('')
-    try {
-      const result = await libraryRequest('', {
-        action: 'queue-capture',
-        input: { ids, refresh: true },
-      })
-      setNotice(
-        result.duplicate
-          ? 'These posts already have a pending capture job.'
-          : `Refresh queued for ${result.total} post${result.total === 1 ? '' : 's'}. The saved pauses and queue restrictions apply.`,
-      )
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 401) expire()
-      else setError((e as Error).message)
-    } finally {
-      setRefreshBusy(false)
-    }
+  const [fullRefreshIds, setFullRefreshIds] = useState<string[] | null>(null)
+  function refreshCapture(ids: string[]) {
+    setFullRefreshIds([...new Set(ids)])
   }
   function created(c: Collection) {
     setCollections((prev) =>
@@ -505,7 +489,6 @@ export function LibraryPage() {
                         Color match selected
                       </DropdownMenuItem>
                       <DropdownMenuItem
-                        disabled={refreshBusy}
                         onClick={() => void refreshCapture(selected)}
                       >
                         Refresh capture selected
@@ -636,7 +619,6 @@ export function LibraryPage() {
                           ? () => void refreshCapture([item.id])
                           : undefined
                       }
-                      refreshBusy={refreshBusy}
                       onDetails={() => setMediaItem(item)}
                       onMove={() => setCollectionDialog(item)}
                       onEdit={() => setDialog(item)}
@@ -732,6 +714,16 @@ export function LibraryPage() {
           onMoved={() => {
             setCollectionDialog(undefined)
             setNotice('Collection updated.')
+            setPage(0)
+            setRevision((r) => r + 1)
+          }}
+        />
+      )}
+      {fullRefreshIds && authenticated && (
+        <FullRefreshDialog
+          ids={fullRefreshIds}
+          onClose={() => {
+            setFullRefreshIds(null)
             setPage(0)
             setRevision((r) => r + 1)
           }}

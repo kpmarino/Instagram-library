@@ -23,3 +23,9 @@ Chrome/Edge installation and real-tab recording permission remain user-operated.
 Owner `asset-edit` mutations accept `visibility: active | hidden | archived`; the compatibility boolean `disabled` cannot be supplied with visibility. Default item counts, thumbnails and media list/stream requests exclude disabled files. Owner-authorized `GET /api/media?item=…&includeDisabled=1` lists all retained captures, and the same query flag on an asset request permits inspection. Disabled media requests without the flag return 404. The flag never bypasses owner authentication.
 
 Full CDN ingestion hides superseded previews rather than deleting them. Duplicate source-image ingestion preserves explicit owner-hidden, owner-archived or restored state. The viewer exposes these states through an always-visible capture menu and a management checkbox.
+
+## Forced Full Refresh
+
+Pairing input optionally sets `forceRefresh`; it is included in the helper code. The helper requests CDN bytes with `cache: no-store`, rewinds and walks the carousel, and refuses forced attachment if the end was not reached. Browser-CDN uploads with `forceRefresh: true` require `reachedEnd: true` and reject known `stp` crop transforms. Signed references are never rewritten to invent image variants. Storage writes preserve the received bytes; identical hashes rewrite the existing object key and return a `refreshed` count. Asset identifiers, owner workflow/alt text and visibility decisions are retained. Known previews are superseded through the existing visibility service.
+
+Library individual/selected refresh actions open a manual per-post browser-helper flow. Public-preview retrieval remains separately labelled and can be incomplete or cropped by the publisher. No server-rendered browser, logged-in extraction or unattended carousel traversal is added.

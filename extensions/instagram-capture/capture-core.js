@@ -33,6 +33,11 @@ export function cdnUrl(value) {
     return false
   }
 }
+export function uncroppedCdnUrl(value) {
+  if (!cdnUrl(value)) return false
+  const transform = new URL(value).searchParams.get('stp') || ''
+  return !/(?:^|_)c\d+(?:[._x]|$)/i.test(transform)
+}
 export function bestImage(src, srcset = '', currentSrc = '') {
   const candidates = srcset
     .split(',')
@@ -40,9 +45,9 @@ export function bestImage(src, srcset = '', currentSrc = '') {
       const [url, descriptor] = x.trim().split(/\s+/)
       return { url, size: parseFloat(descriptor) || 0 }
     })
-    .filter((x) => cdnUrl(x.url))
+    .filter((x) => uncroppedCdnUrl(x.url))
     .sort((a, b) => b.size - a.size)
-  return candidates[0]?.url || [src, currentSrc].find(cdnUrl) || null
+  return candidates[0]?.url || [src, currentSrc].find(uncroppedCdnUrl) || null
 }
 export function imageIdentity(url) {
   const u = new URL(url)
@@ -82,8 +87,8 @@ export async function walkPost(adapter, expectedUrl) {
       reason = 'A slide has no supported CDN image or video cover.'
       break
     }
-    if (!cdnUrl(s.asset.url))
-      throw Error('Unsupported image source. Capture stopped.')
+    if (!uncroppedCdnUrl(s.asset.url))
+      throw Error('Unsupported or cropped image source. Capture stopped.')
     const identity = imageIdentity(s.asset.url)
     if (!seen.has(identity)) {
       seen.add(identity)

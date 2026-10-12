@@ -14,7 +14,10 @@ export async function createBrowserPair(
   actor: string,
   origin: string,
 ) {
-  const { itemId } = z.object({ itemId: z.uuid() }).strict().parse(raw)
+  const { itemId, forceRefresh } = z
+    .object({ itemId: z.uuid(), forceRefresh: z.boolean().default(false) })
+    .strict()
+    .parse(raw)
   const u = new URL(origin)
   if (
     u.protocol !== 'http:' ||
@@ -53,6 +56,7 @@ export async function createBrowserPair(
       endpoint: `${u.origin}/api/browser-capture`,
       token,
       postUrl: item.originalUrl,
+      forceRefresh,
     }),
     expiresAt: expiresAt.toISOString(),
   }

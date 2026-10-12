@@ -249,11 +249,26 @@ export async function handleMedia(
           'The expected count must include all distinct attached files, up to 20.',
         )
       let position = Math.max(-1, ...existing.map((a) => a.position)) + 1
+      let refreshed = 0
       let saved = 0,
         duplicate = 0,
         failed = 0
       for (const [index, entry] of entries.entries()) {
         if (hashes.has(entry.hash)) {
+          if (sourceInfo?.method === 'browser-cdn' && sourceInfo.forceRefresh) {
+            const old = existing.find((a) => a.sha256 === entry.hash)
+            try {
+              await store.put(
+                old?.objectKey ?? `items/${itemId}/${entry.hash}`,
+                entry.bytes,
+                entry.mime,
+              )
+              refreshed++
+            } catch {
+              failed++
+              continue
+            }
+          }
           if (sourceInfo?.method === 'browser-cdn')
             await tx
               .update(archivedAssets)
@@ -341,6 +356,7 @@ export async function handleMedia(
                   browserCapture: {
                     capturedAt: sourceInfo.capturedAt,
                     method: sourceInfo.method,
+                    forceRefresh: sourceInfo.forceRefresh,
                     completeness: sourceInfo.completeness,
                     restriction: sourceInfo.restriction,
                     assets: sourceInfo.assets,
@@ -363,6 +379,7 @@ export async function handleMedia(
         )
       return json({
         saved,
+        refreshed,
         duplicate,
         failed,
         status,

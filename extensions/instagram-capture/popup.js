@@ -27,6 +27,7 @@ function pairing(value) {
 async function download(url) {
   if (!cdnUrl(url)) throw Error('Unsupported CDN image.')
   const r = await fetch(url, {
+    cache: 'no-store',
     credentials: 'omit',
     redirect: 'error',
     signal: AbortSignal.timeout(20000),
@@ -104,6 +105,10 @@ $('capture').onclick = async () => {
       },
       pair.postUrl,
     )
+    if (pair.forceRefresh === true && !result.reachedEnd)
+      throw Error(
+        'Forced refresh could not reach the last carousel slide. Nothing was uploaded; review the post before retrying.',
+      )
     let total = 0
     for (const [index, asset] of result.assets.entries()) {
       if (stop) throw Error('Capture stopped by you. No files were uploaded.')
@@ -145,6 +150,7 @@ $('capture').onclick = async () => {
       caption: wrapped?.[3] || titled?.[2] || last.description,
       capturedAt: new Date().toISOString(),
       method: 'browser-cdn',
+      forceRefresh: pair.forceRefresh === true,
       completeness: 'visible-only',
       restriction: 'none',
       assets: result.assets,
@@ -186,7 +192,7 @@ $('attach').onclick = async () => {
       throw Error(
         x.error || 'Upload failed. Generate a new code before retrying.',
       )
-    status.textContent = `${x.saved} attached · ${x.duplicate} already present · ${x.failed} failed. Refresh the library to view captured files.`
+    status.textContent = `${x.saved} attached · ${x.refreshed || 0} forcibly refreshed · ${x.duplicate} already present · ${x.failed} failed. Refresh the library to view captured files.`
     pair = null
     result = null
     $('pair').value = ''
