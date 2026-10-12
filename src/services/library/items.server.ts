@@ -89,7 +89,7 @@ export async function listItems(
       >`coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'name', c.name) order by c.name) from item_collections ic join collections c on c.id = ic.collection_id where ic.item_id = saved_items.id), '[]'::jsonb)`,
       previewAssetId: sql<
         string | null
-      >`(select id from archived_assets where item_id = saved_items.id and mime_type like 'image/%' order by position, id limit 1)`,
+      >`(select id from archived_assets where item_id = saved_items.id and mime_type like 'image/%' order by case when role='source-image' then 0 else 1 end, position, id limit 1)`,
     })
     .from(savedItems)
     .where(where)

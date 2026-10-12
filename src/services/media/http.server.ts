@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { asc, eq, sql } from 'drizzle-orm'
+import { asc, eq, sql, and } from 'drizzle-orm'
 import { z } from 'zod'
 import type { getDb } from '../../db/client.server'
 import { archivedAssets, savedItems } from '../../db/schema'
@@ -66,11 +66,16 @@ export async function handleMedia(
   request: Request,
   database: ReturnType<typeof getDb>,
   getStore: () => MediaStore,
+  pairedItemId?: string,
 ) {
   try {
-    if (!(await hasOwnerSession(request, database)))
-      return json({ error: 'Sign in to continue.' }, 401)
     const params = new URL(request.url).searchParams
+    const paired =
+      request.method === 'POST' &&
+      pairedItemId &&
+      params.get('item') === pairedItemId
+    if (!paired && !(await hasOwnerSession(request, database)))
+      return json({ error: 'Sign in to continue.' }, 401)
     if (request.method === 'GET') {
       if (params.has('asset')) {
         const id = z.uuid().parse(params.get('asset'))
@@ -110,6 +115,7 @@ export async function handleMedia(
           id: archivedAssets.id,
           mimeType: archivedAssets.mimeType,
           position: archivedAssets.position,
+          role: archivedAssets.role,
           byteSize: archivedAssets.byteSize,
           altText: archivedAssets.altText,
           workflow: archivedAssets.workflow,
@@ -119,7 +125,10 @@ export async function handleMedia(
         .orderBy(asc(archivedAssets.position), asc(archivedAssets.id))
       return json({ ...item, assets })
     }
-    if (request.headers.get('origin') !== new URL(request.url).origin)
+    if (
+      !paired &&
+      request.headers.get('origin') !== new URL(request.url).origin
+    )
       return json({ error: 'Request origin rejected.' }, 403)
     const itemId = z.uuid().parse(params.get('item'))
     const store = getStore()
@@ -136,7 +145,8 @@ export async function handleMedia(
         .select()
         .from(savedItems)
         .where(eq(savedItems.id, itemId))
-      if (!item) return json({ error: 'Link not found.' }, 404)
+      if (!item || item.deletedAt)
+        return json({ error: 'Link not found.' }, 404)
       const form = await limitedForm(request)
       const files = form.getAll('files')
       if (
@@ -161,6 +171,15 @@ export async function handleMedia(
           )
         }
       }
+      if (
+        paired &&
+        (sourceInfo?.method !== 'browser-cdn' || !sourceInfo.assets?.length)
+      )
+        throw new InputError('Browser helper requires CDN capture details.')
+      if (sourceInfo?.assets && sourceInfo.assets.length !== files.length)
+        throw new InputError(
+          'Source image details must match the selected files.',
+        )
       const expectedRaw = form.get('expectedCount')
       const expectedCount = expectedRaw
         ? z.coerce.number().int().min(1).max(MAX_ASSETS).parse(expectedRaw)
@@ -189,6 +208,16 @@ export async function handleMedia(
           hash: createHash('sha256').update(bytes).digest('hex'),
         })
       }
+      if (
+        sourceInfo?.method === 'recorded-playback' &&
+        entries.some((e) => !e.mime.startsWith('video/'))
+      )
+        throw new InputError('Recorded playback must contain a video file.')
+      if (
+        sourceInfo?.method === 'browser-cdn' &&
+        entries.some((e) => !e.mime.startsWith('image/'))
+      )
+        throw new InputError('CDN image capture accepts images only.')
       const existing = await tx
         .select()
         .from(archivedAssets)
@@ -206,8 +235,21 @@ export async function handleMedia(
       let saved = 0,
         duplicate = 0,
         failed = 0
-      for (const entry of entries) {
+      for (const [index, entry] of entries.entries()) {
         if (hashes.has(entry.hash)) {
+          if (sourceInfo?.method === 'browser-cdn')
+            await tx
+              .update(archivedAssets)
+              .set({
+                role: 'source-image',
+                originalUrl: sourceInfo.assets?.[index]?.url,
+              })
+              .where(
+                and(
+                  eq(archivedAssets.itemId, itemId),
+                  eq(archivedAssets.sha256, entry.hash),
+                ),
+              )
           duplicate++
           continue
         }
@@ -223,10 +265,15 @@ export async function handleMedia(
           itemId,
           bucket: store.bucket,
           objectKey: key,
+          originalUrl: sourceInfo?.assets?.[index]?.url,
           role:
-            sourceInfo && entry.mime.startsWith('image/')
-              ? 'preview'
-              : 'original',
+            sourceInfo?.method === 'recorded-playback'
+              ? 'recorded-playback'
+              : sourceInfo?.method === 'browser-cdn'
+                ? 'source-image'
+                : sourceInfo && entry.mime.startsWith('image/')
+                  ? 'preview'
+                  : 'original',
           mimeType: entry.mime,
           byteSize: entry.bytes.byteLength,
           sha256: entry.hash,
@@ -256,15 +303,18 @@ export async function handleMedia(
             ? {
                 source: 'instagram',
                 sourceId: sourceInfo.sourceId,
-                creator: sourceInfo.creator,
-                caption: sourceInfo.caption,
+                creator: sourceInfo.creator || item.creator,
+                caption: sourceInfo.caption || item.caption,
                 title:
                   item.title || sourceInfo.caption.split('\n')[0].slice(0, 500),
-                contentType: /\/(reel|tv)\//.test(sourceInfo.url)
-                  ? 'video'
-                  : entries.some((e) => e.mime.startsWith('video/'))
+                contentType:
+                  sourceInfo.method === 'recorded-playback' ||
+                  /\/(reel|tv)\//.test(sourceInfo.url) ||
+                  sourceInfo.assets?.some((a) => a.kind === 'video-cover')
                     ? 'video'
-                    : 'image',
+                    : entries.some((e) => e.mime.startsWith('video/'))
+                      ? 'video'
+                      : 'image',
                 sourceMetadata: {
                   ...item.sourceMetadata,
                   sourceUrl: sourceInfo.url,
@@ -273,6 +323,9 @@ export async function handleMedia(
                     method: sourceInfo.method,
                     completeness: sourceInfo.completeness,
                     restriction: sourceInfo.restriction,
+                    assets: sourceInfo.assets,
+                    visitedSlides: sourceInfo.visitedSlides,
+                    reachedEnd: sourceInfo.reachedEnd,
                   },
                 },
               }

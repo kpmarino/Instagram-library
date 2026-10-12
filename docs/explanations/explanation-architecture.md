@@ -58,3 +58,5 @@ Collection management shares the queue control lock when cancelling jobs, and a 
 ## Color Workspace and AI Governance
 
 The separate preview adds pure color analysis, source-preserving bulk annotations and workflow flags, settings/audit and a provider-neutral AI reservation gateway. See [Color Workspace Architecture](explanation-color-workspace-architecture.md). External AI drivers remain unconfigured, and the [Instagram Video Review](../../about-this-repo/planning/18_INSTAGRAM_VIDEO_REVIEW.md) adds no acquisition code.
+
+User-invoked browser carousel capture and reviewed tab recording now feed the existing bounded private-media storage service. A separate expiring, single-use, one-item pairing grant allows an extension upload without exposing owner/Instagram cookies. The public preview worker cannot navigate JavaScript carousels; the browser helper and manual recorder are separate acquisition paths. See [browser capture contracts](../reference/reference-browser-capture.md).

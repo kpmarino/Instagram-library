@@ -263,3 +263,238 @@ it('lists captured previews and searches source captions without changing owner 
   expect(result.items[0].previewAssetId).toBe(listing.assets[0].id)
   expect(result.items[0].creator).toBe('creator')
 })
+
+it('pairs one post without owner cookies and rejects replay, foreign origins and wrong-post details', async () => {
+  const { createBrowserPair, handleBrowserCapture } =
+    await import('../src/services/media/browser-capture.server')
+  const local = 'http://127.0.0.1:3001',
+    extension = 'chrome-extension://' + 'a'.repeat(32)
+  const pair = JSON.parse(
+    (await createBrowserPair(database, { itemId }, 'owner', local)).pairing,
+  )
+  const form = () => {
+    const f = new FormData()
+    f.append('files', new Blob([png]), 'cdn.png')
+    f.append(
+      'sourceInfo',
+      JSON.stringify({
+        url: 'https://instagram.com/p/MediaTest/',
+        creator: 'creator',
+        caption: 'Captured caption #nails',
+        capturedAt: new Date().toISOString(),
+        method: 'browser-cdn',
+        completeness: 'visible-only',
+        assets: [
+          {
+            url: 'https://scontent.cdninstagram.com/full.png',
+            slide: 0,
+            kind: 'image',
+          },
+        ],
+        visitedSlides: 1,
+        reachedEnd: true,
+      }),
+    )
+    return f
+  }
+  const upload = (origin = extension) =>
+    new Request(`${local}/api/browser-capture`, {
+      method: 'POST',
+      headers: { origin, Authorization: `Bearer ${pair.token}` },
+      body: form(),
+    })
+  expect(
+    (
+      await handleBrowserCapture(
+        upload('https://evil.example'),
+        database,
+        () => store,
+      )
+    ).status,
+  ).toBe(403)
+  const preflight = await handleBrowserCapture(
+    new Request(`${local}/api/browser-capture`, {
+      method: 'OPTIONS',
+      headers: { origin: extension },
+    }),
+    database,
+    () => store,
+  )
+  expect(preflight.status).toBe(204)
+  expect(preflight.headers.get('access-control-allow-origin')).toBe(extension)
+  const response = await handleBrowserCapture(upload(), database, () => store)
+  expect(response.status).toBe(200)
+  expect(
+    (await handleBrowserCapture(upload(), database, () => store)).status,
+  ).toBe(401)
+  const assets = (await (await handle(req())).json()).assets
+  expect(assets.find((x: any) => x.role === 'source-image')).toBeDefined()
+  const listed = await listItems(database, 'Captured caption', 0)
+  expect(listed.items[0].previewAssetId).toBe(
+    assets.find((x: any) => x.role === 'source-image').id,
+  )
+  const [stored] = await db
+    .select()
+    .from(schema.archivedAssets)
+    .where(eq(schema.archivedAssets.id, listed.items[0].previewAssetId!))
+  expect(stored.originalUrl).toBe('https://scontent.cdninstagram.com/full.png')
+  const other = JSON.parse(
+    (await createBrowserPair(database, { itemId }, 'owner', local)).pairing,
+  )
+  await db
+    .update(schema.browserCapturePairs)
+    .set({ expiresAt: new Date(0) })
+    .where(
+      eq(
+        schema.browserCapturePairs.tokenHash,
+        createHash('sha256').update(other.token).digest('hex'),
+      ),
+    )
+  expect(
+    (
+      await handleBrowserCapture(
+        new Request(`${local}/api/browser-capture`, {
+          method: 'POST',
+          headers: {
+            origin: extension,
+            Authorization: `Bearer ${other.token}`,
+          },
+          body: form(),
+        }),
+        database,
+        () => store,
+      )
+    ).status,
+  ).toBe(401)
+  const wrong = JSON.parse(
+      (await createBrowserPair(database, { itemId }, 'owner', local)).pairing,
+    ),
+    wrongForm = form()
+  wrongForm.set(
+    'sourceInfo',
+    JSON.stringify({
+      url: 'https://instagram.com/p/OTHER/',
+      caption: '',
+      capturedAt: new Date().toISOString(),
+      method: 'browser-cdn',
+      completeness: 'visible-only',
+    }),
+  )
+  expect(
+    (
+      await handleBrowserCapture(
+        new Request(`${local}/api/browser-capture`, {
+          method: 'POST',
+          headers: {
+            origin: extension,
+            Authorization: `Bearer ${wrong.token}`,
+          },
+          body: wrongForm,
+        }),
+        database,
+        () => store,
+      )
+    ).status,
+  ).toBe(400)
+})
+it('stores reviewed playback as a recording while preserving title and source caption', async () => {
+  const body = new FormData()
+  body.append('files', new Blob([jpeg]), 'recording.mp4')
+  body.append(
+    'sourceInfo',
+    JSON.stringify({
+      url: 'https://instagram.com/p/MediaTest/',
+      caption: '',
+      capturedAt: new Date().toISOString(),
+      method: 'recorded-playback',
+      completeness: 'visible-only',
+    }),
+  )
+  const response = await handle(
+    new Request(`${origin}/api/media?item=${itemId}`, {
+      method: 'POST',
+      headers: { cookie: `library_session=${token}`, origin },
+      body,
+    }),
+  )
+  expect(response.status).toBe(200)
+  const [item] = await db
+    .select()
+    .from(schema.savedItems)
+    .where(eq(schema.savedItems.id, itemId))
+  expect(item.title).toBe('Preserve me')
+  expect(item.caption).toBe('Captured caption #nails')
+  expect(item.contentType).toBe('video')
+  expect(item.archiveStatus).toBe('partial')
+  // The earlier MP4 fixture deduplicates. A fresh recording retains its explicit provenance role.
+  const unique = Buffer.concat([jpeg, Buffer.from('new recording')]),
+    fresh = new FormData()
+  fresh.append('files', new Blob([unique]), 'reviewed.mp4')
+  fresh.append('sourceInfo', body.get('sourceInfo') as string)
+  expect(
+    (
+      await handle(
+        new Request(`${origin}/api/media?item=${itemId}`, {
+          method: 'POST',
+          headers: { cookie: `library_session=${token}`, origin },
+          body: fresh,
+        }),
+      )
+    ).status,
+  ).toBe(200)
+  expect(
+    (await (await handle(req())).json()).assets.some(
+      (x: any) => x.role === 'recorded-playback',
+    ),
+  ).toBe(true)
+})
+it('does not allow unauthenticated pairing or reintroduce a preview-only queue block', async () => {
+  const { handleLibrary: library } =
+      await import('../src/services/auth/library-http.server'),
+    url = 'http://127.0.0.1:3001/api/library'
+  const handleLibrary = (
+    request: Request,
+    get: () => ReturnType<typeof getDb>,
+  ) => library(request, get, 'configured-for-session-tests')
+  const request = (cookie: string, action: string, input: unknown) =>
+    new Request(url, {
+      method: 'POST',
+      headers: {
+        cookie,
+        origin: 'http://127.0.0.1:3001',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ action, input }),
+    })
+  expect(
+    (
+      await handleLibrary(
+        request('', 'browser-pair', { itemId }),
+        () => database,
+      )
+    ).status,
+  ).toBe(401)
+  expect(
+    (
+      await handleLibrary(
+        request(`library_session=${token}`, 'browser-pair', { itemId }),
+        () => database,
+      )
+    ).status,
+  ).toBe(200)
+  const old = process.env.PREVIEW_ONLY
+  process.env.PREVIEW_ONLY = '1'
+  try {
+    expect(
+      (
+        await handleLibrary(
+          request(`library_session=${token}`, 'queue-resume', {}),
+          () => database,
+        )
+      ).status,
+    ).toBe(200)
+  } finally {
+    if (old === undefined) delete process.env.PREVIEW_ONLY
+    else process.env.PREVIEW_ONLY = old
+  }
+})

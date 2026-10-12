@@ -56,11 +56,41 @@ export function parsePublicPost(html: string, url: string) {
     throw new CaptureStopped(
       'Public post identity could not be verified. Login or source access may be required.',
     )
+  // Prefer post-body CDN files over branded Open Graph cards. Never alter signed URLs.
+  const bodyImages: string[] = []
+  $('article img, [aria-label="Video player"] img').each((_i, el) => {
+    const image = $(el),
+      alt = image.attr('alt') || ''
+    if (/profile picture/i.test(alt)) return
+    const width = Number(image.attr('width'))
+    if (width && width <= 180) return
+    const srcset = (image.attr('srcset') || '')
+      .split(',')
+      .map((part) => {
+        const [url, size] = part.trim().split(/\s+/)
+        return { url, size: parseFloat(size) || 0 }
+      })
+      .filter((x) => {
+        try {
+          return allowedMedia(x.url)
+        } catch {
+          return false
+        }
+      })
+      .sort((a, b) => b.size - a.size)
+    const url = srcset[0]?.url || image.attr('src')
+    if (url) bodyImages.push(url)
+  })
+  const imageSelection = bodyImages.length
+    ? 'rendered-cdn'
+    : 'open-graph-preview'
   const urls = [
     ...new Set(
-      [meta('og:video'), meta('og:video:secure_url'), meta('og:image')].filter(
-        Boolean,
-      ),
+      [
+        meta('og:video'),
+        meta('og:video:secure_url'),
+        ...(bodyImages.length ? bodyImages : [meta('og:image')]),
+      ].filter(Boolean),
     ),
   ]
   if (!urls.length)
@@ -99,6 +129,8 @@ export function parsePublicPost(html: string, url: string) {
       openGraphTitle: pageTitle,
       openGraphDescription: description,
       sourceUrl: meta('og:url'),
+      imageSelection,
+      carouselNeedsBrowser: $('._9zm2').length > 0,
     },
   }
 }

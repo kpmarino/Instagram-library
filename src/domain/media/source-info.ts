@@ -1,12 +1,45 @@
 import { z } from 'zod'
+export function isInstagramMediaUrl(value: string) {
+  try {
+    const u = new URL(value)
+    return (
+      u.protocol === 'https:' &&
+      !u.username &&
+      !u.password &&
+      !u.port &&
+      ['cdninstagram.com', 'fbcdn.net'].some((host) =>
+        u.hostname.endsWith(`.${host}`),
+      )
+    )
+  } catch {
+    return false
+  }
+}
 export const browserSourceInfo = z
   .object({
     url: z.string().url().max(4096),
-    creator: z.string().regex(/^[A-Za-z0-9._]{1,30}$/),
+    creator: z
+      .string()
+      .regex(/^[A-Za-z0-9._]{1,30}$/)
+      .optional(),
     caption: z.string().max(20000),
     capturedAt: z.iso.datetime({ offset: true }),
-    method: z.literal('browser-selected'),
+    method: z.enum(['browser-selected', 'browser-cdn', 'recorded-playback']),
     completeness: z.literal('visible-only'),
+    assets: z
+      .array(
+        z
+          .object({
+            url: z.url().max(4096).refine(isInstagramMediaUrl),
+            slide: z.number().int().min(0).max(19),
+            kind: z.enum(['image', 'video-cover']),
+          })
+          .strict(),
+      )
+      .max(20)
+      .optional(),
+    visitedSlides: z.number().int().min(1).max(20).optional(),
+    reachedEnd: z.boolean().optional(),
     restriction: z.enum(['none', 'sign-in-prompt']).default('none'),
   })
   .strict()
@@ -18,7 +51,8 @@ function postId(value: string) {
       url.hostname,
     ) ||
     url.username ||
-    url.password
+    url.password ||
+    url.port
   )
     throw new Error('Use an Instagram post URL.')
   const match = url.pathname.match(

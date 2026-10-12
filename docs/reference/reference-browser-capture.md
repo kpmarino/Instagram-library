@@ -1,0 +1,19 @@
+# Browser Capture Contracts
+
+## Pairing
+
+Owner-authenticated same-origin JSON `POST /api/library` accepts `action: "browser-pair"` and `input: {itemId}` for an existing, non-deleted Instagram post. Local HTTP loopback origins are supported. The response contains a JSON pairing string with endpoint, token and post URL plus expiresAt. Tokens are stored only as SHA-256 hashes, expire after ten minutes, are scoped to one item and consumed atomically before upload. New codes replace older codes for that item.
+
+`POST /api/browser-capture` uses `Authorization: Bearer <pairing-token>` and multipart `files`/`sourceInfo`, with no login cookie. Same-origin or Chrome-extension-origin requests are accepted; OPTIONS exposes only the relevant upload headers/method. Token scope determines the destination item, irrespective of URL query values. A token does not authorize reading assets or metadata. Invalid/expired/used tokens return 401, unsupported origin returns 403 and malformed/different-post source details return 400. Existing media limits, checksum deduplication and capture locking apply. Upload failures consume the code and require an explicit fresh pairing step.
+
+## Source Details and Provenance
+
+`sourceInfo` retains url, optional creator, caption, capturedAt, method, completeness and restriction. Methods are browser-selected, browser-cdn and recorded-playback. Completeness remains visible-only. Browser-cdn uploads require ordered assets with URL, zero-based slide (0–19), and image/video-cover kind, matching the uploaded file count. Source URLs must be HTTPS on supported Instagram CDNs without credentials or custom ports. visitedSlides and reachedEnd describe traversal, not full-media completeness.
+
+CDN files receive source-image role and originalUrl, and are preferred over earlier previews for the card. Duplicate CDN files can upgrade this provenance while preserving stored bytes and owner edits. Recorded uploads must contain supported video bytes and use recorded-playback role; empty recording captions/creators preserve existing attribution. Images under browser-cdn must contain supported image bytes. Captures remain partial. Media listing includes role so the viewer labels CDN files and recorded playback.
+
+## Helper and Packaging
+
+The helper is sourced in `extensions/instagram-capture/`. `npm run browser:package` creates ignored `public/browser-helper.zip`; production prebuild packages it automatically. The helper uses activeTab/scripting and specific CDN/loopback host permissions, without persistent Instagram page or cookie access. It downloads raw CDN bytes, without cropping/resizing or screenshot overlays, using the largest exposed image reference. No account credentials, network manifests or private application state are inspected.
+
+Chrome/Edge installation and real-tab recording permission remain user-operated. The in-app browser cannot load this extension and may not support display capture. See the [capture guide](../how-to/how-to-capture-instagram-in-browser.md).

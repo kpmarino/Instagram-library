@@ -13,7 +13,12 @@ import { LibraryInputError } from './collections.server'
 type Db = ReturnType<typeof getDb>
 export const queueInput = z
   .object({
-    scope: z.union([z.literal('all'), z.literal('unfiled'), z.uuid()]),
+    scope: z.union([
+      z.literal('all'),
+      z.literal('unfiled'),
+      z.uuid(),
+      z.templateLiteral(['item:', z.uuid()]),
+    ]),
     cooldownMinutes: z.number().int().min(10).max(30),
   })
   .strict()
@@ -149,7 +154,17 @@ export async function mutateCaptureQueue(
           'The queue already has 100 pending collections.',
         )
       let name = scope === 'all' ? 'All items' : 'Unfiled'
-      if (scope !== 'all' && scope !== 'unfiled') {
+      const singleItem = scope.startsWith('item:') ? scope.slice(5) : undefined
+      if (singleItem) {
+        const [item] = await tx
+          .select()
+          .from(savedItems)
+          .where(eq(savedItems.id, singleItem))
+        if (!item || item.deletedAt)
+          throw new LibraryInputError('Saved post not found.')
+        name = item.title || 'Selected post'
+      }
+      if (!singleItem && scope !== 'all' && scope !== 'unfiled') {
         const [folder] = await tx
           .select()
           .from(collections)
@@ -166,11 +181,13 @@ export async function mutateCaptureQueue(
             ne(savedItems.archiveStatus, 'archived'),
             sql`${savedItems.deletedAt} IS NULL`,
             eq(savedItems.source, 'instagram'),
-            scope === 'all'
-              ? undefined
-              : scope === 'unfiled'
-                ? sql`not exists(select 1 from item_collections where item_id = ${savedItems.id})`
-                : sql`exists(select 1 from item_collections where item_id = ${savedItems.id} and collection_id = ${scope}::uuid)`,
+            singleItem
+              ? eq(savedItems.id, singleItem)
+              : scope === 'all'
+                ? undefined
+                : scope === 'unfiled'
+                  ? sql`not exists(select 1 from item_collections where item_id = ${savedItems.id})`
+                  : sql`exists(select 1 from item_collections where item_id = ${savedItems.id} and collection_id = ${scope}::uuid)`,
           ),
         )
         .orderBy(asc(savedItems.savedAt), asc(savedItems.id))

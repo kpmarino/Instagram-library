@@ -46,3 +46,6 @@ These documents describe the current implementation. Future intent lives in [Pla
 - [Catalog Worker](runbooks/runbook-catalog-worker.md)
 
 - [Video Capture Review](../about-this-repo/planning/22_INSTAGRAM_VIDEO_CAPTURE_OPTIONS.md)
+
+- [Capture Instagram in the Browser](how-to/how-to-capture-instagram-in-browser.md)
+- [Browser Capture Contracts](reference/reference-browser-capture.md)

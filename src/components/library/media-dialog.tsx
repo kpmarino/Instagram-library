@@ -1,3 +1,5 @@
+import { BrowserCapture } from './browser-capture'
+import { RecordPost } from './record-post'
 import { libraryRequest } from './api'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { ItemDetails } from './photo-card'
@@ -22,6 +24,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Spinner } from '@/components/ui/spinner'
 import type { LinkItem } from './link-dialog'
 type Asset = {
+  role: string
   id: string
   mimeType: string
   position: number
@@ -96,11 +99,36 @@ export function MediaDialog({
         <DialogHeader>
           <DialogTitle>{item.title || 'Post details'}</DialogTitle>
           <DialogDescription>
-            Attach files you already have to this saved post. Instagram is not
-            contacted.
+            Capture this post with the browser helper, record playback, or
+            attach files you already have.
           </DialogDescription>
         </DialogHeader>
         <ItemDetails item={item} />
+        {!item.canonicalUrl.startsWith('https://local.invalid/') && (
+          <details>
+            <summary className="cursor-pointer text-sm font-medium">
+              Capture from Instagram
+            </summary>
+            <div className="mt-4 flex flex-col gap-6">
+              <BrowserCapture itemId={item.id} />
+              <RecordPost
+                item={item}
+                onBusy={setBusy}
+                onAttached={() => {
+                  setNotice('Recording attached as recorded playback.')
+                  setRevision((r) => r + 1)
+                }}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setRevision((r) => r + 1)}
+              >
+                Refresh captured media
+              </Button>
+            </div>
+          </details>
+        )}
         {error && (
           <Alert variant="destructive">
             <AlertDescription>
@@ -138,7 +166,14 @@ export function MediaDialog({
               <ol className="flex flex-col gap-4">
                 {assets.map((asset, index) => (
                   <li key={asset.id} className="flex flex-col gap-2">
-                    <p className="text-sm">Media {index + 1}</p>
+                    <p className="text-sm">
+                      Media {index + 1}
+                      {asset.role === 'recorded-playback'
+                        ? ' · Recorded playback'
+                        : asset.role === 'source-image'
+                          ? ' · CDN image'
+                          : ''}
+                    </p>
                     <FieldGroup>
                       <Field>
                         <FieldLabel htmlFor={`asset-state-${asset.id}`}>

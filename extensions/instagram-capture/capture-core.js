@@ -1,0 +1,113 @@
+export function postId(value) {
+  const u = new URL(value)
+  if (
+    u.protocol !== 'https:' ||
+    !['www.instagram.com', 'instagram.com', 'm.instagram.com'].includes(
+      u.hostname,
+    ) ||
+    u.username ||
+    u.password ||
+    u.port
+  )
+    throw Error('Open an Instagram post in the current tab.')
+  const id = u.pathname.match(
+    /^\/(?:[A-Za-z0-9._]+\/)?(?:p|reel|tv)\/([A-Za-z0-9_-]+)\/?$/,
+  )?.[1]
+  if (!id)
+    throw Error('Open a single Instagram post, not a feed or collection.')
+  return id
+}
+export function cdnUrl(value) {
+  try {
+    const u = new URL(value)
+    return (
+      u.protocol === 'https:' &&
+      !u.username &&
+      !u.password &&
+      !u.port &&
+      ['cdninstagram.com', 'fbcdn.net'].some((h) =>
+        u.hostname.endsWith(`.${h}`),
+      )
+    )
+  } catch {
+    return false
+  }
+}
+export function bestImage(src, srcset = '', currentSrc = '') {
+  const candidates = srcset
+    .split(',')
+    .map((x) => {
+      const [url, descriptor] = x.trim().split(/\s+/)
+      return { url, size: parseFloat(descriptor) || 0 }
+    })
+    .filter((x) => cdnUrl(x.url))
+    .sort((a, b) => b.size - a.size)
+  return candidates[0]?.url || [src, currentSrc].find(cdnUrl) || null
+}
+export function imageIdentity(url) {
+  const u = new URL(url)
+  return u.pathname
+} // Signed queries can rotate while the file is unchanged.
+export async function walkPost(adapter, expectedUrl) {
+  const expected = postId(expectedUrl),
+    assets = [],
+    seen = new Set()
+  let visitedSlides = 0,
+    reachedEnd = false,
+    reason = ''
+  const check = (s) => {
+    if (postId(s.postUrl) !== expected)
+      throw Error('The tab left the paired post. Capture stopped.')
+    if (s.restriction)
+      throw Error('Instagram shows an access restriction. Capture stopped.')
+    return s
+  }
+  let s = check(await adapter.snapshot())
+  // Begin at slide one, including when the user invoked the helper from a later slide.
+  for (let n = 0; s.hasPrevious; n++) {
+    if (n >= 19)
+      throw Error('Could not reach the first slide within the 20-slide limit.')
+    const signature = s.signature
+    await adapter.previous()
+    await adapter.pause()
+    s = check(await adapter.snapshot())
+    if (s.signature === signature)
+      throw Error(
+        'Previous did not change the slide. Review the post before retrying.',
+      )
+  }
+  for (let slide = 0; slide < 20; slide++) {
+    visitedSlides++
+    if (!s.asset) {
+      reason = 'A slide has no supported CDN image or video cover.'
+      break
+    }
+    if (!cdnUrl(s.asset.url))
+      throw Error('Unsupported image source. Capture stopped.')
+    const identity = imageIdentity(s.asset.url)
+    if (!seen.has(identity)) {
+      seen.add(identity)
+      assets.push({ ...s.asset, slide })
+    }
+    if (!s.hasNext) {
+      reachedEnd = true
+      break
+    }
+    if (slide === 19) {
+      reason = 'The 20-slide limit was reached before the end.'
+      break
+    }
+    const signature = s.signature
+    await adapter.next()
+    await adapter.pause()
+    s = check(await adapter.snapshot())
+    if (s.signature === signature) {
+      reason =
+        'Next did not change the slide. Captured files are retained for review.'
+      break
+    }
+  }
+  if (!assets.length)
+    throw Error(reason || 'No image could be captured from this post.')
+  return { assets, visitedSlides, reachedEnd, reason }
+}

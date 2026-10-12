@@ -103,7 +103,11 @@ export async function captureQueueTick(
           bucket: store.bucket,
           objectKey: key,
           originalUrl: file.originalUrl,
-          role: file.mime.startsWith('video/') ? 'original' : 'preview',
+          role: file.mime.startsWith('video/')
+            ? 'original'
+            : source.metadata.imageSelection === 'rendered-cdn'
+              ? 'source-image'
+              : 'preview',
           mimeType: file.mime,
           byteSize: file.bytes.byteLength,
           sha256: hash,

@@ -2,10 +2,6 @@ import { Pool } from 'pg'
 import { getDb } from '../src/db/client.server'
 import { mediaStore } from '../src/services/media/storage.server'
 import { captureQueueTick } from '../src/services/media/capture-worker.server'
-if (process.env.PREVIEW_ONLY === '1')
-  throw new Error(
-    'Source capture is disabled in the isolated preview. Use the primary capture worktree.',
-  )
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required')
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 })
 const connection = await pool.connect()

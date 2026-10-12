@@ -47,3 +47,5 @@ Planning records intent and decisions; technical references record implemented b
 
 - [Swatch Collections and Capture Metadata](21_SWATCH_COLLECTIONS_AND_CAPTURE_METADATA.md) — separate color reference lifecycle and verified source mapping.
 - [Instagram Video Capture Options](22_INSTAGRAM_VIDEO_CAPTURE_OPTIONS.md) — observed blob player and review-only recording alternatives.
+
+- [Browser Capture and Recording](23_BROWSER_CAPTURE_AND_RECORDING.md) — accepted manual recording, single-post carousel traversal and live local testing.

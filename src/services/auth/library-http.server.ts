@@ -1,3 +1,4 @@
+import { createBrowserPair } from '../media/browser-capture.server'
 import { readCatalogResource } from '../colors/site-catalog.server'
 import { mediaType } from '../../domain/media/files'
 import { catalogMutation, catalogView } from '../colors/catalog-import.server'
@@ -235,6 +236,15 @@ export async function handleLibrary(
       return json(
         await catalogMutation(database, body.action, body.input, digest(token)),
       )
+    if (body.action === 'browser-pair')
+      return json(
+        await createBrowserPair(
+          database,
+          body.input,
+          digest(token),
+          new URL(request.url).origin,
+        ),
+      )
     if (body.action === 'ai-analyze') {
       const input = z
         .object({
@@ -286,15 +296,7 @@ export async function handleLibrary(
           digest(token),
         ),
       )
-    if (
-      process.env.PREVIEW_ONLY === '1' &&
-      typeof body.action === 'string' &&
-      body.action.startsWith('queue-')
-    )
-      return json(
-        { error: 'Source capture is disabled in this isolated preview.' },
-        409,
-      )
+
     if (typeof body.action === 'string' && body.action.startsWith('queue-'))
       return json({
         saved: true,

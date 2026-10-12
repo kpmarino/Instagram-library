@@ -39,3 +39,5 @@ Migrations 0007–0008 add `color_sets`, `color_set_swatches`, optional swatch s
 Migrations 0009–0011 add `catalog_imports` and `catalog_import_tasks`, per-set task uniqueness, source/image policies and independent update timestamps for durable background catalog imports.
 
 Migrations 0012–0013 add separate swatch lifecycle metadata (favorite, pin, workflow, notes, hashtags, alt text and soft deletion) and color-set favorite/pin/removal state. Removing a color set detaches swatches without removing its private media; personal library collection tables remain independent.
+
+Migration 0014 adds `browser_capture_pairs`: hashed primary token, saved-item foreign key, owner actor digest, expiry, atomic usedAt and createdAt. This is a one-post media-upload grant, not an owner session. Existing asset roles now distinguish source-image and recorded-playback without changing their storage/checksum schema.

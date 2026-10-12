@@ -142,6 +142,8 @@ it('archives one post under one item and preserves owner metadata', async () => 
       openGraphTitle: '',
       openGraphDescription: '',
       sourceUrl: 'https://www.instagram.com/artist/p/QUEUE/',
+      imageSelection: 'rendered-cdn',
+      carouselNeedsBrowser: false,
     },
     stopReason: undefined,
     caption: 'Public caption #nails',
@@ -311,6 +313,8 @@ it('retains successful files after storage failure and blocks later source calls
       openGraphTitle: '',
       openGraphDescription: '',
       sourceUrl: 'https://www.instagram.com/p/PARTIAL/',
+      imageSelection: 'open-graph-preview',
+      carouselNeedsBrowser: false,
     },
     caption: '',
     creator: undefined,
@@ -364,4 +368,26 @@ it('maps verified public Reel fields and keeps source wrappers as provenance', (
   expect(post.contentType).toBe('video')
   expect(post.metadata.displayName).toBe('Artist Name')
   expect(post.metadata.publishedDateText).toBe('October 6, 2026')
+})
+
+it('prefers the largest body CDN image over a decorated Open Graph preview', () => {
+  const post = parsePublicPost(
+    html +
+      '<article><img alt="artist profile picture" src="https://scontent.cdninstagram.com/profile.jpg"><img src="https://scontent.cdninstagram.com/small.jpg" srcset="https://scontent.cdninstagram.com/medium.jpg 640w, https://scontent.cdninstagram.com/full.jpg 1440w"><div class=" _9zm2"></div></article>',
+    'https://www.instagram.com/p/QUEUE/',
+  )
+  expect(post.urls).toEqual(['https://scontent.cdninstagram.com/full.jpg'])
+  expect(post.metadata.imageSelection).toBe('rendered-cdn')
+  expect(post.metadata.carouselNeedsBrowser).toBe(true)
+})
+it('queues a single saved post for live testing without capturing its collection', async () => {
+  const x = (await mutateCaptureQueue(database, 'queue-capture', {
+    scope: `item:${itemId}`,
+    cooldownMinutes: 20,
+  })) as { id: string }
+  const members = await db
+    .select()
+    .from(schema.captureJobItems)
+    .where(eq(schema.captureJobItems.jobId, x.id))
+  expect(members.map((x) => x.itemId)).toEqual([itemId])
 })
