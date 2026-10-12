@@ -10,7 +10,7 @@
 
 The helper walks only that post, starting from its first slide, and selects full CDN files at the largest size exposed in its rendered image references. It never captures page screenshots. `_9zm2` is a fallback for Next; source markup changes may require a selector update. Unsupported slides, unchanged navigation and access restrictions stop the walk. Closing the popup stops work. Failure requires explicit retry and a new pairing code; no automatic source retry occurs.
 
-If a video is already playing and its static cover is absent, the helper waits about two minutes for the cover to appear before advancing. Keep the popup open. If playback is paused or needs a click, choose **Stop**, finish playback in Instagram, then reopen the helper and retry. Clicking outside a Chrome/Edge extension popup closes it and stops capture. A cover already present is captured immediately.
+If a video is playing, its static cover is absent, or an unfinished video has no exposed slide controls, the helper waits about one minute for the cover to appear before advancing. Keep the popup open. If playback is paused or needs a click, choose **Stop**, finish playback in Instagram, then reopen the helper and retry. Clicking outside a Chrome/Edge extension popup closes it and stops capture. Next and Go back are checked initially and again after playback stops, even if a cover was already present. One minute is the maximum wait, not a forced delay on ordinary image slides; unresolved playback leaves capture incomplete.
 
 Video slides contribute static covers, not their video originals. The archive remains partial until you review completeness. Older source previews are hidden automatically when full CDN images arrive; their stored bytes and metadata remain recoverable.
 

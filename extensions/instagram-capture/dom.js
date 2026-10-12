@@ -131,9 +131,10 @@
           a.getBoundingClientRect().width * a.getBoundingClientRect().height,
       )
     const image = images[0]
-    const poster = video?.matches?.('video')
-      ? video.getAttribute('poster')
-      : player?.querySelector('video')?.getAttribute('poster')
+    const videoElement = video?.matches?.('video')
+      ? video
+      : player?.querySelector('video')
+    const poster = videoElement?.getAttribute('poster')
     const meta = (key) =>
       document
         .querySelector(`meta[property="${key}"]`)
@@ -149,6 +150,9 @@
       postUrl: location.href,
       restriction,
       videoPresent: !!video,
+      videoPlaying:
+        !!videoElement && !videoElement.paused && !videoElement.ended,
+      videoEnded: videoElement ? !!videoElement.ended : undefined,
       slideKey: (() => {
         const slide = (video || image)?.closest('li')
         return slide && root.contains(slide)

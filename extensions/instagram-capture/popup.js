@@ -103,7 +103,7 @@ $('capture').onclick = async () => {
         previous: () => step('previous'),
         waitingForCover: () => {
           status.textContent =
-            'Waiting up to two minutes for this video’s cover. Keep this popup open while playback finishes. If paused, Stop, finish playback in Instagram, then retry.'
+            'Waiting up to one minute for video playback, its cover and slide controls. Keep this popup open while playback finishes. If paused, Stop, finish playback in Instagram, then retry.'
         },
         pause,
       },

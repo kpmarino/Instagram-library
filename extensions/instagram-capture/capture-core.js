@@ -69,27 +69,37 @@ export async function walkPost(adapter, expectedUrl) {
   }
   async function readSlide() {
     let current = check(await adapter.snapshot())
-    if (current.asset || !current.videoPresent) return current
+    const awaitingPlayback = (s) =>
+      s.videoPlaying === true ||
+      (s.videoPresent && s.videoEnded === false && !s.hasNext && !s.hasPrevious)
+    if (current.asset && !awaitingPlayback(current)) return current
+    if (!current.videoPresent) return current
     const initial = current
+    const deadline = Date.now() + 60000
+    let playbackStopped = false
     adapter.waitingForCover?.()
-    // At most 48 DOM checks spaced 2.5 seconds apart. Never start playback.
-    for (let poll = 0; poll < 48; poll++) {
+    // At most 24 DOM checks spaced 2.5 seconds apart. Never start playback.
+    for (let poll = 0; poll < 24 && Date.now() < deadline; poll++) {
       await adapter.pause()
       current = check(await adapter.snapshot())
+      // Controls may appear only after playback. Their appearance is not a slide change.
       if (
-        current.hasNext !== initial.hasNext ||
-        current.hasPrevious !== initial.hasPrevious ||
-        (initial.slideKey != null &&
-          current.slideKey != null &&
-          current.slideKey !== initial.slideKey)
+        initial.slideKey != null &&
+        current.slideKey != null &&
+        current.slideKey !== initial.slideKey
       )
         throw Error(
           'The slide changed while waiting for its video cover. Capture stopped.',
         )
-      if (current.asset)
+      if (current.asset && !awaitingPlayback(current)) {
+        if (awaitingPlayback(initial) && !playbackStopped) {
+          playbackStopped = true
+          continue // Recheck Next/Go back after the playback transition settles.
+        }
         return { ...current, asset: { ...current.asset, kind: 'video-cover' } }
+      }
     }
-    return { ...current, coverTimedOut: true }
+    return { ...current, coverTimedOut: !current.asset, videoTimedOut: true }
   }
   let s = await readSlide()
   // Begin at slide one, including when the user invoked the helper from a later slide.
@@ -109,7 +119,7 @@ export async function walkPost(adapter, expectedUrl) {
     visitedSlides++
     if (!s.asset) {
       reason = s.coverTimedOut
-        ? 'The video cover did not appear within two minutes. Finish playback in Instagram, then retry capture.'
+        ? 'The video cover did not appear within one minute. Finish playback in Instagram, then retry capture.'
         : 'A slide has no supported CDN image or video cover.'
       break
     }
@@ -119,6 +129,11 @@ export async function walkPost(adapter, expectedUrl) {
     if (!seen.has(identity)) {
       seen.add(identity)
       assets.push({ ...s.asset, slide })
+    }
+    if (s.videoTimedOut) {
+      reason =
+        'Video playback did not finish within one minute. Carousel navigation remains unconfirmed; finish playback and retry.'
+      break
     }
     if (!s.hasNext) {
       reachedEnd = true

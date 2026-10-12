@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Personal Library — Instagram capture",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "User-initiated CDN image capture from one Instagram post into a paired local library.",
   "permissions": ["activeTab", "scripting"],
   "host_permissions": [

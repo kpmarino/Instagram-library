@@ -180,9 +180,9 @@ it('bounds missing-video-cover checks and reports incomplete traversal without m
   const result = await walkPost(adapter, url)
   expect(result.assets).toHaveLength(1)
   expect(result.reachedEnd).toBe(false)
-  expect(result.reason).toContain('within two minutes')
+  expect(result.reason).toContain('within one minute')
   expect(adapter.next).toHaveBeenCalledOnce()
-  expect(adapter.pause).toHaveBeenCalledTimes(49)
+  expect(adapter.pause).toHaveBeenCalledTimes(25)
 })
 
 it('honors stop, post changes, restrictions and slide changes while waiting for a cover', async () => {
@@ -190,7 +190,6 @@ it('honors stop, post changes, restrictions and slide changes while waiting for 
     [{ postUrl: 'https://www.instagram.com/p/OTHER/' }, 'left the paired post'],
     [{ restriction: true }, 'restriction'],
     [{ slideKey: 1 }, 'slide changed'],
-    [{ hasNext: true }, 'slide changed'],
     [null, 'stopped by you'],
   ]) {
     const adapter = driver([{ asset: null, videoPresent: true, slideKey: 0 }])
@@ -223,14 +222,22 @@ it('detects a visible video without an image or labelled player in the actual DO
     parentElement: null,
     getBoundingClientRect: () => box,
   }
+  const controls = []
   const root = {
     parentElement: main,
     getBoundingClientRect: () => box,
     matches: () => false,
-    querySelectorAll: (selector) => (selector === 'video' ? [video] : []),
+    querySelectorAll: (selector) =>
+      selector === 'video'
+        ? [video]
+        : selector === 'button,[role="button"],[aria-label]'
+          ? controls
+          : [],
     querySelector: () => null,
   }
   const video = {
+    paused: false,
+    ended: false,
     parentElement: root,
     getBoundingClientRect: () => box,
     matches: (selector) => selector === 'video',
@@ -264,4 +271,65 @@ it('detects a visible video without an image or labelled player in the actual DO
   expect(snapshot.videoPresent).toBe(true)
   expect(snapshot.image).toBeNull()
   expect(snapshot.postUrl).toBe(url)
+  expect(snapshot.videoPlaying).toBe(true)
+  expect(snapshot.hasNext).toBe(false)
+  const control = (name) => ({
+    getBoundingClientRect: () => box,
+    getAttribute: (key) => (key === 'aria-label' ? name : null),
+    closest() {
+      return this
+    },
+    click: vi.fn(),
+  })
+  controls.push(control('Next'), control('Go back'))
+  video.paused = true
+  video.ended = true
+  const ended = page.personalLibraryCapture.snapshot()
+  expect(ended.videoPlaying).toBe(false)
+  expect(ended.videoEnded).toBe(true)
+  expect(ended.hasNext).toBe(true)
+  expect(ended.hasPrevious).toBe(true)
+  page.personalLibraryCapture.step('next')
+  expect(controls[0].click).toHaveBeenCalledOnce()
+  page.personalLibraryCapture.step('previous')
+  expect(controls[1].click).toHaveBeenCalledOnce()
+})
+
+it('rechecks navigation after video playback stops even when a cover was already exposed', async () => {
+  const adapter = driver([image(1), image(2), image(3)])
+  const original = adapter.snapshot
+  let videoReads = 0
+  adapter.snapshot = vi.fn(async () => {
+    const s = await original()
+    if (!adapter.next.mock.calls.length) {
+      videoReads++
+      return {
+        ...s,
+        videoPresent: true,
+        videoPlaying: videoReads < 3,
+        videoEnded: videoReads >= 3,
+        hasNext: videoReads >= 4,
+      }
+    }
+    return s
+  })
+  const result = await walkPost(adapter, url)
+  expect(videoReads).toBe(4)
+  expect(result.assets.map((x) => x.slide)).toEqual([0, 1, 2])
+  expect(result.reachedEnd).toBe(true)
+  expect(adapter.next).toHaveBeenCalledTimes(2)
+})
+
+it('does not declare a playing or paused unfinished video complete at the one-minute limit', async () => {
+  for (const videoPlaying of [true, false]) {
+    const adapter = driver([
+      { ...image(1), videoPresent: true, videoPlaying, videoEnded: false },
+    ])
+    const result = await walkPost(adapter, url)
+    expect(result.reachedEnd).toBe(false)
+    expect(result.reason).toContain('within one minute')
+    expect(result.assets).toHaveLength(1)
+    expect(adapter.pause).toHaveBeenCalledTimes(24)
+    expect(adapter.next).not.toHaveBeenCalled()
+  }
 })
