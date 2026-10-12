@@ -1,3 +1,4 @@
+import { capturePauseInput } from '../../domain/settings/capture'
 import {
   readCatalogResource,
   parseSiteCatalog,
@@ -171,22 +172,44 @@ export async function workspaceMutation(
   if (action === 'settings-save') {
     const input = z
       .object({
+        capturePauseMinutes: capturePauseInput.optional(),
         ownerName: z.string().trim().min(1).max(80).optional(),
         preferences: preferencesInput.optional(),
         ai: aiPolicyInput.optional(),
       })
       .strict()
       .parse(raw)
-    if (!input.preferences && !input.ai && !input.ownerName)
+    if (
+      !input.preferences &&
+      !input.ai &&
+      !input.ownerName &&
+      input.capturePauseMinutes === undefined
+    )
       throw new LibraryInputError('Choose settings to update.')
     if (input.ai?.enabled)
       throw new LibraryInputError(
         'Configure and verify a server-side provider adapter before enabling external AI.',
       )
+    const { capturePauseMinutes, ...fields } = input
+    const preferences =
+      capturePauseMinutes === undefined
+        ? fields.preferences
+        : { ...fields.preferences, capturePauseMinutes }
+    const patch = { ...fields, ...(preferences ? { preferences } : {}) }
     await db
       .insert(appSettings)
-      .values({ id: 1, ...input })
-      .onConflictDoUpdate({ target: appSettings.id, set: input })
+      .values({ id: 1, ...patch })
+      .onConflictDoUpdate({
+        target: appSettings.id,
+        set: {
+          ...patch,
+          ...(capturePauseMinutes === undefined || fields.preferences
+            ? {}
+            : {
+                preferences: sql`coalesce(${appSettings.preferences}, '{}'::jsonb) || ${JSON.stringify({ capturePauseMinutes })}::jsonb`,
+              }),
+        },
+      })
     await audit(db, 'settings_updated', actor)
     return { saved: true }
   }

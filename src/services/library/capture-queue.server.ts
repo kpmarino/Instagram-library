@@ -1,6 +1,9 @@
+import { capturePauseInput } from '../../domain/settings/capture'
+import { preferencesInput } from '../../domain/settings/preferences'
 import { and, asc, eq, ne, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import {
+  appSettings,
   captureJobs,
   captureJobItems,
   captureQueue,
@@ -19,10 +22,14 @@ export const queueInput = z
       z.uuid(),
       z.templateLiteral(['item:', z.uuid()]),
     ]),
-    cooldownMinutes: z.number().int().min(10).max(30),
+    cooldownMinutes: capturePauseInput.optional(),
   })
   .strict()
 export async function readCaptureQueue(db: Db) {
+  const [settings] = await db.select().from(appSettings)
+  const cooldownMinutes = preferencesInput.parse(
+    settings?.preferences ?? {},
+  ).capturePauseMinutes
   const [control] = await db.select().from(captureQueue)
   const jobs = await db
     .select({
@@ -61,6 +68,7 @@ export async function readCaptureQueue(db: Db) {
     )
     .limit(1)
   return {
+    cooldownMinutes,
     control: control ?? {
       paused: 0,
       stopReason: null,
@@ -133,7 +141,12 @@ export async function mutateCaptureQueue(
       return
     }
     if (action === 'queue-capture') {
-      const { scope, cooldownMinutes } = queueInput.parse(raw)
+      const input = queueInput.parse(raw)
+      const scope = input.scope
+      const [settings] = await tx.select().from(appSettings)
+      const cooldownMinutes =
+        input.cooldownMinutes ??
+        preferencesInput.parse(settings?.preferences ?? {}).capturePauseMinutes
       const [existing] = await tx
         .select()
         .from(captureJobs)

@@ -1,3 +1,4 @@
+import { CapturePauseField } from './capture-pause-field'
 import { AdminOverview } from './admin-overview'
 import { useEffect, useState, useRef } from 'react'
 import { Link, useSearch } from '@tanstack/react-router'
@@ -105,6 +106,7 @@ export function SettingsPage() {
   const sections = [
     { id: 'appearance', label: 'Appearance' },
     { id: 'accessibility', label: 'Accessibility' },
+    { id: 'capture', label: 'Media capture' },
     { id: 'colors', label: 'Colors & sets' },
     { id: 'account', label: 'Account' },
     { id: 'admin', label: 'Administration' },
@@ -174,6 +176,13 @@ export function SettingsPage() {
               </CardHeader>
               <CardContent>
                 <FieldGroup>
+                  {section === 'capture' && (
+                    <CapturePauseField
+                      value={p.capturePauseMinutes}
+                      onChange={(value) => set('capturePauseMinutes', value)}
+                      disabled={busy || !authenticated}
+                    />
+                  )}
                   {section === 'account' && (
                     <>
                       <Field>

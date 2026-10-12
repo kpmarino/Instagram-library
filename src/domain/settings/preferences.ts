@@ -1,7 +1,9 @@
 import { z } from 'zod'
+import { capturePauseInput, defaultCapturePause } from './capture'
 import { contrast } from '../colors/color'
 export const preferencesInput = z
   .object({
+    capturePauseMinutes: capturePauseInput.default(defaultCapturePause),
     mode: z.enum(['light', 'dark', 'system']).default('system'),
     palette: z.enum(['sage', 'sand', 'slate']).default('sage'),
     accent: z

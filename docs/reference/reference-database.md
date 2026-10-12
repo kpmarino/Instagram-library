@@ -47,3 +47,7 @@ Migration 0014 adds `browser_capture_pairs`: hashed primary token, saved-item fo
 Migration 0015 adds nullable `archived_assets.disabled_at` and `disabled_reason`. Active files have no disabling timestamp; hidden and archived states retain all bytes, attribution and owner metadata. Reasons distinguish `owner-disabled`, `owner-archived`, `superseded-preview` and the active restoration marker `owner-restored`. No storage object is deleted.
 
 The migration backfills superseded image previews only when the item already has an active source-image. Legacy public Instagram original-role images also qualify when their CDN URL, public-capture provenance and creation time identify them as older previews. Local uploads and videos are excluded. The capture services apply the same rule on later ingestion, preserving explicit owner visibility decisions.
+
+## Custom Capture Pauses
+
+Migration 0016 expands `capture_cooldown_valid` from 10–30 to 10–1,440 whole minutes. The saved default resides in `app_settings.preferences.capturePauseMinutes` (20 when absent). New jobs snapshot that value; existing job values and eligible timestamps are retained.

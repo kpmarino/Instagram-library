@@ -184,7 +184,7 @@ export const captureJobs = pgTable(
     ),
     check(
       'capture_cooldown_valid',
-      sql`${t.cooldownMinutes} BETWEEN 10 AND 30`,
+      sql`${t.cooldownMinutes} BETWEEN 10 AND 1440`,
     ),
     uniqueIndex('capture_single_active')
       .on(sql`(1)`)

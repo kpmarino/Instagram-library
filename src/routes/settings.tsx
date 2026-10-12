@@ -3,6 +3,7 @@ import { SettingsPage } from '../components/library/settings-panel'
 const sections = [
   'appearance',
   'accessibility',
+  'capture',
   'colors',
   'account',
   'admin',

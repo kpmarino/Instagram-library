@@ -12,7 +12,7 @@ Migration 0002 adds `capture_queue`, `capture_jobs` and `capture_job_items`. Job
 
 The singleton control row stores pause state, stop reason and next eligible collection/post timestamps. Job states are queued, active, completed and cancelled. Per-post states are queued, awaiting_capture, captured and skipped. Awaiting capture is the worker's durable in-flight claim; an explicit resume retries that post with checksum deduplication.
 
-Posts have a minimum one-minute gap after completion. Collection gaps are selectable from 10–30 minutes; the UI offers 10, 20 (default) and 30. The gap starts when the current collection finishes or its active job is cancelled, rather than when it was queued. Restarting the worker preserves timestamps and progress.
+Posts have a minimum one-minute gap after completion. Settings → Media capture and the queue control share a persisted collection pause. Presets are 10, 20 (default) and 30 minutes; custom values accept whole minutes from 10 through 1,440. Changes apply to newly queued jobs, including single-post previews; existing jobs and cooldown timestamps are unchanged. The gap starts when the current collection finishes or its active job is cancelled, rather than when it was queued. Restarting the worker preserves timestamps and progress.
 
 A process-lifetime PostgreSQL advisory lock permits one worker. Source/storage capture shares a transaction advisory lock with manual uploads, so another upload cannot overlap a source operation. The worker polls only the local database every ten seconds while idle. A running operation may finish after Pause. Access denial, rate limits, login requirements, challenges, source validation or storage failure pause the entire queue. No automatic source retry occurs; Resume is an explicit owner action after review. Successful assets from a partial source/storage failure remain usable.
 
@@ -20,14 +20,14 @@ A process-lifetime PostgreSQL advisory lock permits one worker. Source/storage c
 
 Authenticated `GET /api/library?view=queue` returns control, up to 100 jobs (pending first), the current post, server time and mode `unattended-public`. Mutating JSON `POST /api/library` actions require the same Origin and existing 32 KiB body limit:
 
-| Action                        | Payload                                                              |
-| ----------------------------- | -------------------------------------------------------------------- |
-| `queue-capture`               | `input: {scope: "all" or "unfiled" or UUID, cooldownMinutes: 10–30}` |
-| `queue-pause`, `queue-resume` | No input                                                             |
-| `queue-cancel`                | `input: {id}`                                                        |
-| `queue-next`                  | No input; advances only when eligible                                |
-| `queue-finish-post`           | `input: {jobId, itemId, outcome: "captured" or "skipped"}`           |
-| `queue-block`                 | `input: {reason, detail?}`; bounded supported stop reason            |
+| Action                        | Payload                                                                  |
+| ----------------------------- | ------------------------------------------------------------------------ |
+| `queue-capture`               | `input: {scope: "all" or "unfiled" or UUID, cooldownMinutes?: 10–1,440}` |
+| `queue-pause`, `queue-resume` | No input                                                                 |
+| `queue-cancel`                | `input: {id}`                                                            |
+| `queue-next`                  | No input; advances only when eligible                                    |
+| `queue-finish-post`           | `input: {jobId, itemId, outcome: "captured" or "skipped"}`               |
+| `queue-block`                 | `input: {reason, detail?}`; bounded supported stop reason                |
 
 The UI queues, pauses, resumes and cancels. The worker claims/finishes posts. A captured outcome requires stored media. Queue controls serialize under a transaction advisory lock.
 
@@ -47,3 +47,7 @@ npm run capture:worker
 The worker must remain running and the computer awake. This is a local process, with no operating-system service or cloud deployment configured. It uses the existing server-only database/S3 environment variables. An empty queue causes no Instagram requests.
 
 Each operation has a two-minute source/storage deadline. HTML is bounded to 3 MiB; media to 64 MiB per file and 128 MiB total. At most 20 archived assets belong to an item. SHA-256 deduplicates bytes; private S3 keys are deterministic. Database/storage failure can leave unreferenced objects, as described in [Media Capture](reference-media-capture.md). Owner titles, notes, save dates and memberships survive capture; existing creator/caption are preserved. Object cleanup remains deferred.
+
+## Saved Pause Preference
+
+`app_settings.preferences.capturePauseMinutes` stores the default in existing JSONB. Migration 0016 expands the job cooldown constraint to 10–1,440 minutes without changing existing jobs. Queue reads return `cooldownMinutes`, and queue creation snapshots the saved preference if no explicit override is supplied. `settings-save` accepts `capturePauseMinutes` alone to atomically merge that field without resetting theme, accessibility or AI settings. The Settings page saves this preference with its normal Save settings action; the queue control uses Save pause. These settings never start source capture.

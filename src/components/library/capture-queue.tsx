@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { Button } from '@/components/ui/button'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { CapturePauseField } from './capture-pause-field'
+import { capturePauseInput } from '@/domain/settings/capture'
 import {
   Card,
   CardHeader,
@@ -10,6 +11,7 @@ import {
 } from '@/components/ui/card'
 import { libraryRequest, ApiError } from './api'
 type QueueState = {
+  cooldownMinutes: number
   control: {
     paused: number
     stopReason: string | null
@@ -38,7 +40,8 @@ export function CaptureQueue({
   onCaptured: () => void
 }) {
   const [queue, setQueue] = useState<QueueState | null>(null)
-  const [minutes, setMinutes] = useState('20')
+  const [minutes, setMinutes] = useState(20)
+  const dirty = useRef(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [revision, setRevision] = useState(0)
@@ -56,6 +59,7 @@ export function CaptureQueue({
         )
         if (controller.signal.aborted) return
         setQueue(result)
+        if (!dirty.current) setMinutes(result.cooldownMinutes)
         setClock(Date.now())
         const progress = result.jobs.map((j) => `${j.id}:${j.done}`).join('|')
         if (previousProgress && previousProgress !== progress) onCaptured()
@@ -78,6 +82,10 @@ export function CaptureQueue({
     setError('')
     try {
       await libraryRequest('', { action, input })
+      if (action === 'settings-save') {
+        dirty.current = false
+        window.dispatchEvent(new Event('library-settings-saved'))
+      }
       setRevision((r) => r + 1)
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) onExpired()
@@ -109,30 +117,37 @@ export function CaptureQueue({
       <CardContent className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-3">
           <Button
-            disabled={busy || !queue}
+            disabled={busy || !queue || dirty.current}
             onClick={() =>
               mutate('queue-capture', {
                 scope,
-                cooldownMinutes: Number(minutes),
               })
             }
           >
             Start capture
           </Button>
           <span className="text-sm">{name}</span>
-          <NativeSelect
-            aria-label="Pause between collections"
-            value={minutes}
-            disabled={busy}
-            onChange={(e) => setMinutes(e.target.value)}
-          >
-            {['10', '20', '30'].map((value) => (
-              <NativeSelectOption key={value} value={value}>
-                {value}-minute collection pause
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
         </div>
+        <CapturePauseField
+          value={minutes}
+          disabled={busy || !queue}
+          onChange={(value) => {
+            dirty.current = true
+            setMinutes(value)
+          }}
+        />
+        {dirty.current && (
+          <Button
+            variant="outline"
+            className="self-start"
+            disabled={busy || !capturePauseInput.safeParse(minutes).success}
+            onClick={async () => {
+              await mutate('settings-save', { capturePauseMinutes: minutes })
+            }}
+          >
+            Save pause
+          </Button>
+        )}
         <p className="text-sm text-muted-foreground">
           New links are saved immediately. Start capture queues the selected
           collection. Posts have a one-minute minimum pause; collection pauses

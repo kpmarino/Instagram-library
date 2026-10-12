@@ -391,3 +391,82 @@ it('queues a single saved post for live testing without capturing its collection
     .where(eq(schema.captureJobItems.jobId, x.id))
   expect(members.map((x) => x.itemId)).toEqual([itemId])
 })
+
+it('persists a custom pause without resetting appearance and snapshots it for new jobs', async () => {
+  const { workspaceMutation } =
+    await import('../src/services/workspace/workspace.server')
+  const { queueInput } =
+    await import('../src/services/library/capture-queue.server')
+  await workspaceMutation(
+    database,
+    'settings-save',
+    { preferences: { palette: 'sand', mode: 'dark' } },
+    'owner',
+  )
+  const oldJobs = (await readCaptureQueue(database)).jobs.map((x) => [
+    x.id,
+    x.cooldownMinutes,
+  ])
+  await workspaceMutation(
+    database,
+    'settings-save',
+    { capturePauseMinutes: 57 },
+    'owner',
+  )
+  const [settings] = await db.select().from(schema.appSettings)
+  expect(settings.preferences).toMatchObject({
+    palette: 'sand',
+    mode: 'dark',
+    capturePauseMinutes: 57,
+  })
+  expect((await readCaptureQueue(database)).cooldownMinutes).toBe(57)
+  expect(
+    (await readCaptureQueue(database)).jobs.map((x) => [
+      x.id,
+      x.cooldownMinutes,
+    ]),
+  ).toEqual(oldJobs)
+  const collection = await createCollection(database, {
+    name: 'Custom pause test',
+  })
+  await db
+    .insert(schema.itemCollections)
+    .values({ itemId, collectionId: collection.id })
+  const job = await mutateCaptureQueue(
+    database,
+    'queue-capture',
+    { scope: collection.id },
+    t,
+  )
+  const [saved] = await db
+    .select()
+    .from(schema.captureJobs)
+    .where(eq(schema.captureJobs.id, (job as { id: string }).id))
+  expect(saved.cooldownMinutes).toBe(57)
+  await workspaceMutation(
+    database,
+    'settings-save',
+    { capturePauseMinutes: 120 },
+    'owner',
+  )
+  expect(
+    (await readCaptureQueue(database)).jobs.find((x) => x.id === saved.id)
+      ?.cooldownMinutes,
+  ).toBe(57)
+  for (const value of [9, 1441, 10.5]) {
+    expect(
+      queueInput.safeParse({ scope: 'all', cooldownMinutes: value }).success,
+    ).toBe(false)
+    await expect(
+      workspaceMutation(
+        database,
+        'settings-save',
+        { capturePauseMinutes: value },
+        'owner',
+      ),
+    ).rejects.toThrow()
+  }
+  expect(
+    queueInput.safeParse({ scope: 'all', cooldownMinutes: 1440 }).success,
+  ).toBe(true)
+})
