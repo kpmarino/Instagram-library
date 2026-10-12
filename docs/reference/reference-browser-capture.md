@@ -16,6 +16,8 @@ CDN files receive source-image role and originalUrl, and are preferred over earl
 
 The helper is sourced in `extensions/instagram-capture/`. `npm run browser:package` creates ignored `public/browser-helper.zip`; production prebuild packages it automatically. The helper uses activeTab/scripting and specific CDN/loopback host permissions, without persistent Instagram page or cookie access. It downloads raw CDN bytes, without cropping/resizing or screenshot overlays, using the largest exposed image reference. No account credentials, network manifests or private application state are inspected.
 
+When the active video player has no supported image or poster yet, carousel capture checks the rendered DOM every 2.5 seconds for at most 48 checks (about two minutes), before advancing. A newly exposed CDN image is retained as a video cover, even if the video element has disappeared after playback. It never starts playback. Available covers are captured immediately. Stop, a changed post/identified slide, and access restrictions abort the wait; a timeout leaves traversal incomplete and prevents forced attachment.
+
 Chrome/Edge installation and real-tab recording permission remain user-operated. The in-app browser cannot load this extension and may not support display capture. See the [capture guide](../how-to/how-to-capture-instagram-in-browser.md).
 
 ## Capture Management

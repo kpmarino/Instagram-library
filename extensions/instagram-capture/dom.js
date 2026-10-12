@@ -17,9 +17,9 @@
   function context() {
     const candidates = [...document.querySelectorAll('article')].filter(visible)
     if (candidates.length === 1) return candidates[0]
-    const player =
-      document.querySelector('main [aria-label="Video player"]') ||
-      document.querySelector('[aria-label="Video player"]')
+    const player = [
+      ...document.querySelectorAll('[aria-label="Video player"],video'),
+    ].find(visible)
     const main = document.querySelector('main')
     if (!main) throw Error('Post media container is unavailable.')
     const media = [...main.querySelectorAll('img')]
@@ -121,7 +121,7 @@
       [...root.querySelectorAll('video')].find((el) => active(el, root))
     const target = player || root
     const images = [...target.querySelectorAll('img')]
-      .filter((el) => (video ? true : active(el, root)))
+      .filter((el) => (player ? true : active(el, root)))
       .filter(
         (el) => el.naturalWidth > 180 || el.getBoundingClientRect().width > 180,
       )
@@ -148,6 +148,13 @@
     return {
       postUrl: location.href,
       restriction,
+      videoPresent: !!video,
+      slideKey: (() => {
+        const slide = (video || image)?.closest('li')
+        return slide && root.contains(slide)
+          ? [...root.querySelectorAll('li')].indexOf(slide)
+          : null
+      })(),
       hasNext: !!navigation(root, 'next'),
       hasPrevious: !!navigation(root, 'previous'),
       image: image

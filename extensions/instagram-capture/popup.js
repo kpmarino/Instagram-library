@@ -101,6 +101,10 @@ $('capture').onclick = async () => {
         snapshot,
         next: () => step('next'),
         previous: () => step('previous'),
+        waitingForCover: () => {
+          status.textContent =
+            'Waiting up to two minutes for this video’s cover. Keep this popup open while playback finishes. If paused, Stop, finish playback in Instagram, then retry.'
+        },
         pause,
       },
       pair.postUrl,

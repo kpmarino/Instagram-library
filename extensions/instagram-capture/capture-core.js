@@ -67,7 +67,31 @@ export async function walkPost(adapter, expectedUrl) {
       throw Error('Instagram shows an access restriction. Capture stopped.')
     return s
   }
-  let s = check(await adapter.snapshot())
+  async function readSlide() {
+    let current = check(await adapter.snapshot())
+    if (current.asset || !current.videoPresent) return current
+    const initial = current
+    adapter.waitingForCover?.()
+    // At most 48 DOM checks spaced 2.5 seconds apart. Never start playback.
+    for (let poll = 0; poll < 48; poll++) {
+      await adapter.pause()
+      current = check(await adapter.snapshot())
+      if (
+        current.hasNext !== initial.hasNext ||
+        current.hasPrevious !== initial.hasPrevious ||
+        (initial.slideKey != null &&
+          current.slideKey != null &&
+          current.slideKey !== initial.slideKey)
+      )
+        throw Error(
+          'The slide changed while waiting for its video cover. Capture stopped.',
+        )
+      if (current.asset)
+        return { ...current, asset: { ...current.asset, kind: 'video-cover' } }
+    }
+    return { ...current, coverTimedOut: true }
+  }
+  let s = await readSlide()
   // Begin at slide one, including when the user invoked the helper from a later slide.
   for (let n = 0; s.hasPrevious; n++) {
     if (n >= 19)
@@ -75,7 +99,7 @@ export async function walkPost(adapter, expectedUrl) {
     const signature = s.signature
     await adapter.previous()
     await adapter.pause()
-    s = check(await adapter.snapshot())
+    s = await readSlide()
     if (s.signature === signature)
       throw Error(
         'Previous did not change the slide. Review the post before retrying.',
@@ -84,7 +108,9 @@ export async function walkPost(adapter, expectedUrl) {
   for (let slide = 0; slide < 20; slide++) {
     visitedSlides++
     if (!s.asset) {
-      reason = 'A slide has no supported CDN image or video cover.'
+      reason = s.coverTimedOut
+        ? 'The video cover did not appear within two minutes. Finish playback in Instagram, then retry capture.'
+        : 'A slide has no supported CDN image or video cover.'
       break
     }
     if (!uncroppedCdnUrl(s.asset.url))
@@ -105,7 +131,7 @@ export async function walkPost(adapter, expectedUrl) {
     const signature = s.signature
     await adapter.next()
     await adapter.pause()
-    s = check(await adapter.snapshot())
+    s = await readSlide()
     if (s.signature === signature) {
       reason =
         'Next did not change the slide. Captured files are retained for review.'

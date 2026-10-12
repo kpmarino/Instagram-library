@@ -1,4 +1,6 @@
 import { it, expect, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
 import {
   postId,
   bestImage,
@@ -128,4 +130,138 @@ it('chooses uncropped references without modifying signed parameters and rejects
   await expect(
     walkPost(driver([{ asset: { url: crop, kind: 'image' } }]), url),
   ).rejects.toThrow('cropped')
+})
+
+it('waits for a delayed video cover before advancing and captures its unchanged CDN URL', async () => {
+  const adapter = driver([image(1), image(2)])
+  const original = adapter.snapshot
+  let reads = 0
+  adapter.waitingForCover = vi.fn()
+  adapter.snapshot = vi.fn(async () => {
+    const s = await original()
+    if (adapter.next.mock.calls.length === 0) {
+      reads++
+      if (reads < 4) return { ...s, videoPresent: true, asset: null }
+      return { ...s, asset: { ...s.asset, kind: 'image' } }
+    }
+    return s
+  })
+  const result = await walkPost(adapter, url)
+  expect(reads).toBe(4)
+  expect(result.assets[0]).toEqual({
+    ...image(1).asset,
+    kind: 'video-cover',
+    slide: 0,
+  })
+  expect(result.assets).toHaveLength(2)
+  expect(result.reachedEnd).toBe(true)
+  expect(adapter.waitingForCover).toHaveBeenCalledOnce()
+  expect(adapter.pause).toHaveBeenCalledTimes(4)
+  expect(adapter.next).toHaveBeenCalledOnce()
+})
+
+it('does not wait for video covers already exposed or ordinary missing images', async () => {
+  const adapter = driver([{ ...image(1), videoPresent: true }])
+  adapter.waitingForCover = vi.fn()
+  await walkPost(adapter, url)
+  expect(adapter.pause).not.toHaveBeenCalled()
+  expect(adapter.waitingForCover).not.toHaveBeenCalled()
+  await expect(walkPost(driver([{ asset: null }]), url)).rejects.toThrow(
+    'no supported CDN',
+  )
+})
+
+it('bounds missing-video-cover checks and reports incomplete traversal without moving past the video', async () => {
+  const adapter = driver([
+    image(1),
+    { asset: null, videoPresent: true },
+    image(3),
+  ])
+  const result = await walkPost(adapter, url)
+  expect(result.assets).toHaveLength(1)
+  expect(result.reachedEnd).toBe(false)
+  expect(result.reason).toContain('within two minutes')
+  expect(adapter.next).toHaveBeenCalledOnce()
+  expect(adapter.pause).toHaveBeenCalledTimes(49)
+})
+
+it('honors stop, post changes, restrictions and slide changes while waiting for a cover', async () => {
+  for (const [change, message] of [
+    [{ postUrl: 'https://www.instagram.com/p/OTHER/' }, 'left the paired post'],
+    [{ restriction: true }, 'restriction'],
+    [{ slideKey: 1 }, 'slide changed'],
+    [{ hasNext: true }, 'slide changed'],
+    [null, 'stopped by you'],
+  ]) {
+    const adapter = driver([{ asset: null, videoPresent: true, slideKey: 0 }])
+    const original = adapter.snapshot
+    let reads = 0
+    adapter.snapshot = vi.fn(async () => {
+      const s = await original()
+      if (++reads === 1) return s
+      if (!change) throw Error('Capture stopped by you.')
+      return { ...s, ...change }
+    })
+    await expect(walkPost(adapter, url)).rejects.toThrow(message)
+    expect(adapter.next).not.toHaveBeenCalled()
+    expect(adapter.snapshot).toHaveBeenCalledTimes(2)
+  }
+})
+
+it('detects a visible video without an image or labelled player in the actual DOM helper', () => {
+  const box = {
+    left: 0,
+    top: 0,
+    right: 400,
+    bottom: 500,
+    width: 400,
+    height: 500,
+  }
+  const main = {
+    querySelectorAll: () => [],
+    innerText: '',
+    parentElement: null,
+    getBoundingClientRect: () => box,
+  }
+  const root = {
+    parentElement: main,
+    getBoundingClientRect: () => box,
+    matches: () => false,
+    querySelectorAll: (selector) => (selector === 'video' ? [video] : []),
+    querySelector: () => null,
+  }
+  const video = {
+    parentElement: root,
+    getBoundingClientRect: () => box,
+    matches: (selector) => selector === 'video',
+    getAttribute: () => null,
+    closest: () => null,
+  }
+  const page = {
+    location: { href: url },
+    innerWidth: 1000,
+    innerHeight: 1000,
+    getComputedStyle: () => ({
+      display: 'block',
+      visibility: 'visible',
+      overflowX: 'visible',
+      overflowY: 'visible',
+    }),
+    document: {
+      querySelector: (selector) => (selector === 'main' ? main : null),
+      querySelectorAll: (selector) =>
+        selector === '[aria-label="Video player"],video' ? [video] : [],
+    },
+  }
+  runInNewContext(
+    readFileSync(
+      new URL('../extensions/instagram-capture/dom.js', import.meta.url),
+      'utf8',
+    ),
+    page,
+  )
+  const snapshot = page.personalLibraryCapture.snapshot()
+  expect(snapshot.videoPresent).toBe(true)
+  expect(snapshot.image).toBeNull()
+  expect(snapshot.postUrl).toBe(url)
 })
