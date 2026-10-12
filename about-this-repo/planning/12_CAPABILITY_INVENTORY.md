@@ -86,3 +86,5 @@ Individual and selected-item public-preview refresh are implemented through the 
 Library sorting supports author/title A–Z and Z–A, saved newest/oldest, and updated newest/oldest. Sorting is server-side before pagination with pins first. Updated times include metadata, capture asset and membership changes from migration 0017 onward.
 
 Full-image refresh now uses a manual browser-helper flow for individual or selected posts, with fresh no-cache CDN requests, completed-carousel checks, known crop rejection and forced rewriting of identical stored files. The public-preview queue is separately labelled and is not full refresh.
+
+Direct static refresh was restored after the helper-only regression: Refresh capture queues images and video covers without an extension and forces existing byte-identical objects to be rewritten. A separately named optional helper action handles carousel slides absent from public HTML.

@@ -99,6 +99,7 @@ export function PhotoCard({
   onMove,
   onEdit,
   onRefreshCapture,
+  onBrowserCapture,
   refreshBusy,
   selected,
   onSelect,
@@ -109,6 +110,7 @@ export function PhotoCard({
   onHashtag?: (tag: string, mode: 'exact' | 'similar') => void
   onDetails: () => void
   onMove: () => void
+  onBrowserCapture?: () => void
   onRefreshCapture?: () => void
   refreshBusy?: boolean
   onEdit: () => void
@@ -245,7 +247,7 @@ export function PhotoCard({
             >
               <MoreHorizontal />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-44">
+            <DropdownMenuContent align="end" className="w-64">
               <DropdownMenuGroup>
                 <DropdownMenuItem onClick={onDetails}>
                   <Eye />
@@ -257,6 +259,11 @@ export function PhotoCard({
                     onClick={onRefreshCapture}
                   >
                     Refresh capture
+                  </DropdownMenuItem>
+                )}
+                {onBrowserCapture && (
+                  <DropdownMenuItem onClick={onBrowserCapture}>
+                    Capture full carousel with helper
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuItem onClick={onEdit}>

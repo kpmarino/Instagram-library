@@ -541,3 +541,98 @@ it('refreshes only selected posts, including complete posts, without resetting m
     ),
   ).rejects.toThrow()
 })
+
+it('forces queued static refresh to rewrite existing CDN bytes without an extension', async () => {
+  const { createHash } = await import('node:crypto')
+  await db.delete(schema.captureJobs)
+  await db.update(schema.captureQueue).set({
+    paused: 0,
+    stopReason: null,
+    nextPostAt: null,
+    nextCollectionAt: null,
+  })
+  const [item] = await db
+    .insert(schema.savedItems)
+    .values({
+      source: 'instagram',
+      originalUrl: 'https://www.instagram.com/artist/reel/STATICREFRESH/',
+      canonicalUrl: 'https://www.instagram.com/artist/reel/STATICREFRESH/',
+      title: 'Owner title',
+      notes: 'Owner notes',
+      archiveStatus: 'archived',
+    })
+    .returning()
+  const bytes = Buffer.from('unchanged-static-cover')
+  const [asset] = await db
+    .insert(schema.archivedAssets)
+    .values({
+      itemId: item.id,
+      bucket: 'test',
+      objectKey: 'existing-full-cover',
+      role: 'source-image',
+      mimeType: 'image/jpeg',
+      byteSize: bytes.length,
+      sha256: createHash('sha256').update(bytes).digest('hex'),
+      altText: 'Keep alt text',
+      workflow: 'used',
+    })
+    .returning()
+  await mutateCaptureQueue(
+    database,
+    'queue-capture',
+    { ids: [item.id], refresh: true },
+    new Date(),
+  )
+  expect((await readCaptureQueue(database)).jobs[0].forceRefresh).toBe(true)
+  const store = { bucket: 'test', put: vi.fn(), remove: vi.fn(), get: vi.fn() }
+  const download = vi.fn(async () => ({
+    sourceId: 'STATICREFRESH',
+    title: 'Source title',
+    contentType: 'video',
+    caption: 'Source caption',
+    creator: 'artist',
+    metadata: {
+      displayName: undefined,
+      publishedDateText: undefined,
+      openGraphTitle: '',
+      openGraphDescription: '',
+      sourceUrl: item.canonicalUrl,
+      imageSelection: 'rendered-cdn',
+      carouselNeedsBrowser: false,
+    },
+    urls: [],
+    stopReason: undefined,
+    files: [
+      {
+        bytes,
+        mime: 'image/jpeg',
+        originalUrl: 'https://scontent.cdninstagram.com/full-cover.jpg',
+      },
+    ],
+  }))
+  expect(await captureQueueTick(database, store, download)).toBe('captured')
+  expect(store.put).toHaveBeenCalledTimes(1)
+  expect(store.put.mock.calls[0].slice(0, 3)).toEqual([
+    asset.objectKey,
+    bytes,
+    'image/jpeg',
+  ])
+  const [updated] = await db
+    .select()
+    .from(schema.archivedAssets)
+    .where(eq(schema.archivedAssets.id, asset.id))
+  expect(updated).toMatchObject({
+    id: asset.id,
+    altText: 'Keep alt text',
+    workflow: 'used',
+  })
+  const [updatedItem] = await db
+    .select()
+    .from(schema.savedItems)
+    .where(eq(schema.savedItems.id, item.id))
+  expect(updatedItem).toMatchObject({
+    title: 'Owner title',
+    notes: 'Owner notes',
+    contentType: 'video',
+  })
+})

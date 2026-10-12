@@ -24,7 +24,7 @@ Recordings are re-encoded playback with explicit provenance; controls and audio 
 
 ## Test Public Preview Capture
 
-The worktree preview on port 3001 now accepts live capture. In a saved post, choose **Refresh public preview only** to queue only that item. The main library queue shows pause/cooldown/progress state; its worker must be running:
+The worktree preview on port 3001 now accepts live capture. In a saved post, choose **Refresh capture (static images)** to queue only that item. The main library queue shows pause/cooldown/progress state; its worker must be running:
 
 ```bash
 npm run db:migrate
@@ -38,11 +38,11 @@ One job at a time, post pacing and collection cooldown remain enforced. Public s
 
 ## Refresh One or Several Posts
 
-Use an item’s three-dot menu → **Refresh capture**, or select items and choose **Refresh capture selected** from the filter-row actions menu. This opens **Force full-image refresh**, rather than the public-preview queue.
+Use an item’s three-dot menu → **Refresh capture**, or select items and choose **Refresh capture selected** from the filter-row actions menu. This queues static images and video covers directly through the app; no extension is required. Refresh re-downloads exposed CDN files, including identical existing files, while retaining asset identifiers and owner metadata. Queue pauses and source restriction stops still apply. Downloads are stored unchanged, without app resizing or cropping.
 
-Choose **Prepare forced full refresh**, open the paired Instagram post in Chrome/Edge, copy the fresh code into the helper, capture every slide, review and attach. For multiple selected posts, finish attaching the current post before choosing **Next post after attaching**. Browser-helper installation/reload and per-post interaction are user actions. Reload the unpacked helper after updating its files.
+Public server HTML may expose only a preview or some carousel slides. For missing slides, use the separate **Capture full carousel with helper** card action or **Capture full carousels with helper** selection action. This opens the manual browser-assisted flow. Choose **Prepare forced full refresh**, copy the fresh code into the helper, walk all slides, review and attach. For several posts, finish attaching each one before choosing **Next post after attaching**. This optional flow rejects known cropped CDN variants and requires reaching the last slide; signed URLs are never altered.
 
-Forced refresh fetches the exposed CDN files with cache disabled and rewrites stored identical files, preserving asset identifiers and owner metadata. No resizing, recompression, screenshot capture or cropping occurs. Known CDN crop transforms are rejected without altering signed URLs. If the carousel cannot reach its end, forced attachment stops. This cannot guarantee the publisher’s original camera resolution; it uses the largest uncropped references exposed by the page.
+Video recording remains a separate user-started browser permission flow. Static covers can be captured directly even when the post contains video.
 
 The library opens in infinite scrolling mode. Choose **Numbered pages** in Browse mode when page navigation is preferred.
 

@@ -175,6 +175,7 @@ export const captureJobs = pgTable(
     scope: text('scope').notNull(),
     name: text('name').notNull(),
     status: text('status').notNull().default('queued'),
+    forceRefresh: boolean('force_refresh').notNull().default(false),
     cooldownMinutes: integer('cooldown_minutes').notNull().default(20),
     createdAt: createdAt(),
     startedAt: timestamp('started_at', { withTimezone: true }),

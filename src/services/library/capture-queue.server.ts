@@ -46,6 +46,7 @@ export async function readCaptureQueue(db: Db) {
       name: captureJobs.name,
       status: captureJobs.status,
       cooldownMinutes: captureJobs.cooldownMinutes,
+      forceRefresh: captureJobs.forceRefresh,
       createdAt: captureJobs.createdAt,
       total: sql<number>`(select count(*)::int from capture_job_items where job_id = capture_jobs.id)`,
       done: sql<number>`(select count(*)::int from capture_job_items where job_id = capture_jobs.id and status in ('captured','skipped'))`,
@@ -170,6 +171,11 @@ export async function mutateCaptureQueue(
           ),
         )
       if (existing) {
+        if (input.refresh && !existing.forceRefresh)
+          await tx
+            .update(captureJobs)
+            .set({ forceRefresh: true })
+            .where(eq(captureJobs.id, existing.id))
         const [count] = await tx
           .select({ total: sql<number>`count(*)::int` })
           .from(captureJobItems)
@@ -244,7 +250,7 @@ export async function mutateCaptureQueue(
         )
       const [job] = await tx
         .insert(captureJobs)
-        .values({ scope, name, cooldownMinutes })
+        .values({ scope, name, cooldownMinutes, forceRefresh: input.refresh })
         .returning()
       await tx.insert(captureJobItems).values(
         items.map((item, position) => ({

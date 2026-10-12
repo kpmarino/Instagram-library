@@ -86,7 +86,41 @@ export async function captureQueueTick(
       let stopReason = source.stopReason
       for (const file of source.files) {
         const hash = createHash('sha256').update(file.bytes).digest('hex')
-        if (hashes.has(hash)) continue
+        if (hashes.has(hash)) {
+          if (job.forceRefresh) {
+            const old = existing.find((asset) => asset.sha256 === hash)
+            try {
+              await store.put(
+                old?.objectKey ?? `items/${item.id}/${hash}`,
+                file.bytes,
+                file.mime,
+                captureSignal,
+              )
+            } catch {
+              stopReason = 'Media storage failed. Review before resuming.'
+              break
+            }
+          }
+          if (
+            source.metadata.imageSelection === 'rendered-cdn' &&
+            file.mime.startsWith('image/')
+          )
+            await tx
+              .update(archivedAssets)
+              .set({
+                role: 'source-image',
+                originalUrl: file.originalUrl,
+                disabledAt: sql`case when disabled_reason='superseded-preview' then null else disabled_at end`,
+                disabledReason: sql`case when disabled_reason='superseded-preview' then null else disabled_reason end`,
+              })
+              .where(
+                and(
+                  eq(archivedAssets.itemId, item.id),
+                  eq(archivedAssets.sha256, hash),
+                ),
+              )
+          continue
+        }
         if (hashes.size >= 20) {
           stopReason =
             'Post already has 20 archived files. Review before resuming.'

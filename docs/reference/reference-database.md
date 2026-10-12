@@ -57,3 +57,7 @@ Migration 0016 expands `capture_cooldown_valid` from 10–30 to 10–1,440 whole
 Migration 0017 adds `saved_items.updated_at`. Existing records use their saved date as an initial baseline because historical edit times were not recorded. PostgreSQL triggers advance the timestamp on changed item rows, archived-asset changes and collection-membership changes; saved dates are preserved. New records default to insertion time. Capture and owner edits therefore participate in updated-date sorting. No-op row updates do not advance the timestamp.
 
 Library requests accept validated `sort` values: `saved-desc` (default), `saved-asc`, `updated-desc`, `updated-asc`, `title-asc`, `title-desc`, `author-asc`, `author-desc`. Sorting applies before pagination, with pins first and a UUID tie-breaker. Author uses the displayed creator override when present, ignoring a leading @ and letter case; unknown authors are last in both directions. Title uses case-insensitive title order, falling back to the canonical URL when blank.
+
+## Forced Static Refresh Jobs
+
+Migration 0018 adds `capture_jobs.force_refresh`, default false for existing jobs. New refresh requests set it; a repeated refresh upgrades an already pending job. It controls rewriting of downloaded checksum-identical media without altering cooldowns or asset owner metadata.

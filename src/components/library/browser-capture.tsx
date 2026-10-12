@@ -50,7 +50,7 @@ export function BrowserCapture({
                 input: { scope: `item:${itemId}`, refresh: true },
               })
               setNotice(
-                'This post is queued for public preview capture. The library queue shows pacing or pause status. Use the browser helper to capture a full carousel.',
+                'Static images and video covers are queued for refresh. Existing files will be re-downloaded. The queue shows pacing and pause status; browser assistance is optional when slides are missing from the public page.',
               )
             } catch (e) {
               setNotice((e as Error).message)
@@ -59,7 +59,7 @@ export function BrowserCapture({
             }
           }}
         >
-          Refresh public preview only
+          Refresh capture (static images)
         </Button>
       )}
       <Button

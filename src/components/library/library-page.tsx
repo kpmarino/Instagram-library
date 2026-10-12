@@ -98,8 +98,26 @@ export function LibraryPage() {
     LinkItem | null | undefined
   >(undefined)
   const [fullRefreshIds, setFullRefreshIds] = useState<string[] | null>(null)
-  function refreshCapture(ids: string[]) {
-    setFullRefreshIds([...new Set(ids)])
+  const [refreshBusy, setRefreshBusy] = useState(false)
+  async function refreshCapture(ids: string[]) {
+    setRefreshBusy(true)
+    setError('')
+    try {
+      const result = await libraryRequest('', {
+        action: 'queue-capture',
+        input: { ids, refresh: true },
+      })
+      setNotice(
+        result.duplicate
+          ? 'Refresh is already queued for these posts.'
+          : `Static capture refresh queued for ${result.total} post${result.total === 1 ? '' : 's'}. Images and video covers use the saved queue pauses.`,
+      )
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) expire()
+      else setError((e as Error).message)
+    } finally {
+      setRefreshBusy(false)
+    }
   }
   function created(c: Collection) {
     setCollections((prev) =>
@@ -493,6 +511,11 @@ export function LibraryPage() {
                       >
                         Refresh capture selected
                       </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => setFullRefreshIds([...selected])}
+                      >
+                        Capture full carousels with helper
+                      </DropdownMenuItem>
                       <DropdownMenuItem onClick={() => setBulkKind('move')}>
                         Move selected
                       </DropdownMenuItem>
@@ -617,6 +640,12 @@ export function LibraryPage() {
                       onRefreshCapture={
                         item.canonicalUrl.includes('instagram.com/')
                           ? () => void refreshCapture([item.id])
+                          : undefined
+                      }
+                      refreshBusy={refreshBusy}
+                      onBrowserCapture={
+                        item.canonicalUrl.includes('instagram.com/')
+                          ? () => setFullRefreshIds([item.id])
                           : undefined
                       }
                       onDetails={() => setMediaItem(item)}

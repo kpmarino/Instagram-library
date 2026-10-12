@@ -127,6 +127,13 @@
       "when": 1791779604106,
       "tag": "0017_skinny_goliath",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1791816084409,
+      "tag": "0018_sad_mauler",
+      "breakpoints": true
     }
   ]
 }
