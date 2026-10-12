@@ -797,3 +797,102 @@ it('retains completed capture history separately while a new capture is queued',
     ),
   ).toEqual(completed)
 })
+
+it('repairs legacy Instagram classification and canonical identity without losing owner data or colliding records', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const savedAt = new Date('2026-01-01')
+  const [legacy] = await db
+    .insert(schema.savedItems)
+    .values({
+      source: 'web',
+      originalUrl: 'https://www.instagram.com/artist/p/REPAIRONE/',
+      canonicalUrl: 'https://www.instagram.com/artist/p/REPAIRONE/',
+      title: 'Keep title',
+      notes: 'Keep notes',
+      savedAt,
+      metadataOverrides: { caption: 'My caption' },
+    })
+    .returning()
+  const [bare] = await db
+    .insert(schema.savedItems)
+    .values({
+      source: 'instagram',
+      originalUrl: 'https://www.instagram.com/p/REPAIRDUP/',
+      canonicalUrl: 'https://www.instagram.com/p/REPAIRDUP/',
+    })
+    .returning()
+  const [collision] = await db
+    .insert(schema.savedItems)
+    .values({
+      source: 'web',
+      originalUrl: 'https://www.instagram.com/artist/p/REPAIRDUP/',
+      canonicalUrl: 'https://www.instagram.com/artist/p/REPAIRDUP/',
+      notes: 'Keep duplicate record',
+    })
+    .returning()
+  const [job] = await db
+    .insert(schema.captureJobs)
+    .values({
+      scope: 'repair-label-fixture',
+      name: 'Refresh 106 selected posts',
+      status: 'completed',
+    })
+    .returning()
+  await db.insert(schema.captureJobItems).values({
+    jobId: job.id,
+    itemId: legacy.id,
+    position: 0,
+    status: 'captured',
+  })
+  await pg.exec(
+    await readFile(
+      'src/db/migrations/0020_instagram-post-url-repair.sql',
+      'utf8',
+    ),
+  )
+  const [repaired] = await db
+    .select()
+    .from(schema.savedItems)
+    .where(eq(schema.savedItems.id, legacy.id))
+  expect(repaired).toMatchObject({
+    source: 'instagram',
+    sourceId: 'REPAIRONE',
+    canonicalUrl: 'https://www.instagram.com/p/REPAIRONE/',
+    originalUrl: legacy.originalUrl,
+    title: 'Keep title',
+    notes: 'Keep notes',
+    metadataOverrides: { caption: 'My caption' },
+    savedAt,
+  })
+  const [retained] = await db
+    .select()
+    .from(schema.savedItems)
+    .where(eq(schema.savedItems.id, collision.id))
+  expect(retained).toMatchObject({
+    source: 'instagram',
+    sourceId: 'REPAIRDUP',
+    canonicalUrl: collision.canonicalUrl,
+    notes: 'Keep duplicate record',
+  })
+  expect(
+    (
+      await db
+        .select()
+        .from(schema.savedItems)
+        .where(eq(schema.savedItems.id, bare.id))
+    ).length,
+  ).toBe(1)
+  expect(
+    (
+      await db
+        .select()
+        .from(schema.captureJobs)
+        .where(eq(schema.captureJobs.id, job.id))
+    )[0].name,
+  ).toBe('Refresh 1 posts (106 selected)')
+  expect(
+    (await listItems(database, 'artist/p/REPAIRONE', 0)).items.some(
+      (x) => x.id === legacy.id,
+    ),
+  ).toBe(true)
+})

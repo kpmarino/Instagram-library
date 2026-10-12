@@ -112,7 +112,7 @@ export function LibraryPage() {
       setNotice(
         result.duplicate
           ? 'Refresh is already queued for these posts.'
-          : `Static capture refresh queued for ${result.total} post${result.total === 1 ? '' : 's'}. ${pacingEnabled ? 'Saved queue pauses apply.' : 'Deliberate pacing is off for this download.'}`,
+          : `Static capture refresh queued for ${result.total} post${result.total === 1 ? '' : 's'}. ${result.excluded ? `${result.excluded} selected items were not eligible Instagram posts. ` : ''}${pacingEnabled ? 'Saved queue pauses apply.' : 'Deliberate pacing is off for this download.'}`,
       )
       setPacingEnabled(true)
       window.dispatchEvent(new Event('library-capture-queued'))

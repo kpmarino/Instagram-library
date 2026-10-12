@@ -39,3 +39,31 @@ describe('URL capture', () => {
     ).toBe(false)
   })
 })
+
+it.each(['p', 'reel', 'tv'])(
+  'recognizes username-prefixed Instagram %s links',
+  (kind) => {
+    expect(
+      normalizeUrl(
+        `https://www.instagram.com/swaggy_nailbox/${kind}/DdAcvq5AZk5/?igsh=test`,
+      ),
+    ).toEqual({
+      canonicalUrl: `https://www.instagram.com/${kind}/DdAcvq5AZk5/`,
+      source: 'instagram',
+      sourceId: 'DdAcvq5AZk5',
+    })
+    expect(
+      normalizeUrl(
+        `https://www.instagram.com/swaggy_nailbox/${kind}/DdAcvq5AZk5/`,
+      ),
+    ).toEqual(normalizeUrl(`https://www.instagram.com/${kind}/DdAcvq5AZk5/`))
+  },
+)
+it('keeps Instagram profiles, foreign hosts and nonstandard ports out of post capture', () => {
+  for (const url of [
+    'https://www.instagram.com/swaggy_nailbox/',
+    'https://instagram.com.evil.test/artist/p/ABC/',
+    'https://www.instagram.com:444/artist/p/ABC/',
+  ])
+    expect(normalizeUrl(url).source).toBe('web')
+})

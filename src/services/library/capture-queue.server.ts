@@ -192,7 +192,12 @@ export async function mutateCaptureQueue(
           .select({ total: sql<number>`count(*)::int` })
           .from(captureJobItems)
           .where(eq(captureJobItems.jobId, existing.id))
-        return { id: existing.id, duplicate: true, total: count.total }
+        return {
+          id: existing.id,
+          duplicate: true,
+          total: count.total,
+          excluded: ids ? Math.max(0, ids.length - count.total) : 0,
+        }
       }
       const openJobs = await tx
         .select({ id: captureJobs.id })
@@ -260,6 +265,9 @@ export async function mutateCaptureQueue(
         throw new LibraryInputError(
           'Capture up to 250 posts in a collection at a time. Split this collection first.',
         )
+      const excluded = ids ? ids.length - items.length : 0
+      if (excluded)
+        name = `Refresh ${items.length} posts (${ids!.length} selected)`
       const [job] = await tx
         .insert(captureJobs)
         .values({
@@ -277,7 +285,7 @@ export async function mutateCaptureQueue(
           position,
         })),
       )
-      return { id: job.id, duplicate: false, total: items.length }
+      return { id: job.id, duplicate: false, total: items.length, excluded }
     }
     if (action === 'queue-next') {
       if (control.paused)

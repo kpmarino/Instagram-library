@@ -65,3 +65,7 @@ Migration 0018 adds `capture_jobs.force_refresh`, default false for existing job
 ## Download Pacing Overrides
 
 Migration 0019 adds `capture_jobs.pacing_enabled`, default true. Object fixed/random settings are stored in existing `app_settings.preferences.postDelay` JSONB and sampled into `capture_queue.next_post_at` after completion; disabled jobs store an immediate deadline and skip their own collection cooldown. Catalog jobs persist their independent override in existing `options.pacingEnabled`; swatch delay settings live in preferences.swatchDelay.
+
+## Instagram Username URL Repair
+
+Migration 0020 corrects recognized `/username/p|reel|tv/shortcode/` and bare-post URLs misclassified as web links. It preserves IDs, original URLs, saved dates, owner metadata, assets and memberships. Canonical URLs normalize to the bare Instagram post path when no collision exists; colliding records remain separate and are still correctly classified. No merge or deletion occurs. Historic capture labels distinguish actual queued counts from larger requested selections when they differ.

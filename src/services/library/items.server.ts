@@ -46,6 +46,7 @@ export async function listItems(
         ilike(savedItems.notes, pattern),
         sql`exists(select 1 from jsonb_array_elements_text(saved_items.manual_hashtags) t where t ilike ${pattern})`,
         ilike(savedItems.canonicalUrl, pattern),
+        ilike(savedItems.originalUrl, pattern),
         sql`coalesce(saved_items.metadata_overrides->>'creator',saved_items.creator) ilike ${pattern}`,
         sql`coalesce(saved_items.metadata_overrides->>'caption',saved_items.caption) ilike ${pattern}`,
       )
