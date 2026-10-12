@@ -60,3 +60,19 @@ it('records HTTP access failures without retrying or logging signed queries', as
   )
   expect(JSON.stringify(trace)).not.toContain('private')
 })
+
+it('identifies an initial-HTML crop rather than claiming the rendered post has no full image', () => {
+  const { trace, record } = createCaptureTrace('job', 'item')
+  const html =
+    '<meta property="og:url" content="https://www.instagram.com/p/TRACE/"><meta property="og:image" content="https://scontent.cdninstagram.com/photo.jpg?stp=c288.0.864.864a_dst-jpg_e35_s640x640_tt6&oh=secret">'
+  expect(() =>
+    parsePublicPost(html, 'https://www.instagram.com/p/TRACE/', record),
+  ).toThrow('initial HTML response')
+  expect(
+    trace.events.find((x) => x.stage === 'image candidate')?.details,
+  ).toMatchObject({
+    transform: 'c288.0.864.864a_dst-jpg_e35_s640x640_tt6',
+    reason: 'Explicit crop transform in stp',
+  })
+  expect(JSON.stringify(trace)).not.toContain('oh=secret')
+})

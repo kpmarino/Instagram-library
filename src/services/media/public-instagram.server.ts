@@ -97,7 +97,9 @@ export function parsePublicPost(
   const inspectImage = (value: string) => {
     const accepted = uncroppedImage(value)
     let reason = 'Invalid or unsupported CDN URL'
+    let transform = ''
     try {
+      transform = (new URL(value).searchParams.get('stp') || '').slice(0, 120)
       if (allowedMedia(value))
         reason = accepted
           ? 'Allowed CDN; no explicit crop transform'
@@ -109,6 +111,7 @@ export function parsePublicPost(
       'public-instagram.server.ts:uncroppedImage',
       {
         url: traceUrl(value),
+        transform,
         reason,
       },
     )
@@ -205,7 +208,7 @@ export function parsePublicPost(
   )
   if (!urls.length)
     throw new CaptureStopped(
-      'No uncropped public media is exposed. Browser capture is needed; no cropped preview was downloaded.',
+      'No uncropped image was found in the initial HTML response. The browser may load a full image after rendering; no cropped preview was downloaded.',
     )
   if (urls.length > MAX_ASSETS || urls.some((value) => !allowedMedia(value)))
     throw new CaptureStopped('Post media uses an unsupported source host.')
