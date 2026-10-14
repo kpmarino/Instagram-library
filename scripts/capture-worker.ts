@@ -15,6 +15,7 @@ if (!lock.rows[0].acquired) {
   process.exit(0)
 }
 let stopping = false
+let failed = false
 process.on('SIGINT', () => {
   stopping = true
 })
@@ -33,7 +34,11 @@ try {
       if (['captured', 'blocked'].includes(state))
         console.log(`Capture queue: ${state}`)
     } catch {
-      console.error('Queue unavailable; no source request was started.')
+      console.error(
+        'Capture worker stopped after a local failure. Review diagnostics; no automatic retry.',
+      )
+      stopping = true
+      failed = true
     }
     // Poll only local queue state, never Instagram, while idle or cooling down.
     await new Promise((resolve) => setTimeout(resolve, 10000))
@@ -42,5 +47,5 @@ try {
   await connection.query('select pg_advisory_unlock(741923)')
   connection.release()
   await pool.end()
-  process.exit(0)
+  process.exit(failed ? 1 : 0)
 }

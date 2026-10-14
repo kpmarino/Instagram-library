@@ -63,10 +63,12 @@ export function BrowserHelperGuide() {
       </div>
       <p className="text-sm text-muted-foreground">
         Video slides supply static covers. If a video is already playing, the
-        helper waits about one minute for its cover to appear. If playback needs
-        a click, stop capture, finish playback in Instagram, then reopen the
-        helper. Clicking outside the popup closes it and stops capture. To save
-        video playback, use Start recording in the item’s details separately.
+        helper checks this page every 20 seconds for its cover. It waits for the
+        loaded video duration plus 40 seconds, up to 30 minutes; unknown
+        duration uses that bound. If playback needs a click, stop capture,
+        finish playback in Instagram, then reopen the helper. Clicking outside
+        the popup closes it and stops capture. To save video playback, use Start
+        recording in the item’s details separately.
       </p>
       <p className="text-sm text-muted-foreground">
         To update an installed helper, extract the new ZIP into the same folder

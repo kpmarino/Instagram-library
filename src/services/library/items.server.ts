@@ -46,6 +46,7 @@ export async function listItems(
   hashtagMode = 'exact',
   sort = 'saved-desc',
   visibleIds?: string[],
+  mediaType = 'all',
 ) {
   const order = libraryItemOrder(sort)
   const requestedIds = visibleIds
@@ -67,6 +68,8 @@ export async function listItems(
   const hashtags = sql<
     string[]
   >`ARRAY(SELECT DISTINCT lower(m[2]) FROM regexp_matches(coalesce(saved_items.metadata_overrides->>'caption',saved_items.caption, ''), '(^|[^[:alnum:]_])#([[:alnum:]_]+)', 'g') AS m UNION SELECT jsonb_array_elements_text(saved_items.manual_hashtags) ORDER BY 1)`
+  const classification = sql`coalesce(saved_items.source_metadata->>'mediaClassification',case when saved_items.content_type='video' then 'video-or-mixed' when saved_items.content_type='mixed' then 'mixed' when saved_items.content_type='image' and not (saved_items.source_metadata ? 'publicCapture') then 'image-only' else 'unknown' end)`
+  const hasVideo = sql`exists(select 1 from archived_assets where item_id=saved_items.id and disabled_at is null and mime_type like 'video/%')`
   const where = and(
     isNull(savedItems.deletedAt),
     archiveVisibility(),
@@ -76,6 +79,13 @@ export async function listItems(
       : filter === 'done' || filter === 'used'
         ? eq(savedItems.workflow, filter)
         : undefined,
+    mediaType === 'video'
+      ? sql`(${classification} in ('video-only','mixed','video-or-mixed') OR ${hasVideo})`
+      : mediaType === 'non-video'
+        ? sql`(${classification} = 'image-only' AND NOT ${hasVideo})`
+        : mediaType === 'unknown'
+          ? sql`(${classification} not in ('video-only','mixed','video-or-mixed','image-only') AND NOT ${hasVideo})`
+          : undefined,
     search,
     collection === 'all'
       ? undefined
@@ -103,6 +113,7 @@ export async function listItems(
       manualHashtags: savedItems.manualHashtags,
       metadataOverrides: savedItems.metadataOverrides,
       contentType: savedItems.contentType,
+      mediaClassification: classification,
       sourceCreator: savedItems.creator,
       sourceCaption: savedItems.caption,
       sourceMetadata: savedItems.sourceMetadata,

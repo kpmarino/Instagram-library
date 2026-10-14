@@ -77,12 +77,25 @@ export async function walkPost(adapter, expectedUrl) {
     if (current.asset && !awaitingPlayback(current)) return current
     if (!current.videoPresent) return current
     const initial = current
-    const deadline = Date.now() + 60000
+    const waitMs = Math.min(
+      30 * 60000,
+      Math.max(
+        60000,
+        (Number.isFinite(current.videoDuration)
+          ? current.videoDuration * 1000
+          : 30 * 60000) + 40000,
+      ),
+    )
+    const deadline = Date.now() + waitMs
     let playbackStopped = false
     adapter.waitingForCover?.()
-    // At most 24 DOM checks spaced 2.5 seconds apart. Never start playback.
-    for (let poll = 0; poll < 24 && Date.now() < deadline; poll++) {
-      await adapter.pause()
+    // Inspect the existing DOM every 20 seconds; never reload or start playback.
+    for (
+      let poll = 0;
+      poll < Math.ceil(waitMs / 20000) && Date.now() < deadline;
+      poll++
+    ) {
+      await adapter.pause(20000)
       current = check(await adapter.snapshot())
       // Controls may appear only after playback. Their appearance is not a slide change.
       if (
@@ -121,7 +134,7 @@ export async function walkPost(adapter, expectedUrl) {
     visitedSlides++
     if (!s.asset) {
       reason = s.coverTimedOut
-        ? 'The video cover did not appear within one minute. Finish playback in Instagram, then retry capture.'
+        ? 'The video cover did not appear within the playback wait limit. Finish playback in Instagram, then retry capture.'
         : 'A slide has no supported CDN image or video cover.'
       break
     }
@@ -134,7 +147,7 @@ export async function walkPost(adapter, expectedUrl) {
     }
     if (s.videoTimedOut) {
       reason =
-        'Video playback did not finish within one minute. Carousel navigation remains unconfirmed; finish playback and retry.'
+        'Video playback did not finish within the playback wait limit. Carousel navigation remains unconfirmed; finish playback and retry.'
       break
     }
     if (!s.hasNext) {

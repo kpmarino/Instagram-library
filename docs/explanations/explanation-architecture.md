@@ -64,3 +64,9 @@ User-invoked browser carousel capture and reviewed tab recording now feed the ex
 ## Capture Diagnostics
 
 Normal capture diagnostics use the existing audit event store with a versioned, bounded JSON trace. Source parsing/fetching emits diagnostic steps; the worker persists them outside the media transaction so failed captures remain reviewable. Owner-only administration retrieves the latest 50 attempts. See [capture debugging](../reference/reference-capture-debugging.md) for event coverage, redaction and crash limitations. The trace does not change source access, navigation or retry policy.
+
+## Capture Recovery Boundaries
+
+The staged queue recovery implementation separates typed ordinary object issues from source restriction/local failure stops. Issue outcomes are persisted on capture_job_items; completed reports join saved object URLs and retain retry_of lineage on subsequent explicit jobs. Scheduling and overrides live in the queue service, independent of TanStack routes, under the existing queue/capture advisory locks. DB/storage failures preserve diagnostic evidence and stop rather than reporting success.
+
+The extension is a user-initiated rendered-page adapter. Helper 0.1.3 prefers the immediate Video player image child and inspects DOM state every 20 seconds while waiting for delayed covers and carousel navigation. It does not reload the source or inspect hidden streams. The normal public-page worker remains an initial-HTML client and cannot observe later DOM insertion. Video recovery uses tab recording; covers and videos remain distinct. See the [queue contract](../reference/reference-capture-queue.md) and [browser capture guide](../how-to/how-to-capture-instagram-in-browser.md).

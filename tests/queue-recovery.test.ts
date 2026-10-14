@@ -1,0 +1,344 @@
+import { beforeAll, afterAll, beforeEach, it, expect, vi } from 'vitest'
+import { PGlite } from '@electric-sql/pglite'
+import { vector } from '@electric-sql/pglite-pgvector'
+import { drizzle } from 'drizzle-orm/pglite'
+import { migrate } from 'drizzle-orm/pglite/migrator'
+import { eq } from 'drizzle-orm'
+import sharp from 'sharp'
+import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import * as schema from '../src/db/schema'
+import type { getDb } from '../src/db/client.server'
+import {
+  mutateCaptureQueue,
+  readCaptureQueue,
+} from '../src/services/library/capture-queue.server'
+import { captureQueueTick } from '../src/services/media/capture-worker.server'
+import {
+  CaptureStopped,
+  parsePublicPost,
+  type downloadPublicPost,
+} from '../src/services/media/public-instagram.server'
+import { listItems } from '../src/services/library/items.server'
+import { classifyBrowserMedia } from '../src/domain/media/classification'
+const pg = new PGlite({ extensions: { vector } }),
+  db = drizzle(pg, { schema }),
+  database = db as unknown as ReturnType<typeof getDb>
+const future = new Date('2030-01-01'),
+  store = { bucket: 'test', put: vi.fn(), get: vi.fn(), remove: vi.fn() }
+let seq = 0
+beforeAll(() => migrate(db, { migrationsFolder: './src/db/migrations' }), 30000)
+afterAll(() => pg.close())
+beforeEach(async () => {
+  await db.delete(schema.captureJobs)
+  await db.delete(schema.captureQueue)
+  store.put.mockReset()
+})
+async function objects(n = 2) {
+  return db
+    .insert(schema.savedItems)
+    .values(
+      Array.from({ length: n }, () => ({
+        source: 'instagram',
+        originalUrl: `https://www.instagram.com/p/QATEST${++seq}/`,
+        canonicalUrl: `https://www.instagram.com/p/QATEST${seq}/`,
+        title: 'Owner title',
+        notes: 'Owner notes',
+      })),
+    )
+    .returning()
+}
+async function queue(ids: string[]) {
+  return (await mutateCaptureQueue(database, 'queue-capture', {
+    ids,
+    refresh: true,
+  })) as { id: string }
+}
+const success: typeof downloadPublicPost = async () => ({
+  ...parsePublicPost(
+    '<meta property="og:url" content="https://www.instagram.com/p/OK/"><article><img src="https://a.cdninstagram.com/full.jpg"></article>',
+    'https://www.instagram.com/p/OK/',
+  ),
+  files: [
+    {
+      bytes: Buffer.from('bytes'),
+      mime: 'image/jpeg',
+      originalUrl: 'https://a.cdninstagram.com/full.jpg',
+    },
+  ],
+  stopReason: undefined,
+})
+it('persists ordinary failures, continues in selection order, and only explicitly retries affected objects', async () => {
+  const items = await objects(),
+    job = await queue(items.map((i) => i.id))
+  let calls = 0
+  const download: typeof downloadPublicPost = async (...args) => {
+    if (++calls === 1)
+      throw new CaptureStopped('No image exposed', 'missing-media')
+    return success(...args)
+  }
+  expect(await captureQueueTick(database, store, download, future)).toBe(
+    'skipped',
+  )
+  let q = await readCaptureQueue(database)
+  expect(q.control.paused).toBe(0)
+  expect(q.report[0]).toMatchObject({
+    itemId: items[0].id,
+    issue: { category: 'missing-media' },
+    status: 'skipped',
+  })
+  expect(await captureQueueTick(database, store, download, future)).toBe(
+    'captured',
+  )
+  q = await readCaptureQueue(database)
+  expect(q.jobs[0]).toMatchObject({
+    captured: 1,
+    skipped: 1,
+    pending: 0,
+    status: 'completed',
+  })
+  expect((await readCaptureQueue(database)).report).toEqual(q.report)
+  await expect(
+    mutateCaptureQueue(database, 'queue-retry', {
+      jobId: job.id,
+      ids: [items[1].id],
+    }),
+  ).rejects.toThrow('affected')
+  const retry = (await mutateCaptureQueue(database, 'queue-retry', {
+    jobId: job.id,
+    ids: [items[0].id],
+  })) as { id: string }
+  expect(
+    (await readCaptureQueue(database)).jobs.find((j) => j.id === retry.id)
+      ?.retryOf,
+  ).toBe(job.id)
+  expect(
+    (
+      await db
+        .select()
+        .from(schema.savedItems)
+        .where(eq(schema.savedItems.id, items[0].id))
+    )[0],
+  ).toMatchObject({ title: 'Owner title', notes: 'Owner notes' })
+  expect(calls).toBe(2)
+})
+it('halts source restrictions and does not turn a pacing override into restriction bypass', async () => {
+  const items = await objects()
+  await queue(items.map((i) => i.id))
+  const denied = vi.fn<typeof downloadPublicPost>(async () => {
+    throw new CaptureStopped('Challenge', 'restriction')
+  })
+  expect(await captureQueueTick(database, store, denied, future)).toBe(
+    'blocked',
+  )
+  expect((await readCaptureQueue(database)).control.stopCategory).toBe(
+    'restriction',
+  )
+  await expect(
+    mutateCaptureQueue(database, 'queue-skip-wait', {}),
+  ).rejects.toThrow('Review')
+  await expect(
+    mutateCaptureQueue(database, 'queue-resume-now', {}),
+  ).rejects.toThrow('Review')
+  expect(await captureQueueTick(database, store, denied, future)).toBe('idle')
+  expect(denied).toHaveBeenCalledOnce()
+})
+it('persists one-time manual overrides, keeps future pacing, and leaves configuration unchanged', async () => {
+  const items = await objects()
+  await queue(items.map((i) => i.id))
+  await db
+    .update(schema.captureQueue)
+    .set({ nextPostAt: future, nextCollectionAt: future })
+  await mutateCaptureQueue(database, 'queue-pause', {})
+  await mutateCaptureQueue(database, 'queue-resume-now', {})
+  let q = await readCaptureQueue(database)
+  expect(q.control.paused).toBe(0)
+  expect(q.control.nextPostAt!.getTime()).toBeLessThan(Date.now() + 1000)
+  expect((await readCaptureQueue(database)).control.nextPostAt).toEqual(
+    q.control.nextPostAt,
+  )
+  await captureQueueTick(database, store, success)
+  q = await readCaptureQueue(database)
+  expect(q.control.nextPostAt!.getTime()).toBeGreaterThan(Date.now())
+  await mutateCaptureQueue(database, 'queue-skip-wait', {})
+  expect(
+    (await readCaptureQueue(database)).control.nextPostAt!.getTime(),
+  ).toBeLessThan(Date.now() + 1000)
+  expect(q.jobs[0].pacingEnabled).toBe(true)
+})
+it('does not count a video cover as captured video; records video recovery', async () => {
+  const [item] = await objects(1)
+  await queue([item.id])
+  const cover: typeof downloadPublicPost = async (...args) => ({
+    ...(await success(...args)),
+    contentType: 'video',
+  })
+  expect(await captureQueueTick(database, store, cover, future)).toBe('skipped')
+  const q = await readCaptureQueue(database)
+  expect(q.jobs[0]).toMatchObject({ captured: 0, skipped: 1 })
+  expect(q.report[0].issue).toMatchObject({
+    category: 'video-needed',
+    recovery: 'video',
+  })
+  expect(
+    await db
+      .select()
+      .from(schema.archivedAssets)
+      .where(eq(schema.archivedAssets.itemId, item.id)),
+  ).toHaveLength(1)
+})
+it('keeps successful bytes and pauses after a storage failure', async () => {
+  const [item] = await objects(1)
+  await queue([item.id])
+  store.put.mockRejectedValueOnce(Error('disk'))
+  expect(await captureQueueTick(database, store, success, future)).toBe(
+    'blocked',
+  )
+  expect((await readCaptureQueue(database)).control.stopCategory).toBe(
+    'local-failure',
+  )
+  expect((await readCaptureQueue(database)).jobs[0].captured).toBe(0)
+})
+it('cancels queued and active jobs directly, retaining captured files and pending counts', async () => {
+  const items = await objects()
+  const job = await queue(items.map((i) => i.id))
+  await captureQueueTick(database, store, success, future)
+  await mutateCaptureQueue(database, 'queue-cancel', { id: job.id })
+  const q = await readCaptureQueue(database)
+  expect(q.jobs[0]).toMatchObject({
+    status: 'cancelled',
+    captured: 1,
+    pending: 1,
+  })
+  expect(
+    await db
+      .select()
+      .from(schema.archivedAssets)
+      .where(eq(schema.archivedAssets.itemId, items[0].id)),
+  ).toHaveLength(1)
+  expect(await captureQueueTick(database, store, vi.fn(), future)).toBe('idle')
+})
+it('separates mixed, confirmed video-only and unknown classifications; filters before select all/pagination', async () => {
+  expect(
+    classifyBrowserMedia({
+      method: 'browser-cdn',
+      assets: [{ kind: 'image' }, { kind: 'video-cover' }],
+    }),
+  ).toBe('mixed')
+  expect(
+    classifyBrowserMedia({
+      method: 'browser-cdn',
+      assets: [{ kind: 'video-cover' }],
+      visitedSlides: 1,
+      reachedEnd: true,
+    }),
+  ).toBe('video-only')
+  expect(
+    classifyBrowserMedia({
+      method: 'browser-cdn',
+      assets: [{ kind: 'video-cover' }],
+    }),
+  ).toBe('video-or-mixed')
+  expect(
+    classifyBrowserMedia({
+      method: 'browser-cdn',
+      assets: [{ kind: 'image' }],
+    }),
+  ).toBe('unknown')
+  const rows = await objects(3)
+  for (const [i, type] of ['mixed', 'image-only', 'unknown'].entries())
+    await db
+      .update(schema.savedItems)
+      .set({ sourceMetadata: { mediaClassification: type } })
+      .where(eq(schema.savedItems.id, rows[i].id))
+  for (const [i, filter] of ['video', 'non-video', 'unknown'].entries()) {
+    const result = await listItems(
+      database,
+      '',
+      0,
+      'all',
+      '',
+      'all',
+      true,
+      'exact',
+      'saved-desc',
+      rows.map((i) => i.id),
+      filter,
+    )
+    expect(result.selectionIds).toEqual([rows[i].id])
+    expect(result.total).toBe(1)
+  }
+})
+it('round-trips actual full-size image bytes through local storage without resizing', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'capture-roundtrip-'))
+  try {
+    const [item] = await objects(1)
+    await queue([item.id])
+    const bytes = await sharp({
+      create: { width: 1440, height: 1920, channels: 3, background: '#abcdef' },
+    })
+      .jpeg()
+      .toBuffer()
+    const files = new Map<string, string>()
+    const disk = {
+      ...store,
+      put: async (key: string, data: Uint8Array) => {
+        const path = join(dir, String(files.size))
+        files.set(key, path)
+        await writeFile(path, data)
+      },
+    }
+    const photo: typeof downloadPublicPost = async (...args) => ({
+      ...(await success(...args)),
+      files: [
+        {
+          bytes,
+          mime: 'image/jpeg',
+          originalUrl: 'https://a.cdninstagram.com/full.jpg',
+        },
+      ],
+    })
+    expect(await captureQueueTick(database, disk, photo, future)).toBe(
+      'captured',
+    )
+    const [asset] = await db
+      .select()
+      .from(schema.archivedAssets)
+      .where(eq(schema.archivedAssets.itemId, item.id))
+    const saved = await readFile(files.get(asset.objectKey)!)
+    expect(saved).toEqual(bytes)
+    expect(await sharp(saved).metadata()).toMatchObject({
+      width: 1440,
+      height: 1920,
+    })
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+it('records a finishing in-flight result after cancellation without advancing the cancelled run', async () => {
+  const [item] = await objects(1),
+    job = await queue([item.id])
+  await mutateCaptureQueue(database, 'queue-next', {}, future)
+  await db.insert(schema.archivedAssets).values({
+    itemId: item.id,
+    bucket: 'test',
+    objectKey: 'inflight-finished',
+    role: 'source-image',
+    mimeType: 'image/jpeg',
+    byteSize: 20,
+    sha256: '1'.repeat(64),
+  })
+  await mutateCaptureQueue(database, 'queue-cancel', { id: job.id })
+  await mutateCaptureQueue(database, 'queue-finish-post', {
+    jobId: job.id,
+    itemId: item.id,
+    outcome: 'captured',
+  })
+  expect((await readCaptureQueue(database)).jobs[0]).toMatchObject({
+    status: 'cancelled',
+    captured: 1,
+    pending: 0,
+  })
+})

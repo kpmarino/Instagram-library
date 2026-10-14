@@ -49,6 +49,7 @@ export function LibraryPage() {
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(0)
   const [filter, setFilter] = useState('all')
+  const [mediaType, setMediaType] = useState('all')
   const [captureProgress, setCaptureProgress] = useState('')
   const visibleItems = useRef<LinkItem[]>([])
   visibleItems.current = items
@@ -116,13 +117,29 @@ export function LibraryPage() {
   const [signingOut, setSigningOut] = useState(false)
   const [bulkOpen, setBulkOpen] = useState(false)
   const [mediaItem, setMediaItem] = useState<LinkItem | null>(null)
+  useEffect(() => {
+    if (!authenticated) return
+    const id = new URLSearchParams(window.location.search).get('recover')
+    if (!id || !/^[a-f0-9-]{36}$/.test(id)) return
+    let cancelled = false
+    libraryRequest('', { action: 'items-read', input: { ids: [id] } })
+      .then((result) => {
+        if (!cancelled && result.items[0]) setMediaItem(result.items[0])
+      })
+      .catch(() => {
+        if (!cancelled) setError('Unable to open recovery object.')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [authenticated])
   const [collections, setCollections] = useState<Collection[]>([])
   const [collection, setCollection] = useState('all')
   const [hashtag, setHashtag] = useState('')
   const [hashtagMode, setHashtagMode] = useState<'exact' | 'similar'>('exact')
   useEffect(() => {
     setSelected([])
-  }, [query, collection, hashtag, hashtagMode, filter])
+  }, [query, collection, hashtag, hashtagMode, filter, mediaType])
   const [hashtags, setHashtags] = useState<{ tag: string; count: number }[]>([])
   const [totals, setTotals] = useState({ all: 0, unfiled: 0 })
   const [collectionDialog, setCollectionDialog] = useState<
@@ -201,7 +218,7 @@ export function LibraryPage() {
     const timer = setTimeout(
       () => {
         libraryRequest(
-          `?q=${encodeURIComponent(query)}&page=${page}&collection=${collection}&hashtagMode=${hashtagMode}&hashtag=${encodeURIComponent(hashtag)}&filter=${filter}&sort=${sort}`,
+          `?q=${encodeURIComponent(query)}&page=${page}&collection=${collection}&hashtagMode=${hashtagMode}&hashtag=${encodeURIComponent(hashtag)}&filter=${filter}&mediaType=${mediaType}&sort=${sort}`,
           undefined,
           controller.signal,
         )
@@ -254,6 +271,7 @@ export function LibraryPage() {
     browseMode,
     sort,
     filter,
+    mediaType,
   ])
   useEffect(() => {
     if (
@@ -351,35 +369,23 @@ export function LibraryPage() {
             </div>
           </div>
           {authenticated && (
-            <details className="rounded-lg border px-4 py-3">
-              <summary className="cursor-pointer text-sm font-medium">
-                Media capture queue
-                {captureProgress && (
-                  <span className="ml-3 text-muted-foreground" role="status">
-                    {captureProgress}
-                  </span>
-                )}
-              </summary>
-              <div className="mt-3">
-                <CaptureQueue
-                  pacingEnabled={pacingEnabled}
-                  onPacingChange={setPacingEnabled}
-                  scope={collection}
-                  sort={sort}
-                  onProgress={setCaptureProgress}
-                  name={
-                    collection === 'all'
-                      ? 'All items'
-                      : collection === 'unfiled'
-                        ? 'Unfiled'
-                        : collections.find((c) => c.id === collection)?.name ||
-                          'Collection'
-                  }
-                  onExpired={expire}
-                  onCaptured={() => void refreshCapturedCards()}
-                />
-              </div>
-            </details>
+            <CaptureQueue
+              pacingEnabled={pacingEnabled}
+              onPacingChange={setPacingEnabled}
+              scope={collection}
+              sort={sort}
+              onProgress={setCaptureProgress}
+              name={
+                collection === 'all'
+                  ? 'All items'
+                  : collection === 'unfiled'
+                    ? 'Unfiled'
+                    : collections.find((c) => c.id === collection)?.name ||
+                      'Collection'
+              }
+              onExpired={expire}
+              onCaptured={() => void refreshCapturedCards()}
+            />
           )}
           <div className="grid gap-6 md:grid-cols-[12rem_1fr]">
             <aside className="flex flex-col gap-3" aria-label="Collections">
@@ -489,6 +495,24 @@ export function LibraryPage() {
                     </NativeSelectOption>
                   ))}
                 </NativeSelect>
+                <NativeSelect
+                  aria-label="Filter media type"
+                  className="w-36 shrink-0"
+                  value={mediaType}
+                  onChange={(e) => {
+                    setMediaType(e.target.value)
+                    setPage(0)
+                  }}
+                >
+                  <NativeSelectOption value="all">All media</NativeSelectOption>
+                  <NativeSelectOption value="video">Video</NativeSelectOption>
+                  <NativeSelectOption value="non-video">
+                    Non-video
+                  </NativeSelectOption>
+                  <NativeSelectOption value="unknown">
+                    Unknown type
+                  </NativeSelectOption>
+                </NativeSelect>
                 <Button
                   variant="outline"
                   className="shrink-0"
@@ -504,7 +528,7 @@ export function LibraryPage() {
                   onClick={async () => {
                     try {
                       const x = await libraryRequest(
-                        `?q=${encodeURIComponent(query)}&collection=${collection}&hashtagMode=${hashtagMode}&hashtag=${encodeURIComponent(hashtag)}&filter=${filter}&sort=${sort}&select=all`,
+                        `?q=${encodeURIComponent(query)}&collection=${collection}&hashtagMode=${hashtagMode}&hashtag=${encodeURIComponent(hashtag)}&filter=${filter}&mediaType=${mediaType}&sort=${sort}&select=all`,
                       )
                       setSelected(x.selectionIds)
                     } catch (e) {

@@ -180,9 +180,9 @@ it('bounds missing-video-cover checks and reports incomplete traversal without m
   const result = await walkPost(adapter, url)
   expect(result.assets).toHaveLength(1)
   expect(result.reachedEnd).toBe(false)
-  expect(result.reason).toContain('within one minute')
+  expect(result.reason).toContain('within the playback wait limit')
   expect(adapter.next).toHaveBeenCalledOnce()
-  expect(adapter.pause).toHaveBeenCalledTimes(25)
+  expect(adapter.pause).toHaveBeenCalledTimes(91)
 })
 
 it('honors stop, post changes, restrictions and slide changes while waiting for a cover', async () => {
@@ -320,6 +320,16 @@ it('detects a visible video without an image or labelled player in the actual DO
   page.document.querySelectorAll = (selector) =>
     selector === '[aria-label="Video player"],video' ? [player, video] : []
   expect(page.personalLibraryCapture.snapshot().image.src).toBe(coverUrl)
+  const childUrl =
+    'https://scontent.cdninstagram.com/immediate-cover.jpg?stp=dst-jpg_e35_tt6'
+  player.children = [
+    {
+      ...cover,
+      tagName: 'IMG',
+      getAttribute: (key) => (key === 'src' ? childUrl : ''),
+    },
+  ]
+  expect(page.personalLibraryCapture.snapshot().image.src).toBe(childUrl)
 })
 
 it('rechecks navigation after video playback stops even when a cover was already exposed', async () => {
@@ -354,9 +364,9 @@ it('does not declare a playing or paused unfinished video complete at the one-mi
     ])
     const result = await walkPost(adapter, url)
     expect(result.reachedEnd).toBe(false)
-    expect(result.reason).toContain('within one minute')
+    expect(result.reason).toContain('within the playback wait limit')
     expect(result.assets).toHaveLength(1)
-    expect(adapter.pause).toHaveBeenCalledTimes(24)
+    expect(adapter.pause).toHaveBeenCalledTimes(90)
     expect(adapter.next).not.toHaveBeenCalled()
   }
 })
@@ -368,4 +378,34 @@ it('prefers a post image over small stp thumbnails without rewriting signed URLs
     'https://scontent.cdninstagram.com/full.jpg?stp=dst-jpegr_e35_tt6&oh=original'
   expect(bestImage(thumb, `${thumb} 150w, ${full} 1440w`)).toBe(full)
   expect(bestImage(thumb)).toBe(null)
+})
+
+it('polls the rendered page at 20-second intervals beyond one minute using loaded video duration', async () => {
+  const adapter = driver([
+    {
+      asset: null,
+      videoPresent: true,
+      videoDuration: 160,
+      videoPlaying: true,
+      videoEnded: false,
+    },
+  ])
+  let reads = 0
+  adapter.snapshot = vi.fn(async () => ({
+    postUrl: url,
+    signature: 'video-slide',
+    slideKey: 0,
+    videoPresent: true,
+    videoDuration: 160,
+    videoPlaying: ++reads < 7,
+    videoEnded: reads >= 7,
+    hasNext: false,
+    hasPrevious: false,
+    asset: reads >= 7 ? { ...image(1).asset, kind: 'video-cover' } : null,
+  }))
+  const result = await walkPost(adapter, url)
+  expect(result.reachedEnd).toBe(true)
+  expect(adapter.pause.mock.calls.every((args) => args[0] === 20000)).toBe(true)
+  expect(adapter.pause.mock.calls.length).toBeGreaterThan(3)
+  expect(result.assets[0].kind).toBe('video-cover')
 })

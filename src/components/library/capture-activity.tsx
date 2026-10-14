@@ -1,3 +1,4 @@
+import { CaptureReport, type CaptureReportRow } from './capture-report'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import {
@@ -13,11 +14,16 @@ type Activity = {
   id: string
   name: string
   status: string
+  captured: number
+  attention: number
+  skipped: number
+  pending: number
   done: number
   total: number
   createdAt: string
 }
 export function CaptureActivity() {
+  const [report, setReport] = useState<CaptureReportRow[]>([])
   const [rows, setRows] = useState<Activity[]>([]),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(''),
@@ -28,7 +34,10 @@ export function CaptureActivity() {
     setError('')
     libraryRequest('?view=queue', undefined, controller.signal)
       .then((result) => {
-        if (!controller.signal.aborted) setRows(result.history)
+        if (!controller.signal.aborted) {
+          setRows(result.history)
+          setReport(result.report ?? [])
+        }
       })
       .catch((e) => {
         if (!controller.signal.aborted) setError(e.message)
@@ -67,7 +76,8 @@ export function CaptureActivity() {
               <TableRow>
                 <TableHead>Capture</TableHead>
                 <TableHead>Result</TableHead>
-                <TableHead>Processed</TableHead>
+                <TableHead>Outcomes</TableHead>
+                <TableHead>Report</TableHead>
                 <TableHead>Queued</TableHead>
               </TableRow>
             </TableHeader>
@@ -78,8 +88,12 @@ export function CaptureActivity() {
                     {job.name}
                   </TableCell>
                   <TableCell>{job.status}</TableCell>
-                  <TableCell>
-                    {job.done}/{job.total}
+                  <TableCell className="max-w-48 whitespace-normal align-top">
+                    {job.captured} captured · {job.attention} need attention ·{' '}
+                    {job.pending} pending
+                  </TableCell>
+                  <TableCell className="w-80 min-w-64 max-w-80 whitespace-normal align-top">
+                    <CaptureReport jobId={job.id} rows={report} finished />
                   </TableCell>
                   <TableCell className="whitespace-nowrap">
                     <time dateTime={job.createdAt}>

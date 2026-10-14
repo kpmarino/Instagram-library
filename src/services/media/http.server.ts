@@ -1,3 +1,4 @@
+import { classifyBrowserMedia } from '../../domain/media/classification'
 import { supersedePreviews } from './asset-visibility.server'
 import { createHash } from 'node:crypto'
 import { asc, eq, sql, and, isNull } from 'drizzle-orm'
@@ -352,6 +353,15 @@ export async function handleMedia(
                       : 'image',
                 sourceMetadata: {
                   ...item.sourceMetadata,
+                  mediaClassification:
+                    sourceInfo.method === 'recorded-playback' &&
+                    ['image-only', 'video-only', 'mixed'].includes(
+                      String(item.sourceMetadata?.mediaClassification),
+                    )
+                      ? item.sourceMetadata.mediaClassification === 'image-only'
+                        ? 'mixed'
+                        : item.sourceMetadata.mediaClassification
+                      : classifyBrowserMedia(sourceInfo),
                   sourceUrl: sourceInfo.url,
                   browserCapture: {
                     capturedAt: sourceInfo.capturedAt,

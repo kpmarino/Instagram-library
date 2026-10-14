@@ -95,8 +95,8 @@ Capture results are separated into a compact current log and a collapsed recent 
 
 Capture activity history is available under Settings → Activity log; the library queue retains current-run progress and a link to that page.
 
-## Pending Queue Recovery and Manual Control
+## Queue Recovery and Manual Control — Staged
 
-[Requirements Q-01 through Q-10](24_CAPTURE_QUEUE_RECOVERY_AND_MANUAL_CONTROL.md) are requested but not implemented: compact active-refresh copy, direct collapsed-header cancellation, continue past ordinary object issues, durable actionable issue reports, targeted recovery, video-only helper flags, video/non-video filtering and one-time Resume now / Skip wait controls. Current Resume after review clears pause state but preserves persisted waits. Source restrictions remain a separate review stop. Runtime changes are deferred until the current refresh completes or is cancelled and the queue is idle.
+[Requirements Q-01 through Q-10](24_CAPTURE_QUEUE_RECOVERY_AND_MANUAL_CONTROL.md) are implemented and fixture-tested in the isolated queue-recovery worktree, pending activation and human review. They provide compact counts, direct cancellation, ordinary issue skip/continue, durable reports and selected retries, video recovery/type filtering and one-time Resume now / Skip wait controls. Source/local failures have distinct typed categories. Helper 0.1.3 checks delayed covers every 20 seconds for a bounded playback interval. The old 106-object run remains paused and untouched until Keily decides its disposition.
 
 The October 13 captureStream probe generated a Chrome recording Blob; exported playback/attachment and integration remain unverified. Existing tab recording is retained. Neither that probe nor browser-assisted sample image refresh adds browser rendering to the normal worker.

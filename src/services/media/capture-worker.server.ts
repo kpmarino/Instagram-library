@@ -1,3 +1,4 @@
+import { captureIssue, stopsQueue } from '../../domain/media/capture-issue'
 import sharp from 'sharp'
 import { createCaptureTrace, traceUrl } from '../../domain/media/capture-trace'
 import { supersedePreviews } from './asset-visibility.server'
@@ -78,7 +79,12 @@ export async function captureQueueTick(
         .from(savedItems)
         .where(eq(savedItems.id, current.itemId))
         .for('update')
-      if (item.deletedAt) return { stopReason: undefined, skipped: true }
+      if (item.deletedAt)
+        return {
+          stopReason: undefined,
+          issueCategory: undefined,
+          skipped: true,
+        }
       const captureSignal = AbortSignal.timeout(120000)
       record(
         'capture',
@@ -105,6 +111,7 @@ export async function captureQueueTick(
       const hashes = new Set(existing.map((a) => a.sha256))
       let position = Math.max(-1, ...existing.map((a) => a.position)) + 1
       let stopReason = source.stopReason
+      let issueCategory = source.issueCategory
       for (const file of source.files) {
         if (file.mime.startsWith('image/')) {
           try {
@@ -152,6 +159,7 @@ export async function captureQueueTick(
                 { reason: 'Storage write failed' },
               )
               stopReason = 'Media storage failed. Review before resuming.'
+              issueCategory = 'local-failure'
               break
             }
           }
@@ -191,6 +199,7 @@ export async function captureQueueTick(
             { reason: 'Storage write failed' },
           )
           stopReason = 'Media storage failed. Review before resuming.'
+          issueCategory = 'local-failure'
           break
         }
         await tx.insert(archivedAssets).values({
@@ -210,7 +219,8 @@ export async function captureQueueTick(
         })
         hashes.add(hash)
       }
-      if (!hashes.size) throw new Error('No media was archived.')
+      if (!source.files.length)
+        throw new CaptureStopped('No media was downloaded.', 'missing-media')
       await supersedePreviews(tx, item.id)
       await tx
         .update(savedItems)
@@ -218,7 +228,11 @@ export async function captureQueueTick(
           source: 'instagram',
           sourceId: source.sourceId,
           title: item.title || source.title,
-          contentType: source.contentType,
+          contentType:
+            ['video', 'mixed'].includes(item.contentType ?? '') &&
+            source.contentType === 'image'
+              ? item.contentType
+              : source.contentType,
           caption: source.caption || item.caption,
           creator: source.creator || item.creator,
           archiveStatus:
@@ -226,6 +240,11 @@ export async function captureQueueTick(
           sourceMetadata: {
             ...item.sourceMetadata,
             ...source.metadata,
+            mediaClassification: ['image-only', 'video-only', 'mixed'].includes(
+              String(item.sourceMetadata?.mediaClassification),
+            )
+              ? item.sourceMetadata.mediaClassification
+              : source.metadata.mediaClassification,
             publicCapture: {
               capturedAt: new Date().toISOString(),
               method: 'public-page',
@@ -234,26 +253,29 @@ export async function captureQueueTick(
           },
         })
         .where(eq(savedItems.id, item.id))
-      return { stopReason, skipped: false }
+      const videoMissing =
+        (source.contentType === 'video' ||
+          ['video', 'mixed'].includes(item.contentType ?? '') ||
+          ['video-only', 'video-or-mixed', 'mixed'].includes(
+            String(item.sourceMetadata?.mediaClassification),
+          )) &&
+        !source.files.some((f) => f.mime.startsWith('video/')) &&
+        !existing.some((a) => !a.disabledAt && a.mimeType.startsWith('video/'))
+      if (!stopReason && videoMissing)
+        stopReason =
+          'Video cover saved; actual video still needs user-initiated recording.'
+      if (!stopReason && source.metadata.carouselNeedsBrowser)
+        stopReason =
+          'Exposed images saved; remaining carousel slides need browser review.'
+      issueCategory ??= videoMissing ? 'video-needed' : 'incomplete'
+      return { stopReason, issueCategory, skipped: false }
     })
     if (!result) {
       trace.outcome = 'busy'
       return 'busy'
     }
-    if (result.stopReason) {
-      trace.outcome = 'blocked'
-      record(
-        'capture',
-        'stopped',
-        'capture-worker.server.ts:captureQueueTick',
-        { reason: result.stopReason },
-      )
-      await mutateCaptureQueue(db, 'queue-block', {
-        reason: 'Capture failed',
-        detail: result.stopReason.slice(0, 240),
-      })
-      return 'blocked'
-    }
+    if (result.stopReason)
+      throw new CaptureStopped(result.stopReason, result.issueCategory)
     await mutateCaptureQueue(
       db,
       'queue-finish-post',
@@ -270,28 +292,53 @@ export async function captureQueueTick(
       trace.outcome,
       'capture-worker.server.ts:captureQueueTick',
     )
-    return 'captured'
+    return result.skipped ? 'skipped' : 'captured'
   } catch (error) {
-    trace.outcome = 'blocked'
-    record('capture', 'stopped', 'capture-worker.server.ts:captureQueueTick', {
-      errorType: error instanceof Error ? error.name : 'Unknown',
-      reason:
-        error instanceof CaptureStopped
-          ? error.message.slice(0, 240)
-          : 'Unexpected failure; raw exception omitted to protect credentials',
-    })
-    // No automatic retries, credentials, alternate identities or access workarounds.
-    await mutateCaptureQueue(db, 'queue-block', {
-      reason: 'Capture failed',
-      detail:
-        error instanceof CaptureStopped
-          ? error.message.slice(0, 240)
-          : 'Capture failed. Review source availability or local storage before resuming.',
-    })
-    console.error(
-      'Capture queue stopped. Review the queue status; no automatic retry.',
+    const issue = captureIssue(error)
+    if (
+      issue.category === 'missing-media' &&
+      /\/(reel|tv)\//.test(current.canonicalUrl)
     )
-    return 'blocked'
+      issue.recovery = 'video'
+    const blocking = stopsQueue(issue.category)
+    trace.outcome = blocking ? 'blocked' : 'skipped'
+    record(
+      'capture',
+      trace.outcome,
+      'capture-worker.server.ts:captureQueueTick',
+      { category: issue.category, reason: issue.reason },
+    )
+    // Durable report first. If this fails, the item remains awaiting capture and
+    // the worker exits: no later item can silently erase a local persistence failure.
+    await db
+      .update(captureJobItems)
+      .set({ issue })
+      .where(
+        and(
+          eq(captureJobItems.jobId, current.jobId),
+          eq(captureJobItems.itemId, current.itemId),
+        ),
+      )
+    if (blocking) {
+      await mutateCaptureQueue(db, 'queue-block', {
+        reason: 'Capture failed',
+        detail: issue.reason,
+        category: issue.category,
+      })
+      return 'blocked'
+    }
+    await mutateCaptureQueue(
+      db,
+      'queue-finish-post',
+      {
+        jobId: current.jobId,
+        itemId: current.itemId,
+        outcome: 'skipped',
+        issue,
+      },
+      new Date(),
+    )
+    return 'skipped'
   } finally {
     // Outside the media transaction: failures remain reviewable after rollback.
     if (trace.events.length) {
@@ -302,7 +349,9 @@ export async function captureQueueTick(
           detail: JSON.stringify(trace),
         })
       } catch {
-        console.error('Capture debug log could not be saved.')
+        throw new Error(
+          'Capture debug log could not be saved; worker must stop for local review.',
+        )
       }
     }
   }

@@ -132,7 +132,13 @@
           b.getBoundingClientRect().width * b.getBoundingClientRect().height -
           a.getBoundingClientRect().width * a.getBoundingClientRect().height,
       )
-    const image = images[0]
+    // Prefer the immediate player child: covers may be inserted only after playback.
+    const image =
+      [...(player?.children || [])].find(
+        (el) =>
+          el.tagName === 'IMG' &&
+          (el.naturalWidth > 180 || el.getBoundingClientRect().width > 180),
+      ) || images[0]
     const videoElement = video?.matches?.('video')
       ? video
       : player?.querySelector('video')
@@ -154,6 +160,9 @@
       videoPresent: !!video,
       videoPlaying:
         !!videoElement && !videoElement.paused && !videoElement.ended,
+      videoDuration: Number.isFinite(videoElement?.duration)
+        ? videoElement.duration
+        : null,
       videoEnded: videoElement ? !!videoElement.ended : undefined,
       slideKey: (() => {
         const slide = (video || image)?.closest('li')

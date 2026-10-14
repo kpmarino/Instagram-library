@@ -143,6 +143,7 @@ it('archives one post under one item and preserves owner metadata', async () => 
       openGraphDescription: '',
       sourceUrl: 'https://www.instagram.com/artist/p/QUEUE/',
       imageSelection: 'rendered-cdn',
+      mediaClassification: 'unknown',
       carouselNeedsBrowser: false,
     },
     stopReason: undefined,
@@ -314,6 +315,7 @@ it('retains successful files after storage failure and blocks later source calls
       openGraphDescription: '',
       sourceUrl: 'https://www.instagram.com/p/PARTIAL/',
       imageSelection: 'open-graph-preview',
+      mediaClassification: 'unknown',
       carouselNeedsBrowser: false,
     },
     caption: '',
@@ -598,6 +600,7 @@ it('forces queued static refresh to rewrite existing CDN bytes without an extens
       openGraphDescription: '',
       sourceUrl: item.canonicalUrl,
       imageSelection: 'rendered-cdn',
+      mediaClassification: 'unknown',
       carouselNeedsBrowser: false,
     },
     urls: [],
@@ -610,7 +613,7 @@ it('forces queued static refresh to rewrite existing CDN bytes without an extens
       },
     ],
   }))
-  expect(await captureQueueTick(database, store, download)).toBe('captured')
+  expect(await captureQueueTick(database, store, download)).toBe('skipped')
   expect(store.put).toHaveBeenCalledTimes(1)
   expect(store.put.mock.calls[0].slice(0, 3)).toEqual([
     asset.objectKey,

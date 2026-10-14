@@ -358,7 +358,13 @@ export function MediaDialog({
             </section>
           )}
           <Separator />
-          <details className="rounded-lg border p-4">
+          <details
+            open={
+              typeof window !== 'undefined' &&
+              new URLSearchParams(window.location.search).has('recover')
+            }
+            className="rounded-lg border p-4"
+          >
             <summary className="cursor-pointer font-medium">
               Capture &amp; uploads
             </summary>
@@ -372,11 +378,15 @@ export function MediaDialog({
                   <div>
                     <dt className="text-muted-foreground">Post type</dt>
                     <dd className="mt-1">
-                      {item.contentType === 'video'
-                        ? 'Video · may include images'
-                        : item.contentType === 'image'
-                          ? 'Images · slide count unconfirmed'
-                          : 'Not identified yet'}
+                      {item.mediaClassification === 'video-only'
+                        ? 'Video-only · requires a saved video file'
+                        : item.mediaClassification === 'mixed'
+                          ? 'Mixed images and video'
+                          : item.contentType === 'video'
+                            ? 'Video · may include images'
+                            : item.contentType === 'image'
+                              ? 'Images · slide count unconfirmed'
+                              : 'Not identified yet'}
                     </dd>
                   </div>
                   <div>
@@ -413,7 +423,12 @@ export function MediaDialog({
               </section>
               <Separator />
               {!item.canonicalUrl.startsWith('https://local.invalid/') && (
-                <details>
+                <details
+                  open={
+                    typeof window !== 'undefined' &&
+                    new URLSearchParams(window.location.search).has('recover')
+                  }
+                >
                   <summary className="cursor-pointer text-sm font-medium">
                     Capture from Instagram
                   </summary>

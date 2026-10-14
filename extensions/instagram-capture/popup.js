@@ -6,7 +6,7 @@ let result = null,
   files = [],
   stop = false,
   previewUrls = []
-const pause = () => new Promise((resolve) => setTimeout(resolve, 2500))
+const pause = (ms = 2500) => new Promise((resolve) => setTimeout(resolve, ms))
 function pairing(value) {
   const p = JSON.parse(value),
     u = new URL(p.endpoint)
@@ -103,7 +103,7 @@ $('capture').onclick = async () => {
         previous: () => step('previous'),
         waitingForCover: () => {
           status.textContent =
-            'Waiting up to one minute for video playback, its cover and slide controls. Keep this popup open while playback finishes. If paused, Stop, finish playback in Instagram, then retry.'
+            'Checking this page every 20 seconds for the video cover and slide controls (up to the loaded duration plus 40 seconds, or 30 minutes if unknown). Keep this popup open while playback finishes. If paused, Stop, finish playback in Instagram, then retry.'
         },
         pause,
       },

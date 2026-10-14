@@ -47,7 +47,10 @@ it('persists a failed attempt outside the rolled-back media transaction without 
         'public-instagram.server.ts:parsePublicPost',
         { imageElements: 0 },
       )
-      throw new CaptureStopped('No uncropped public media is exposed.')
+      throw new CaptureStopped(
+        'No uncropped public media is exposed.',
+        'missing-media',
+      )
     }
     const store = {
       bucket: 'test',
@@ -59,17 +62,17 @@ it('persists a failed attempt outside the rolled-back media transaction without 
       },
       async remove() {},
     } as MediaStore
-    expect(await captureQueueTick(database, store, failed)).toBe('blocked')
-    expect((await readCaptureQueue(database)).control.paused).toBe(1)
+    expect(await captureQueueTick(database, store, failed)).toBe('skipped')
+    expect((await readCaptureQueue(database)).control.paused).toBe(0)
     const rows = await db.select().from(schema.auditEvents)
     const trace = JSON.parse(
       rows.find((x) => x.kind === 'capture_debug')!.detail!,
     )
-    expect(trace).toMatchObject({ itemId: item.id, outcome: 'blocked' })
+    expect(trace).toMatchObject({ itemId: item.id, outcome: 'skipped' })
     expect(trace.events).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ stage: 'selectors' }),
-        expect.objectContaining({ stage: 'capture', outcome: 'stopped' }),
+        expect.objectContaining({ stage: 'capture', outcome: 'skipped' }),
       ]),
     )
     expect(await db.select().from(schema.archivedAssets)).toHaveLength(0)

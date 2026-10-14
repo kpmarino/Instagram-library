@@ -228,6 +228,10 @@ export async function handleLibrary(
             .enum(['exact', 'similar'])
             .parse(url.searchParams.get('hashtagMode') ?? 'exact'),
           itemSortInput.parse(url.searchParams.get('sort') ?? 'saved-desc'),
+          undefined,
+          z
+            .enum(['all', 'video', 'non-video', 'unknown'])
+            .parse(url.searchParams.get('mediaType') ?? 'all'),
         ),
       )
     }

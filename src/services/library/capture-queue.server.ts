@@ -1,3 +1,4 @@
+import { captureIssue } from '../../domain/media/capture-issue'
 import { libraryItemOrder } from './items.server'
 import { itemSortInput } from '../../domain/items/sorting'
 import { delaySeconds } from '../../domain/settings/pacing'
@@ -47,6 +48,7 @@ export async function readCaptureQueue(db: Db) {
   const jobFields = {
     id: captureJobs.id,
     scope: captureJobs.scope,
+    retryOf: captureJobs.retryOf,
     name: captureJobs.name,
     status: captureJobs.status,
     cooldownMinutes: captureJobs.cooldownMinutes,
@@ -54,6 +56,10 @@ export async function readCaptureQueue(db: Db) {
     pacingEnabled: captureJobs.pacingEnabled,
     createdAt: captureJobs.createdAt,
     total: sql<number>`(select count(*)::int from capture_job_items where job_id = capture_jobs.id)`,
+    captured: sql<number>`(select count(*)::int from capture_job_items where job_id = capture_jobs.id and status = 'captured')`,
+    skipped: sql<number>`(select count(*)::int from capture_job_items where job_id = capture_jobs.id and status = 'skipped')`,
+    attention: sql<number>`(select count(*)::int from capture_job_items where job_id = capture_jobs.id and (status='skipped' or (issue is not null and status <> 'captured')))`,
+    pending: sql<number>`(select count(*)::int from capture_job_items where job_id = capture_jobs.id and status in ('queued','awaiting_capture') and issue is null)`,
     done: sql<number>`(select count(*)::int from capture_job_items where job_id = capture_jobs.id and status in ('captured','skipped'))`,
   }
   const history = await db
@@ -89,11 +95,33 @@ export async function readCaptureQueue(db: Db) {
       ),
     )
     .limit(1)
+  const report = await db
+    .select({
+      jobId: captureJobItems.jobId,
+      itemId: captureJobItems.itemId,
+      position: captureJobItems.position,
+      status: captureJobItems.status,
+      issue: captureJobItems.issue,
+      sourceUrl: savedItems.originalUrl,
+    })
+    .from(captureJobItems)
+    .innerJoin(savedItems, eq(savedItems.id, captureJobItems.itemId))
+    .where(
+      and(
+        sql`${captureJobItems.issue} IS NOT NULL`,
+        inArray(captureJobItems.jobId, [
+          ...new Set([...jobs, ...history].map((j) => j.id)),
+        ]),
+      ),
+    )
+    .orderBy(captureJobItems.position)
   return {
+    report,
     cooldownMinutes,
     control: control ?? {
       paused: 0,
       stopReason: null,
+      stopCategory: null,
       nextCollectionAt: null,
       nextPostAt: null,
     },
@@ -109,7 +137,49 @@ export async function mutateCaptureQueue(
   action: string,
   raw: unknown,
   now = new Date(),
+  retryOf?: string,
 ) {
+  if (action === 'queue-retry') {
+    const { jobId, ids } = z
+      .object({ jobId: z.uuid(), ids: z.array(z.uuid()).min(1).max(250) })
+      .strict()
+      .parse(raw)
+    const [job] = await db
+      .select()
+      .from(captureJobs)
+      .where(eq(captureJobs.id, jobId))
+    if (!job || !['completed', 'cancelled'].includes(job.status))
+      throw new LibraryInputError(
+        'Finish or cancel this run before retrying issues.',
+      )
+    const issues = await db
+      .select()
+      .from(captureJobItems)
+      .where(
+        and(
+          eq(captureJobItems.jobId, jobId),
+          inArray(captureJobItems.itemId, ids),
+        ),
+      )
+      .orderBy(captureJobItems.position)
+    if (
+      issues.length !== new Set(ids).size ||
+      issues.some((i) => !i.issue || i.status === 'captured')
+    )
+      throw new LibraryInputError('Select affected objects from this report.')
+    return mutateCaptureQueue(
+      db,
+      'queue-capture',
+      {
+        ids: issues.map((i) => i.itemId),
+        refresh: true,
+        pacingEnabled: job.pacingEnabled,
+        cooldownMinutes: job.cooldownMinutes,
+      },
+      now,
+      jobId,
+    )
+  }
   return db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(741922)`)
     await tx.insert(captureQueue).values({ id: 1 }).onConflictDoNothing()
@@ -120,11 +190,16 @@ export async function mutateCaptureQueue(
     const updateControl = (value: Partial<typeof captureQueue.$inferInsert>) =>
       tx.update(captureQueue).set(value).where(eq(captureQueue.id, 1))
     if (action === 'queue-pause') {
-      await updateControl({ paused: 1, stopReason: 'Paused by you.' })
+      if (control.paused && control.stopCategory !== 'manual') return
+      await updateControl({
+        paused: 1,
+        stopReason: 'Paused by you.',
+        stopCategory: 'manual',
+      })
       return
     }
     if (action === 'queue-block') {
-      const { reason, detail } = z
+      const { reason, detail, category } = z
         .object({
           reason: z.enum([
             'Login required',
@@ -133,14 +208,50 @@ export async function mutateCaptureQueue(
             'Capture failed',
           ]),
           detail: z.string().max(240).optional(),
+          category: z.enum(['restriction', 'local-failure']).optional(),
         })
         .strict()
         .parse(raw)
-      await updateControl({ paused: 1, stopReason: detail || reason })
+      await updateControl({
+        paused: 1,
+        stopReason: detail || reason,
+        stopCategory: category ?? 'restriction',
+      })
       return
     }
-    if (action === 'queue-resume') {
-      await updateControl({ paused: 0, stopReason: null })
+    if (
+      ['queue-resume', 'queue-resume-now', 'queue-skip-wait'].includes(action)
+    ) {
+      const lock = await tx.execute(
+        sql`select pg_try_advisory_xact_lock(741920) as acquired`,
+      )
+      if (!lock.rows[0]?.acquired)
+        throw new LibraryInputError(
+          'A post is in flight. Wait for it to finish.',
+        )
+      if (
+        action !== 'queue-resume' &&
+        control.paused &&
+        control.stopCategory !== 'manual'
+      )
+        throw new LibraryInputError(
+          'Review this source or local failure before resuming.',
+        )
+      if (action === 'queue-skip-wait' && control.paused)
+        throw new LibraryInputError('Resume the paused queue first.')
+      if (
+        action === 'queue-resume-now' &&
+        (!control.paused || control.stopCategory !== 'manual')
+      )
+        throw new LibraryInputError('The queue is not manually paused.')
+      await updateControl({
+        paused: 0,
+        stopReason: null,
+        stopCategory: null,
+        ...(action !== 'queue-resume'
+          ? { nextPostAt: now, nextCollectionAt: now }
+          : {}),
+      })
       return
     }
     if (action === 'queue-cancel') {
@@ -226,7 +337,7 @@ export async function mutateCaptureQueue(
           .where(eq(savedItems.id, singleItem))
         if (!item || item.deletedAt)
           throw new LibraryInputError('Saved post not found.')
-        name = item.title || 'Selected post'
+        name = 'Selected post'
       }
       if (!ids && !singleItem && scope !== 'all' && scope !== 'unfiled') {
         const [folder] = await tx
@@ -281,6 +392,7 @@ export async function mutateCaptureQueue(
         .insert(captureJobs)
         .values({
           scope,
+          retryOf,
           name,
           cooldownMinutes,
           forceRefresh: input.refresh,
@@ -375,11 +487,19 @@ export async function mutateCaptureQueue(
       return { itemId: next.itemId }
     }
     if (action === 'queue-finish-post') {
-      const { jobId, itemId, outcome } = z
+      const { jobId, itemId, outcome, issue } = z
         .object({
           jobId: z.uuid(),
           itemId: z.uuid(),
           outcome: z.enum(['captured', 'skipped']),
+          issue: z
+            .object({
+              category: z.string().max(40),
+              reason: z.string().max(240),
+              recovery: z.enum(['images', 'video', 'review']),
+              recordedAt: z.string(),
+            })
+            .optional(),
         })
         .strict()
         .parse(raw)
@@ -387,7 +507,6 @@ export async function mutateCaptureQueue(
         .select()
         .from(captureJobs)
         .where(eq(captureJobs.id, jobId))
-      if (job?.status === 'cancelled') return
       const [item] = await tx
         .select()
         .from(captureJobItems)
@@ -398,7 +517,7 @@ export async function mutateCaptureQueue(
             eq(captureJobItems.status, 'awaiting_capture'),
           ),
         )
-      if (!job || job.status !== 'active' || !item)
+      if (!job || !['active', 'cancelled'].includes(job.status) || !item)
         throw new LibraryInputError(
           'This post is no longer the active capture.',
         )
@@ -415,13 +534,28 @@ export async function mutateCaptureQueue(
       }
       await tx
         .update(captureJobItems)
-        .set({ status: outcome })
+        .set({
+          status: outcome,
+          issue:
+            issue ??
+            (outcome === 'skipped'
+              ? {
+                  ...captureIssue(undefined),
+                  category: 'incomplete',
+                  reason: 'Skipped by user or removed object.',
+                  recovery: 'images',
+                }
+              : item.issue
+                ? { ...item.issue, resolvedAt: now.toISOString() }
+                : null),
+        })
         .where(
           and(
             eq(captureJobItems.jobId, jobId),
             eq(captureJobItems.itemId, itemId),
           ),
         )
+      if (job.status === 'cancelled') return
       const [pending] = await tx
         .select()
         .from(captureJobItems)

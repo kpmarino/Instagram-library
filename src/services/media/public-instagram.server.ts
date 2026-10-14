@@ -7,7 +7,8 @@ import {
   MAX_CAPTURE_BYTES,
   MAX_ASSETS,
 } from '../../domain/media/files'
-export class CaptureStopped extends Error {}
+import { CaptureStopped } from '../../domain/media/capture-issue'
+export { CaptureStopped } from '../../domain/media/capture-issue'
 export function instagramPostId(value: string) {
   const u = new URL(value)
   if (
@@ -64,10 +65,12 @@ export function parsePublicPost(
   )
     throw new CaptureStopped(
       'Instagram requires login or shows an access restriction. Review before resuming.',
+      'restriction',
     )
   if (!meta('og:url') || instagramPostId(meta('og:url')) !== sourceId)
     throw new CaptureStopped(
       'Public post identity could not be verified. Login or source access may be required.',
+      'restriction',
     )
   trace?.(
     'identity',
@@ -234,6 +237,7 @@ export function parsePublicPost(
   if (!urls.length)
     throw new CaptureStopped(
       'No uncropped image was found in the initial HTML response. The browser may load a full image after rendering; no cropped preview was downloaded.',
+      'missing-media',
     )
   if (urls.length > MAX_ASSETS || urls.some((value) => !allowedMedia(value)))
     throw new CaptureStopped('Post media uses an unsupported source host.')
@@ -268,6 +272,8 @@ export function parsePublicPost(
       openGraphDescription: description,
       sourceUrl: meta('og:url'),
       imageSelection,
+      mediaClassification:
+        contentType === 'video' ? 'video-or-mixed' : 'unknown',
       carouselNeedsBrowser:
         $('._9zm2,[aria-label="Next"],[aria-label="Next image"]').length > 0,
     },
@@ -286,6 +292,7 @@ async function boundedFetch(
     if (!allow(current))
       throw new CaptureStopped(
         'Unexpected source redirect. Review before resuming.',
+        'restriction',
       )
     trace?.('fetch', 'requested', 'public-instagram.server.ts:boundedFetch', {
       url: traceUrl(current),
@@ -301,6 +308,11 @@ async function boundedFetch(
         Accept: '*/*',
       },
       signal,
+    }).catch(() => {
+      throw new CaptureStopped(
+        'Source request failed or timed out.',
+        'source-unavailable',
+      )
     })
     trace?.('fetch', 'response', 'public-instagram.server.ts:boundedFetch', {
       url: traceUrl(current),
@@ -311,6 +323,7 @@ async function boundedFetch(
       await response.body?.cancel()
       throw new CaptureStopped(
         `Source access stopped (HTTP ${response.status}). No automatic retry.`,
+        'restriction',
       )
     }
     if (response.status >= 300 && response.status < 400) {
@@ -360,54 +373,74 @@ export async function downloadPublicPost(
   signal = AbortSignal.timeout(90000),
   trace?: TraceRecorder,
 ) {
-  instagramPostId(url)
-  const page = await boundedFetch(
-    url,
-    3 * 1024 * 1024,
-    (value) => {
+  try {
+    instagramPostId(url)
+    const page = await boundedFetch(
+      url,
+      3 * 1024 * 1024,
+      (value) => {
+        try {
+          return instagramPostId(value) === instagramPostId(url)
+        } catch {
+          return false
+        }
+      },
+      fetcher,
+      signal,
+      trace,
+    )
+    if (!page.type.includes('text/html'))
+      throw new CaptureStopped('Source did not return an Instagram page.')
+    const post = parsePublicPost(page.bytes.toString('utf8'), url, trace)
+    const files = []
+    let total = 0
+    // One post operation, with sequential media requests and no discovery/crawling.
+    let stopReason: string | undefined
+    let issueCategory:
+      | import('../../domain/media/capture-issue').CaptureIssueCategory
+      | undefined
+    for (const mediaUrl of post.urls) {
       try {
-        return instagramPostId(value) === instagramPostId(url)
-      } catch {
-        return false
+        const asset = await boundedFetch(
+          mediaUrl,
+          MAX_FILE_BYTES,
+          allowedMedia,
+          fetcher,
+          signal,
+          trace,
+        )
+        total += asset.bytes.byteLength
+        if (total > MAX_CAPTURE_BYTES)
+          throw new CaptureStopped('This post exceeds 128 MiB.')
+        files.push({
+          bytes: asset.bytes,
+          mime: mediaType(asset.bytes),
+          originalUrl: mediaUrl,
+        })
+      } catch (error) {
+        if (!files.length) throw error
+        issueCategory =
+          error instanceof CaptureStopped
+            ? error.category
+            : 'source-unavailable'
+        stopReason =
+          error instanceof CaptureStopped
+            ? error.message
+            : 'Media download failed. Review before resuming.'
+        break
       }
-    },
-    fetcher,
-    signal,
-    trace,
-  )
-  if (!page.type.includes('text/html'))
-    throw new CaptureStopped('Source did not return an Instagram page.')
-  const post = parsePublicPost(page.bytes.toString('utf8'), url, trace)
-  const files = []
-  let total = 0
-  // One post operation, with sequential media requests and no discovery/crawling.
-  let stopReason: string | undefined
-  for (const mediaUrl of post.urls) {
-    try {
-      const asset = await boundedFetch(
-        mediaUrl,
-        MAX_FILE_BYTES,
-        allowedMedia,
-        fetcher,
-        signal,
-        trace,
-      )
-      total += asset.bytes.byteLength
-      if (total > MAX_CAPTURE_BYTES)
-        throw new CaptureStopped('This post exceeds 128 MiB.')
-      files.push({
-        bytes: asset.bytes,
-        mime: mediaType(asset.bytes),
-        originalUrl: mediaUrl,
-      })
-    } catch (error) {
-      if (!files.length) throw error
-      stopReason =
-        error instanceof CaptureStopped
-          ? error.message
-          : 'Media download failed. Review before resuming.'
-      break
     }
+    return {
+      ...post,
+      files,
+      stopReason,
+      ...(issueCategory ? { issueCategory } : {}),
+    }
+  } catch (error) {
+    if (error instanceof CaptureStopped) throw error
+    throw new CaptureStopped(
+      'Source media could not be read or decoded.',
+      'source-unavailable',
+    )
   }
-  return { ...post, files, stopReason }
 }

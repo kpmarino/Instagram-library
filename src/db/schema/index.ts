@@ -160,6 +160,7 @@ export const captureQueue = pgTable(
     ownerName: text('owner_name').notNull().default('Owner'),
     paused: integer('paused').notNull().default(0),
     stopReason: text('stop_reason'),
+    stopCategory: text('stop_category'),
     nextCollectionAt: timestamp('next_collection_at', { withTimezone: true }),
     nextPostAt: timestamp('next_post_at', { withTimezone: true }),
   },
@@ -173,6 +174,7 @@ export const captureJobs = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     scope: text('scope').notNull(),
+    retryOf: uuid('retry_of'),
     name: text('name').notNull(),
     status: text('status').notNull().default('queued'),
     pacingEnabled: boolean('pacing_enabled').notNull().default(true),
@@ -209,6 +211,13 @@ export const captureJobItems = pgTable(
       .notNull()
       .references(() => savedItems.id, { onDelete: 'cascade' }),
     position: integer('position').notNull(),
+    issue: jsonb('issue').$type<{
+      category: string
+      reason: string
+      recovery: 'images' | 'video' | 'review'
+      recordedAt: string
+      resolvedAt?: string
+    }>(),
     status: text('status').notNull().default('queued'),
   },
   (t) => [
