@@ -49,3 +49,5 @@ Planning records intent and decisions; technical references record implemented b
 - [Instagram Video Capture Options](22_INSTAGRAM_VIDEO_CAPTURE_OPTIONS.md) — observed blob player and review-only recording alternatives.
 
 - [Browser Capture and Recording](23_BROWSER_CAPTURE_AND_RECORDING.md) — accepted manual recording, single-post carousel traversal and live local testing.
+
+- [24 Capture Queue Recovery and Manual Control](24_CAPTURE_QUEUE_RECOVERY_AND_MANUAL_CONTROL.md): pending requirements/design for direct cancellation, continue-and-report, video recovery/filtering and manual pacing overrides.

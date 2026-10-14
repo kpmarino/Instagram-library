@@ -1,9 +1,9 @@
 # Capability Inventory
 
 **Project:** Instagram Library
-**Owner:** Kevin
+**Owner:** Keily
 **Status:** Draft
-**Last Updated:** 2026-10-09
+**Last Updated:** 2026-10-14
 
 ## Purpose
 
@@ -67,7 +67,7 @@ Collection menus, pinned groups, numbered pagination with ellipses and optional 
 
 ## Color Workspace Expansion
 
-Bulk color/image/folder imports, local rectangular-region analysis, saved color/product rankings, post/collection favorites, post/asset workflow states, recoverable bulk Trash, multi-select operations, source-display overrides, manual hashtags, theme/accessibility settings and local owner audit are implemented in the separate color-workspace preview. The AI gateway/ledger is tested with adapters, but concrete provider drivers, paid calls, provider-side limits and image-grounded alt-text generation remain unconfigured. Brand datasets, budgets and retention decisions require owner input. Instagram video changes are proposal only. See [requirements](16_COLOR_WORKSPACE_REQUIREMENTS.md).
+Bulk color/image/folder imports, local rectangular-region analysis, saved color/product rankings, post/collection favorites, post/asset workflow states, recoverable bulk Trash, multi-select operations, source-display overrides, manual hashtags, theme/accessibility settings and local owner audit are implemented in the separate color-workspace preview. The AI gateway/ledger is tested with adapters, but concrete provider drivers, paid calls, provider-side limits and image-grounded alt-text generation remain unconfigured. Brand datasets, budgets and retention decisions require owner input. User-initiated tab recording is implemented; element-stream capture remains experimental, as detailed below. See [requirements](16_COLOR_WORKSPACE_REQUIREMENTS.md).
 
 ## Compact UI and Product Website Imports
 
@@ -94,3 +94,9 @@ Object capture spacing defaults to fixed 30 seconds and supports a custom fixed 
 Capture results are separated into a compact current log and a collapsed recent activity history. Post captions use bounded, keyboard-focusable scroll blocks with scroll containment, including inside the media dialog.
 
 Capture activity history is available under Settings → Activity log; the library queue retains current-run progress and a link to that page.
+
+## Pending Queue Recovery and Manual Control
+
+[Requirements Q-01 through Q-10](24_CAPTURE_QUEUE_RECOVERY_AND_MANUAL_CONTROL.md) are requested but not implemented: compact active-refresh copy, direct collapsed-header cancellation, continue past ordinary object issues, durable actionable issue reports, targeted recovery, video-only helper flags, video/non-video filtering and one-time Resume now / Skip wait controls. Current Resume after review clears pause state but preserves persisted waits. Source restrictions remain a separate review stop. Runtime changes are deferred until the current refresh completes or is cancelled and the queue is idle.
+
+The October 13 captureStream probe generated a Chrome recording Blob; exported playback/attachment and integration remain unverified. Existing tab recording is retained. Neither that probe nor browser-assisted sample image refresh adds browser rendering to the normal worker.

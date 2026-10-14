@@ -4,7 +4,7 @@
 
 The owner explicitly starts unattended capture for All items, Unfiled or a named collection. URL ingestion alone performs no source requests. A separate `npm run capture:worker` process downloads exposed metadata and media from selected public Instagram post pages. It does not access logged-in accounts, private APIs, Saved feeds or complete carousel data. Each post remains one SavedItem. Public preview capture remains partial; inspect the original before deleting its Instagram save.
 
-The connector sends no account credentials or cookies, uses an explicit personal-archive user agent and validates post identity, redirects and Instagram/CDN HTTPS hosts. It reads Open Graph metadata, then downloads exposed files sequentially. A logical post operation can involve several HTTP requests. No human simulation, random timing, proxy rotation or restriction bypass is implemented. Pauses limit activity; they cannot guarantee permission or prevent restrictions.
+The connector sends no account credentials or cookies, uses an explicit personal-archive user agent and validates post identity, redirects and Instagram/CDN HTTPS hosts. It reads Open Graph metadata, then downloads exposed files sequentially. A logical post operation can involve several HTTP requests. Post pacing supports fixed or random configured delays; it does not simulate human behavior. No proxy rotation or restriction bypass is implemented. Pauses limit activity; they cannot guarantee permission or prevent restrictions.
 
 ## Durable Queue
 
@@ -89,3 +89,7 @@ The library polls its local queue every five seconds. The collapsed queue summar
 Public-page capture rejects CDN image URLs with known `stp` crop transforms, filters all exposed srcset alternatives before selecting the largest allowed reference, and requests HTML/media with `cache: no-store`. It never rewrites signatures, invents larger URL variants or resizes received bytes. If only a cropped preview is exposed, capture stops before downloading it, reports that browser capture is needed and pauses for review. A small uncropped reference may still be the largest file exposed; this is not proof of original resolution.
 
 The worker does not run page JavaScript or click carousel controls. Next controls, including semantic Next/Next image and `_9zm2`, indicate that browser assistance is needed. Captured/processed job counts describe post operations, not a verified count of carousel slides. Whole stored images now fit inside gallery cards without a CSS crop; existing cropped bytes remain cropped until replaced. A persistent collection browser runner is proposed, not implemented.
+
+## Manual Resume and Pending Improvements
+
+Current Resume after review clears the queue pause and saved stop reason but preserves next-post/next-collection wait timestamps. It is not a skip-wait action. Direct Resume now / Skip wait controls, actionable per-object recovery reports and the other newly requested changes remain [pending requirements](../../about-this-repo/planning/24_CAPTURE_QUEUE_RECOVERY_AND_MANUAL_CONTROL.md), gated on the current refresh finishing. This reference does not describe those controls as delivered.
