@@ -60,7 +60,7 @@ Track granted, required and revoked access in the [local permissions register](.
 
 ## Delayed Video Covers and Recovery
 
-Helper 0.1.3 checks the already rendered post every 20 seconds when video playback or a missing cover delays slide navigation. It first checks for an image immediately inside the Video player element, then other images in the same slide and the video poster. It never reloads the page or starts playback for you. Keep the popup open and finish playback normally. A loaded duration gets 40 seconds of grace, with a one-minute minimum and a 30-minute application bound; an unknown duration gets the 30-minute bound. Stop remains available. Closing the popup abandons the attempt; nothing uploads until review and Attach.
+Helper 0.1.4 checks the already rendered post every 20 seconds when video playback or a missing cover delays slide navigation. It first checks for an image immediately inside the Video player element, then other images in the same slide and the video poster. It never reloads the page or starts playback for you. Keep the popup open and finish playback normally. A loaded duration gets 40 seconds of grace, with a one-minute minimum and a 30-minute application bound; an unknown duration gets the 30-minute bound. Stop remains available. Closing the popup abandons the attempt; nothing uploads until review and Attach.
 
 These checks capture images and video covers, not video files. For an actual video, use Capture & uploads → Record video in the object's details, select its playing tab in the browser's sharing picker and enable audio if wanted. The picker labels belong to the browser. Tab recording captures the tab, so avoid overlays. captureStream integration is still a separate unverified experiment.
 

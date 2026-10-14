@@ -88,7 +88,16 @@
       x = (r.left + r.right) / 2,
       y = (r.top + r.bottom) / 2,
       frame = root.getBoundingClientRect()
-    if (x < frame.left || x > frame.right || y < frame.top || y > frame.bottom)
+    if (
+      x < 0 ||
+      x > innerWidth ||
+      y < 0 ||
+      y > innerHeight ||
+      x < frame.left ||
+      x > frame.right ||
+      y < frame.top ||
+      y > frame.bottom
+    )
       return false
     for (
       let n = el.parentElement, count = 0;
@@ -111,37 +120,69 @@
     return true
   }
   function snapshot() {
-    const root = context(),
-      player =
-        [...root.querySelectorAll('[aria-label="Video player"]')].find((el) =>
-          active(el, root),
-        ) || (root.matches('[aria-label="Video player"]') ? root : null)
-    const video =
-      player ||
-      [...root.querySelectorAll('video')].find((el) => active(el, root))
-    // Instagram can insert the cover alongside the player, within the same slide.
-    const target =
-      player?.closest?.('li') || player?.parentElement || player || root
+    const root = context()
+    const sizeable = (el) =>
+      el.naturalWidth > 180 || el.getBoundingClientRect().width > 180
+    const frameOf = (el) => {
+      if (!el) return null
+      const slide = el.closest('li')
+      if (slide && root.contains(slide)) return slide
+      const player = el.closest('[aria-label="Video player"]')
+      const frame = player?.parentElement || el.parentElement
+      return frame === root || root.contains?.(frame) ? frame : root
+    }
+    const videos = [...root.querySelectorAll('video')].filter((el) =>
+      active(el, root),
+    )
+    const visibleImages = [...root.querySelectorAll('img')].filter(
+      (el) =>
+        active(el, root) &&
+        sizeable(el) &&
+        !el.closest('a[href*="/p/"],a[href*="/reel/"]'),
+    )
+    const anchor = [...visibleImages, ...videos].sort((a, b) => {
+      const area = (el) => {
+        const r = el.getBoundingClientRect()
+        return r.width * r.height
+      }
+      return area(b) - area(a)
+    })[0]
+    const players = [
+      ...root.querySelectorAll('[aria-label="Video player"]'),
+    ].filter((el) => active(el, root))
+    if (root.matches('[aria-label="Video player"]')) players.unshift(root)
+    // A labelled wrapper is not evidence that playback is happening. Bind all
+    // video checks to the same slide/frame as the selected media, not the article.
+    const player =
+      players.find(
+        (el) =>
+          !anchor || el.contains?.(anchor) || frameOf(el) === frameOf(anchor),
+      ) || null
+    const playerVideo = player?.querySelector('video')
+    const videoElement =
+      videos.find(
+        (el) =>
+          !anchor || frameOf(el) === frameOf(anchor) || player?.contains?.(el),
+      ) || (playerVideo && active(playerVideo, root) ? playerVideo : null)
+    const target = player
+      ? frameOf(player) || player
+      : anchor
+        ? frameOf(anchor) || root
+        : root
     const images = [...target.querySelectorAll('img')]
-      .filter((el) => (player ? true : active(el, root)))
-      .filter(
-        (el) => el.naturalWidth > 180 || el.getBoundingClientRect().width > 180,
-      )
-      .sort(
-        (a, b) =>
-          b.getBoundingClientRect().width * b.getBoundingClientRect().height -
-          a.getBoundingClientRect().width * a.getBoundingClientRect().height,
-      )
-    // Prefer the immediate player child: covers may be inserted only after playback.
+      .filter((el) => sizeable(el) && (player ? true : active(el, root)))
+      .sort((a, b) => {
+        const area = (el) => {
+          const r = el.getBoundingClientRect()
+          return r.width * r.height
+        }
+        return area(b) - area(a)
+      })
     const image =
       [...(player?.children || [])].find(
-        (el) =>
-          el.tagName === 'IMG' &&
-          (el.naturalWidth > 180 || el.getBoundingClientRect().width > 180),
+        (el) => el.tagName === 'IMG' && sizeable(el),
       ) || images[0]
-    const videoElement = video?.matches?.('video')
-      ? video
-      : player?.querySelector('video')
+    const video = videoElement
     const poster = videoElement?.getAttribute('poster')
     const meta = (key) =>
       document

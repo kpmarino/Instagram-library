@@ -357,16 +357,18 @@ it('rechecks navigation after video playback stops even when a cover was already
   expect(adapter.next).toHaveBeenCalledTimes(2)
 })
 
-it('does not declare a playing or paused unfinished video complete at the one-minute limit', async () => {
+it('bounds actual playback waits and reports paused unfinished playback immediately', async () => {
   for (const videoPlaying of [true, false]) {
     const adapter = driver([
       { ...image(1), videoPresent: true, videoPlaying, videoEnded: false },
     ])
     const result = await walkPost(adapter, url)
     expect(result.reachedEnd).toBe(false)
-    expect(result.reason).toContain('within the playback wait limit')
+    expect(result.reason).toContain(
+      videoPlaying ? 'within the playback wait limit' : 'Video is paused',
+    )
     expect(result.assets).toHaveLength(1)
-    expect(adapter.pause).toHaveBeenCalledTimes(90)
+    expect(adapter.pause).toHaveBeenCalledTimes(videoPlaying ? 90 : 0)
     expect(adapter.next).not.toHaveBeenCalled()
   }
 })
@@ -408,4 +410,158 @@ it('polls the rendered page at 20-second intervals beyond one minute using loade
   expect(adapter.pause.mock.calls.every((args) => args[0] === 20000)).toBe(true)
   expect(adapter.pause.mock.calls.length).toBeGreaterThan(3)
   expect(result.assets[0].kind).toBe('video-cover')
+})
+
+function renderedFixture() {
+  function element(tag, attrs = {}, width = 400, height = 500) {
+    const el = {
+      tagName: tag.toUpperCase(),
+      parentElement: null,
+      children: [],
+      naturalWidth: tag === 'img' ? 1440 : 0,
+      getBoundingClientRect: () => ({
+        left: 0,
+        top: 0,
+        right: width,
+        bottom: height,
+        width,
+        height,
+      }),
+      getAttribute: (key) => attrs[key] ?? null,
+      matches(selector) {
+        return selector === '[aria-label="Video player"]'
+          ? attrs['aria-label'] === 'Video player'
+          : selector === tag
+      },
+      contains(child) {
+        return child === this || this.children.some((c) => c.contains(child))
+      },
+      closest(selector) {
+        if (this.matches(selector)) return this
+        return this.parentElement?.closest(selector) ?? null
+      },
+      querySelectorAll(selector) {
+        return this.children.flatMap((c) => [
+          ...(selector === 'button,[role="button"],[aria-label]'
+            ? c.getAttribute('aria-label')
+              ? [c]
+              : []
+            : c.matches(selector)
+              ? [c]
+              : []),
+          ...c.querySelectorAll(selector),
+        ])
+      },
+      querySelector(selector) {
+        return this.querySelectorAll(selector)[0] ?? null
+      },
+      append(child) {
+        child.parentElement = this
+        this.children.push(child)
+        return child
+      },
+    }
+    return el
+  }
+  const root = element('article', {}, 1000, 800)
+  const page = {
+    location: { href: url },
+    innerWidth: 1200,
+    innerHeight: 900,
+    getComputedStyle: () => ({
+      display: 'block',
+      visibility: 'visible',
+      overflowX: 'visible',
+      overflowY: 'visible',
+    }),
+    document: {
+      querySelector: () => null,
+      querySelectorAll: (selector) => (selector === 'article' ? [root] : []),
+    },
+  }
+  return {
+    element,
+    root,
+    page,
+    snapshot() {
+      runInNewContext(
+        readFileSync(
+          new URL('../extensions/instagram-capture/dom.js', import.meta.url),
+          'utf8',
+        ),
+        page,
+      )
+      return page.personalLibraryCapture.snapshot()
+    },
+  }
+}
+it('a static image inside a Video player wrapper is not actual playback and never waits', async () => {
+  const f = renderedFixture(),
+    player = f.root.append(f.element('div', { 'aria-label': 'Video player' }))
+  player.append(
+    f.element('img', {
+      src: 'https://scontent.cdninstagram.com/static.jpg?stp=dst-jpg_e35_tt6',
+    }),
+  )
+  const s = f.snapshot()
+  expect(s.videoPresent).toBe(false)
+  expect(s.videoPlaying).toBe(false)
+  const adapter = driver([
+    { ...s, asset: { url: s.image.src, kind: s.image.kind } },
+  ])
+  const result = await walkPost(adapter, url)
+  expect(adapter.pause).not.toHaveBeenCalled()
+  expect(result.reachedEnd).toBe(true)
+  expect(result.assets).toHaveLength(1)
+})
+it('another slide video cannot trigger a playback wait or replace the active static image', async () => {
+  const f = renderedFixture(),
+    photoSlide = f.root.append(f.element('li')),
+    videoSlide = f.root.append(f.element('li', {}, 200, 250))
+  const img = photoSlide.append(
+    f.element('img', {
+      src: 'https://scontent.cdninstagram.com/static.jpg?stp=dst-jpg_e35_tt6',
+    }),
+  )
+  const player = videoSlide.append(
+    f.element('div', { 'aria-label': 'Video player' }, 200, 250),
+  )
+  const video = player.append(f.element('video', {}, 200, 250))
+  video.paused = false
+  video.ended = false
+  video.duration = 1200
+  const s = f.snapshot()
+  expect(s.videoPresent).toBe(false)
+  expect(s.image.src).toBe(img.getAttribute('src'))
+  const adapter = driver([
+    { ...s, asset: { url: s.image.src, kind: s.image.kind } },
+  ])
+  await walkPost(adapter, url)
+  expect(adapter.pause).not.toHaveBeenCalled()
+})
+it('an available video cover and Next control advance immediately rather than waiting for playback', async () => {
+  const adapter = driver([
+    { ...image(1), videoPresent: true, videoPlaying: true, videoEnded: false },
+    image(2),
+  ])
+  const result = await walkPost(adapter, url)
+  expect(result.assets).toHaveLength(2)
+  expect(adapter.pause).toHaveBeenCalledTimes(1)
+  expect(adapter.pause).toHaveBeenCalledWith()
+})
+
+it('a hidden video element does not turn its visible static image into a playback wait', () => {
+  const f = renderedFixture(),
+    player = f.root.append(f.element('div', { 'aria-label': 'Video player' }))
+  player.append(
+    f.element('img', {
+      src: 'https://scontent.cdninstagram.com/static.jpg?stp=dst-jpg_e35_tt6',
+    }),
+  )
+  const hidden = player.append(f.element('video', {}, 0, 0))
+  hidden.paused = true
+  hidden.ended = false
+  const s = f.snapshot()
+  expect(s.videoPresent).toBe(false)
+  expect(s.image.src).toContain('static.jpg')
 })

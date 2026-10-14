@@ -72,20 +72,31 @@ export async function walkPost(adapter, expectedUrl) {
   async function readSlide() {
     let current = check(await adapter.snapshot())
     const awaitingPlayback = (s) =>
-      s.videoPlaying === true ||
-      (s.videoPresent && s.videoEnded === false && !s.hasNext && !s.hasPrevious)
-    if (current.asset && !awaitingPlayback(current)) return current
+      s.videoPresent === true && s.videoPlaying === true && !s.hasNext
+    const pausedWithoutNavigation = (s) =>
+      s.videoPresent === true &&
+      s.videoPlaying === false &&
+      s.videoEnded === false &&
+      !s.hasNext
+    // Static images (including a labelled wrapper with no video element) never
+    // enter playback waits. A ready cover plus Next is also ready to advance.
     if (!current.videoPresent) return current
+    if (current.asset && pausedWithoutNavigation(current))
+      return { ...current, videoPaused: true }
+    if (current.asset && !awaitingPlayback(current)) return current
     const initial = current
-    const waitMs = Math.min(
-      30 * 60000,
-      Math.max(
-        60000,
-        (Number.isFinite(current.videoDuration)
-          ? current.videoDuration * 1000
-          : 30 * 60000) + 40000,
-      ),
-    )
+    const waitMs =
+      current.videoPlaying === false
+        ? 60000
+        : Math.min(
+            30 * 60000,
+            Math.max(
+              60000,
+              (Number.isFinite(current.videoDuration)
+                ? current.videoDuration * 1000
+                : 30 * 60000) + 40000,
+            ),
+          )
     const deadline = Date.now() + waitMs
     let playbackStopped = false
     adapter.waitingForCover?.()
@@ -106,6 +117,8 @@ export async function walkPost(adapter, expectedUrl) {
         throw Error(
           'The slide changed while waiting for its video cover. Capture stopped.',
         )
+      if (current.asset && pausedWithoutNavigation(current))
+        return { ...current, videoPaused: true }
       if (current.asset && !awaitingPlayback(current)) {
         if (awaitingPlayback(initial) && !playbackStopped) {
           playbackStopped = true
@@ -144,6 +157,11 @@ export async function walkPost(adapter, expectedUrl) {
     if (!seen.has(identity)) {
       seen.add(identity)
       assets.push({ ...s.asset, slide })
+    }
+    if (s.videoPaused) {
+      reason =
+        'Video is paused. Its cover is retained; finish playback to confirm remaining slides, then retry.'
+      break
     }
     if (s.videoTimedOut) {
       reason =
