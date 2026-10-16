@@ -69,15 +69,15 @@ export function CaptureReport({
   }
   return (
     <details
-      className="min-w-0 w-full whitespace-normal rounded-lg border"
+      className="min-w-0 w-full overflow-hidden whitespace-normal rounded-lg border"
       data-capture-report={jobId}
     >
-      <summary className="sticky top-0 z-20 cursor-pointer rounded-t-lg bg-background px-3 py-2 text-sm leading-5 font-medium">
+      <summary className="cursor-pointer bg-background px-3 py-2 text-sm leading-5 font-medium">
         Run report · {unresolved.length} need attention
       </summary>
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col">
         <div
-          className="sticky top-9 z-10 flex flex-wrap items-center gap-3 border-b bg-background px-3 py-3 shadow-sm"
+          className="flex shrink-0 flex-wrap items-center gap-3 border-b bg-background px-3 py-3"
           role="group"
           aria-label="Report controls"
         >
@@ -142,74 +142,84 @@ export function CaptureReport({
             </p>
           )}
         </div>
-        <p className="px-3 text-sm text-muted-foreground">
-          Files already captured are retained. Retries run only when requested.
-          Video covers are images; use Record video for actual playback.
-        </p>
-        <ul
-          className="flex flex-col gap-3 px-3 pb-3"
-          aria-label="Objects needing attention"
+        <div
+          role="region"
+          aria-label="Report issues"
+          tabIndex={0}
+          className="flex max-h-[60dvh] flex-col gap-3 overflow-y-auto overscroll-contain py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
-          {shown.map((row) => (
-            <li
-              key={row.itemId}
-              data-object-id={row.itemId}
-              className="flex min-w-0 flex-col gap-2 rounded-md bg-muted/40 p-3 text-sm"
-            >
-              <div className="flex items-start gap-2">
-                {finished && eligibleIds.includes(row.itemId) && (
-                  <Checkbox
-                    aria-label={`Retry object ${row.itemId}`}
-                    disabled={busy}
-                    checked={selectedIds.includes(row.itemId)}
-                    onCheckedChange={(checked) =>
-                      setSelected((ids) =>
-                        checked
-                          ? [...ids, row.itemId]
-                          : ids.filter((id) => id !== row.itemId),
-                      )
-                    }
-                  />
-                )}
-                <div className="min-w-0">
-                  <p className="break-all font-mono text-xs">{row.itemId}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {reportMediaType(row)} · {row.status} ·{' '}
-                    {row.issue!.category}
-                  </p>
-                </div>
-              </div>
-              <p>{row.issue!.reason}</p>
-              <div className="flex flex-wrap gap-x-4 gap-y-2">
-                <a
-                  href={row.sourceUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="underline underline-offset-4"
-                >
-                  Original post
-                </a>
-                <a
-                  href={`/?recover=${row.itemId}`}
-                  className="underline underline-offset-4"
-                >
-                  {row.issue!.recovery === 'video'
-                    ? 'Record video'
-                    : 'Capture & uploads'}
-                </a>
-              </div>
-            </li>
-          ))}
-        </ul>
-        {!shown.length && affected.length > 0 && (
-          <p className="px-3 pb-3 text-sm">No issues match this media type.</p>
-        )}
-        {!affected.length && (
-          <p className="px-3 pb-3 text-sm">
-            No recorded object issues for this run. Older captures may have only
-            an admin stop log.
+          <p className="px-3 text-sm text-muted-foreground">
+            Files already captured are retained. Retries run only when
+            requested. Video covers are images; use Record video for actual
+            playback.
           </p>
-        )}
+          <ul
+            className="flex flex-col gap-3 px-3 pb-3"
+            aria-label="Objects needing attention"
+          >
+            {shown.map((row) => (
+              <li
+                key={row.itemId}
+                data-object-id={row.itemId}
+                className="flex min-w-0 flex-col gap-2 rounded-md bg-muted/40 p-3 text-sm"
+              >
+                <div className="flex items-start gap-2">
+                  {finished && eligibleIds.includes(row.itemId) && (
+                    <Checkbox
+                      aria-label={`Retry object ${row.itemId}`}
+                      disabled={busy}
+                      checked={selectedIds.includes(row.itemId)}
+                      onCheckedChange={(checked) =>
+                        setSelected((ids) =>
+                          checked
+                            ? [...ids, row.itemId]
+                            : ids.filter((id) => id !== row.itemId),
+                        )
+                      }
+                    />
+                  )}
+                  <div className="min-w-0">
+                    <p className="break-all font-mono text-xs">{row.itemId}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {reportMediaType(row)} · {row.status} ·{' '}
+                      {row.issue!.category}
+                    </p>
+                  </div>
+                </div>
+                <p>{row.issue!.reason}</p>
+                <div className="flex flex-wrap gap-x-4 gap-y-2">
+                  <a
+                    href={row.sourceUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline underline-offset-4"
+                  >
+                    Original post
+                  </a>
+                  <a
+                    href={`/?recover=${row.itemId}`}
+                    className="underline underline-offset-4"
+                  >
+                    {row.issue!.recovery === 'video'
+                      ? 'Record video'
+                      : 'Capture & uploads'}
+                  </a>
+                </div>
+              </li>
+            ))}
+          </ul>
+          {!shown.length && affected.length > 0 && (
+            <p className="px-3 pb-3 text-sm">
+              No issues match this media type.
+            </p>
+          )}
+          {!affected.length && (
+            <p className="px-3 pb-3 text-sm">
+              No recorded object issues for this run. Older captures may have
+              only an admin stop log.
+            </p>
+          )}
+        </div>
       </div>
     </details>
   )

@@ -44,4 +44,4 @@ The same flags can be supplied in the ignored `.env`. Local setup and `.env.exam
 
 ## Review and Retry Capture Issues
 
-Open Settings → Activity log, expand a run report, and choose Images, Videos or Unknown. Select all selects unresolved issues in that filter. Switching filters clears selection. The heading and controls remain visible while the page scrolls, without a separate issue-list scrollbar. Use Retry selected issues to create the retry job only when ready. Existing pacing, queue pauses, restrictions and retained files still apply.
+Open Settings → Activity log, expand a run report, and choose Images, Videos or Unknown. Select all selects unresolved issues in that filter. Switching filters clears selection. The issue body scrolls inside the report card while its heading and controls remain static above it. Activity history has no additional enclosing scrollbar. Use Retry selected issues to create the retry job only when ready. Existing pacing, queue pauses, restrictions and retained files still apply.
