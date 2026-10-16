@@ -696,3 +696,113 @@ it('uses the rendered downloader by default and persists its acquisition provena
     spy.mockRestore()
   }
 })
+it('finishes a traversed image carousel and reuses all its stored files on a later run', async () => {
+  const [item] = await objects(1)
+  await db
+    .update(schema.savedItems)
+    .set({ sourceMetadata: { carouselNeedsBrowser: true, missingImages: 3 } })
+    .where(eq(schema.savedItems.id, item.id))
+  const files = await Promise.all(
+    ['#123456', '#abcdef'].map(async (color, index) => ({
+      bytes: await sharp({
+        create: { width: 32, height: 48, channels: 3, background: color },
+      })
+        .png()
+        .toBuffer(),
+      mime: 'image/png',
+      originalUrl: `https://a.cdninstagram.com/carousel-${index}.png?oh=unchanged`,
+    })),
+  )
+  const stored = new Map<string, Buffer>()
+  store.put.mockImplementation(async (key, bytes) => {
+    stored.set(key, Buffer.from(bytes))
+  })
+  store.get.mockImplementation(async (_bucket, key) => ({
+    body: new ReadableStream({
+      start(controller) {
+        controller.enqueue(stored.get(key)!)
+        controller.close()
+      },
+    }),
+  }))
+  const download = vi.fn<typeof downloadPublicPost>(async (...args) => {
+    const result = await success(...args)
+    return {
+      ...result,
+      files,
+      metadata: {
+        ...result.metadata,
+        renderedBrowser: true,
+        carouselNeedsBrowser: false,
+        missingImages: 0,
+        carouselWalk: {
+          visitedSlides: 2,
+          reachedEnd: true,
+          reason: '',
+          assets: files.map((f, slide) => ({
+            url: f.originalUrl,
+            kind: 'image',
+            slide,
+          })),
+        },
+      },
+    }
+  })
+  await queue([item.id])
+  expect(await captureQueueTick(database, store, download, future)).toBe(
+    'captured',
+  )
+  expect((await readCaptureQueue(database)).report).toEqual([])
+  const [saved] = await db
+    .select()
+    .from(schema.savedItems)
+    .where(eq(schema.savedItems.id, item.id))
+  expect(saved.sourceMetadata).toMatchObject({
+    missingImages: 0,
+    carouselNeedsBrowser: false,
+    carouselWalk: { reachedEnd: true, visitedSlides: 2 },
+  })
+  expect(saved).toMatchObject({ title: item.title, notes: item.notes })
+  await queue([item.id])
+  expect(await captureQueueTick(database, store, download, future)).toBe(
+    'captured',
+  )
+  expect(download).toHaveBeenCalledOnce()
+  expect(store.put).toHaveBeenCalledTimes(2)
+})
+it('reports a traversed mixed carousel as needing actual video and updates its classification', async () => {
+  const [item] = await objects(1)
+  await db
+    .update(schema.savedItems)
+    .set({ sourceMetadata: { mediaClassification: 'image-only' } })
+    .where(eq(schema.savedItems.id, item.id))
+  await queue([item.id])
+  const download: typeof downloadPublicPost = async (...args) => {
+    const result = await success(...args)
+    return {
+      ...result,
+      contentType: 'mixed',
+      metadata: {
+        ...result.metadata,
+        renderedBrowser: true,
+        mediaClassification: 'mixed',
+        carouselNeedsBrowser: false,
+        missingImages: 0,
+      },
+    }
+  }
+  expect(await captureQueueTick(database, store, download, future)).toBe(
+    'skipped',
+  )
+  expect((await readCaptureQueue(database)).report[0].issue).toMatchObject({
+    category: 'video-needed',
+  })
+  expect(
+    (
+      await db
+        .select()
+        .from(schema.savedItems)
+        .where(eq(schema.savedItems.id, item.id))
+    )[0].sourceMetadata.mediaClassification,
+  ).toBe('mixed')
+})

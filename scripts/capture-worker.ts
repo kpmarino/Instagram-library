@@ -23,7 +23,7 @@ process.on('SIGTERM', () => {
   stopping = true
 })
 console.log(
-  'Rendered public-post capture worker running. Retained uncropped images are validated before browser rendering; deleted posts are ignored. Collection pauses and post pacing are enforced in PostgreSQL.',
+  'Rendered carousel capture worker running. Next/Previous pauses are 6–10 seconds; other explicit capture waits are at least one second. Retained images are validated first; deleted posts are ignored. Queue pacing and restriction stops are preserved.',
 )
 try {
   const store = mediaStore()

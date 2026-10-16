@@ -36,13 +36,13 @@ npm run dev -- --port 3001
 npm run capture:worker
 ```
 
-One job at a time, post pacing and collection cooldown remain enforced. The worker now renders the selected post in an isolated Chrome context before reading its image links. Chrome must be installed; use the browser helper when additional carousel interaction is needed. `PREVIEW_ONLY` is no longer a capture-disabling setting. The primary worktree/database are separate from the preview database.
+One job at a time, post pacing and collection cooldown remain enforced. The worker now renders the selected post in an isolated Chrome context before reading its image links. Chrome must be installed. The worker navigates the post carousel automatically; use the helper for manual review if navigation remains incomplete. `PREVIEW_ONLY` is no longer a capture-disabling setting. The primary worktree/database are separate from the preview database.
 
 ## Refresh One or Several Posts
 
 Use an item’s three-dot menu → **Refresh capture**, or select items and choose **Refresh capture selected** from the filter-row actions menu. This queues static images and video covers directly through the app; no extension is required. Refresh first validates retained uncropped images without a date cutoff. When retrieval is needed, the worker renders the post, downloads its exposed CDN files and retains asset identifiers and owner metadata. Queue pauses and source restriction stops still apply. Downloads are stored unchanged, without app resizing or cropping.
 
-The rendered page can still expose only some carousel slides or require source-access review. For missing slides, use the separate **Capture full carousel with helper** card action or **Capture full carousels with helper** selection action. This opens the manual browser-assisted flow. Choose **Connect browser for images & slides**, copy the fresh code into the helper, walk all slides, review and attach. For several posts, finish attaching each one before choosing **Next post after attaching**. This optional flow rejects known cropped CDN variants and requires reaching the last slide; signed URLs are never altered.
+The worker clicks through the rendered carousel and waits 6–10 seconds after each navigation action. A stalled carousel or source restriction can still require review. For missing slides, use the separate **Capture full carousel with helper** card action or **Capture full carousels with helper** selection action. This opens the manual browser-assisted flow. Choose **Connect browser for images & slides**, copy the fresh code into the helper, walk all slides, review and attach. For several posts, finish attaching each one before choosing **Next post after attaching**. This optional flow rejects known cropped CDN variants and requires reaching the last slide; signed URLs are never altered.
 
 Video recording remains a separate user-started browser permission flow. Static covers can be captured directly even when the post contains video.
 
@@ -68,6 +68,14 @@ The staged run report in Settings → Activity log identifies affected object UU
 
 ## Worker Browser Requirement
 
-Normal queue capture now reads a rendered page automatically; a helper installation is not required. Install Chrome before starting the worker. The worker uses a temporary, isolated browser context and does not sign into Instagram or read your personal browser profile. Set `CAPTURE_BROWSER_CHANNEL=msedge` to use an installed Microsoft Edge instead. If using Playwright's own Chromium, install it with `npx playwright install chromium` and set `CAPTURE_BROWSER_CHANNEL=chromium` for the worker. Keep the browser sandbox enabled.
+Normal queue capture now reads a rendered page and navigates its carousel automatically; a helper installation is not required. Install Chrome before starting the worker. The worker uses a temporary, isolated browser context and does not sign into Instagram or read your personal browser profile. Set `CAPTURE_BROWSER_CHANNEL=msedge` to use an installed Microsoft Edge instead. If using Playwright's own Chromium, install it with `npx playwright install chromium` and set `CAPTURE_BROWSER_CHANNEL=chromium` for the worker. Keep the browser sandbox enabled.
 
 A missing browser pauses capture with a local setup error. Login walls, challenges and rate limits still require review. Resume retains existing queue positions; retry a completed run's selected failures to process them again. No automatic rerun is performed when the worker is updated.
+
+## Queue Carousel Pauses
+
+The worker spawns its own headless browser; no manually opened Instagram tab is needed. It rewinds to the first slide, follows Next, collects exposed full image links and closes the browser after the post. It waits a random 6–10 seconds after every Next/Previous click, then checks the new slide at one-second intervals. Other explicit worker waits are at least one second, including the gap between CDN file downloads. A ten-minute operation limit accommodates larger paced carousels. Video covers are collected as images; actual video recording remains separate.
+
+A successful image-only walk no longer asks for routine manual carousel review. Missing controls/images or an incomplete walk still produce a report. Rate-limit stops remain paused for owner review; neither these delays nor updating the worker resumes them.
+
+The optional packaged helper is now version 0.1.6 and also uses random 6–10-second carousel navigation pauses. Its existing 2.5-second file gap and 20-second video-cover checks remain in place. Reload the unpacked extension after extracting the new ZIP if you use the manual helper; this is separate from normal worker capture.

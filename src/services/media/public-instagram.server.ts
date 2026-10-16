@@ -1,3 +1,5 @@
+import { setTimeout as delay } from 'node:timers/promises'
+import { captureTiming } from '../../domain/media/capture-timing'
 import { selectInstagramImages } from './instagram-images'
 import { traceUrl, type TraceRecorder } from '../../domain/media/capture-trace'
 import { load } from 'cheerio'
@@ -178,6 +180,16 @@ export function parsePublicPost(
       openGraphDescription: description,
       sourceUrl: meta('og:url'),
       imageSelection,
+      ...(meta('og:video') || meta('og:video:secure_url')
+        ? {
+            videoUrls: [meta('og:video'), meta('og:video:secure_url')].filter(
+              Boolean,
+            ),
+          }
+        : {}),
+      ...(selected.expectedSlides
+        ? { carouselSlideCount: selected.expectedSlides }
+        : {}),
       mediaClassification:
         contentType === 'video' ? 'video-or-mixed' : 'unknown',
       ...(selected.missingImages
@@ -339,8 +351,9 @@ export async function downloadPostMedia(
   let issueCategory:
     | import('../../domain/media/capture-issue').CaptureIssueCategory
     | undefined = post.metadata.missingImages ? 'missing-media' : undefined
-  for (const mediaUrl of post.urls) {
+  for (const [index, mediaUrl] of post.urls.entries()) {
     try {
+      if (index) await delay(captureTiming.mediaGapMs, undefined, { signal })
       const asset = await boundedFetch(
         mediaUrl,
         MAX_FILE_BYTES,

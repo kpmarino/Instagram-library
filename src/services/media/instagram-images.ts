@@ -52,6 +52,7 @@ export function selectInstagramImages(
   const groups: ImageGroup[] = []
   const occurrences: Reference[] = []
   let carousel = false
+  let expectedSlides = 0
   const addGroup = (references: Reference[]) => {
     references = references.filter((ref) => !!identity(ref.url))
     if (!references.length) return
@@ -120,6 +121,7 @@ export function selectInstagramImages(
               ? edges.map((edge) => (object(edge) ? edge.node : null))
               : []
           if (slides.length) {
+            expectedSlides = Math.max(expectedSlides, slides.length)
             carousel = true
             for (const slide of slides)
               if (object(slide)) addGroup(imageReferences(slide))
@@ -237,5 +239,6 @@ export function selectInstagramImages(
     urls: [...new Set(urls)],
     carousel,
     missingImages: groups.length - urls.length,
+    expectedSlides,
   }
 }

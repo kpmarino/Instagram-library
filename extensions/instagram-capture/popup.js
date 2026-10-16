@@ -1,4 +1,10 @@
-import { postId, cdnUrl, bestImage, walkPost } from './capture-core.js'
+import {
+  postId,
+  cdnUrl,
+  bestImage,
+  walkPost,
+  navigationPauseMs,
+} from './capture-core.js'
 const $ = (id) => document.getElementById(id),
   status = $('status')
 let result = null,
@@ -105,7 +111,7 @@ $('capture').onclick = async () => {
           status.textContent =
             'Checking this page every 20 seconds for the video cover and slide controls (up to the loaded duration plus 40 seconds, or 30 minutes if unknown). Keep this popup open while playback finishes. If paused, Stop, finish playback in Instagram, then retry.'
         },
-        pause,
+        pause: (ms) => pause(ms ?? navigationPauseMs()),
       },
       pair.postUrl,
     )

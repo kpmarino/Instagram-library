@@ -1,3 +1,4 @@
+import { captureTiming } from '../../domain/media/capture-timing'
 import { readFeaturePolicy } from '../settings/features.server'
 import { retainedImageCount } from './retained-images.server'
 import { captureIssue, stopsQueue } from '../../domain/media/capture-issue'
@@ -146,7 +147,9 @@ export async function captureQueueTick(
           issueCategory: 'video-needed' as const,
         }
       }
-      const captureSignal = AbortSignal.timeout(120000)
+      const captureSignal = AbortSignal.timeout(
+        captureTiming.operationTimeoutMs,
+      )
       record(
         'capture',
         'started',
@@ -297,11 +300,14 @@ export async function captureQueueTick(
           sourceMetadata: {
             ...item.sourceMetadata,
             ...source.metadata,
-            mediaClassification: ['image-only', 'video-only', 'mixed'].includes(
-              String(item.sourceMetadata?.mediaClassification),
-            )
-              ? item.sourceMetadata.mediaClassification
-              : source.metadata.mediaClassification,
+            mediaClassification:
+              source.metadata.mediaClassification === 'mixed'
+                ? 'mixed'
+                : ['image-only', 'video-only', 'mixed'].includes(
+                      String(item.sourceMetadata?.mediaClassification),
+                    )
+                  ? item.sourceMetadata.mediaClassification
+                  : source.metadata.mediaClassification,
             publicCapture: {
               capturedAt: new Date().toISOString(),
               method: source.metadata.renderedBrowser
@@ -313,7 +319,7 @@ export async function captureQueueTick(
         })
         .where(eq(savedItems.id, item.id))
       const videoMissing =
-        (source.contentType === 'video' ||
+        (['video', 'mixed'].includes(source.contentType) ||
           ['video', 'mixed'].includes(item.contentType ?? '') ||
           ['video-only', 'video-or-mixed', 'mixed'].includes(
             String(item.sourceMetadata?.mediaClassification),

@@ -28,7 +28,8 @@ export function BrowserCapture({
           <p className="text-sm text-muted-foreground">
             Validates previously saved full images first, then loads the post in
             an isolated browser when needed and waits for uncropped image links,
-            including video covers. Some carousel slides may need the helper.
+            including video covers, then navigates the carousel with paced
+            clicks. Incomplete captures can still be reviewed with the helper.
           </p>
           <FieldLabel>
             <Checkbox

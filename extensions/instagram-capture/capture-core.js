@@ -191,3 +191,9 @@ export async function walkPost(adapter, expectedUrl) {
     throw Error(reason || 'No image could be captured from this post.')
   return { assets, visitedSlides, reachedEnd, reason }
 }
+
+// Shared by the manual helper's Next/Previous pauses. Other explicit waits
+// (file gaps and video-cover checks) retain their longer existing values.
+export function navigationPauseMs(random = Math.random) {
+  return Math.min(10000, 6000 + Math.floor(random() * 4001))
+}

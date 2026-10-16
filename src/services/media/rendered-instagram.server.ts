@@ -1,5 +1,7 @@
+import { captureTiming } from '../../domain/media/capture-timing'
 import { chromium, type Browser, type BrowserContext } from 'playwright'
 import { load } from 'cheerio'
+import { readRenderedCarousel } from './rendered-carousel.server'
 import { setTimeout as delay } from 'node:timers/promises'
 import { CaptureStopped } from '../../domain/media/capture-issue'
 import { traceUrl, type TraceRecorder } from '../../domain/media/capture-trace'
@@ -101,7 +103,16 @@ export async function renderInstagramPost(
   url: string,
   signal: AbortSignal,
   trace?: TraceRecorder,
-  options: { launch?: () => Promise<Browser>; timeoutMs?: number } = {},
+  options: {
+    launch?: () => Promise<Browser>
+    timeoutMs?: number
+    stepTimeoutMs?: number
+    walkTimeoutMs?: number
+    navigationPause?: (
+      milliseconds: number,
+      signal: AbortSignal,
+    ) => Promise<void>
+  } = {},
 ) {
   instagramPostId(url)
   signal.throwIfAborted()
@@ -220,7 +231,7 @@ export async function renderInstagramPost(
         }
         if (
           (!candidate.metadata.missingImages &&
-            Date.now() - stableSince >= 1000) ||
+            Date.now() - stableSince >= captureTiming.imageStableMs) ||
           Date.now() >= deadline
         ) {
           if (stopped) throw stopped
@@ -229,7 +240,22 @@ export async function renderInstagramPost(
             urls: post.urls.length,
             renderedBrowser: true,
           })
-          return post
+          return await readRenderedCarousel(
+            page,
+            post,
+            url,
+            signal,
+            () => {
+              if (stopped) throw stopped
+              if (!allowedRenderRequest(page.url(), url, true))
+                throw new CaptureStopped(
+                  'Rendered page identity changed.',
+                  'restriction',
+                )
+            },
+            trace,
+            options,
+          )
         }
       } catch (error) {
         if (
@@ -251,7 +277,7 @@ export async function renderInstagramPost(
           )
         }
       }
-      await delay(500, undefined, { signal })
+      await delay(captureTiming.pollMs, undefined, { signal })
     }
   } catch (error) {
     if (stopped) throw stopped
@@ -277,12 +303,21 @@ export async function renderInstagramPost(
 export async function downloadRenderedPost(
   url: string,
   fetcher: typeof fetch = fetch,
-  signal = AbortSignal.timeout(120000),
+  signal = AbortSignal.timeout(captureTiming.operationTimeoutMs),
   trace?: TraceRecorder,
 ) {
   const post = await renderInstagramPost(url, signal, trace)
   try {
-    return await downloadPostMedia(post, fetcher, signal, trace)
+    const source = await downloadPostMedia(post, fetcher, signal, trace)
+    if (!source.stopReason && !post.metadata.carouselWalk.reachedEnd)
+      return {
+        ...source,
+        stopReason:
+          post.metadata.carouselWalk.reason ||
+          'Carousel traversal remains incomplete.',
+        issueCategory: 'incomplete' as const,
+      }
+    return source
   } catch (error) {
     if (error instanceof CaptureStopped) throw error
     throw new CaptureStopped(

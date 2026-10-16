@@ -211,3 +211,21 @@ it('recognizes generic deleted-page identity but preserves valid post captions',
     ).urls,
   ).toEqual([cdn('one')])
 })
+it('spaces sequential CDN file downloads by at least the configured one-second gap', async () => {
+  const { downloadPostMedia } =
+    await import('../src/services/media/public-instagram.server')
+  const post = parsePublicPost(
+    head() +
+      `<article><img src="${cdn('one')}"><img src="${cdn('two')}"></article>`,
+    postUrl,
+  )
+  const requestedAt: number[] = []
+  const files = await downloadPostMedia(post, async () => {
+    requestedAt.push(Date.now())
+    return new Response(Buffer.from('ffd8ff000102030405060708090a0b', 'hex'), {
+      headers: { 'content-type': 'image/jpeg' },
+    })
+  })
+  expect(files.files).toHaveLength(2)
+  expect(requestedAt[1] - requestedAt[0]).toBeGreaterThanOrEqual(990)
+})

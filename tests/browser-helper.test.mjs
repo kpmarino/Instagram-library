@@ -6,6 +6,7 @@ import {
   bestImage,
   cdnUrl,
   walkPost,
+  navigationPauseMs,
 } from '../extensions/instagram-capture/capture-core.js'
 const url = 'https://www.instagram.com/artist/p/CAROUSEL/'
 function driver(slides, start = 0) {
@@ -579,4 +580,11 @@ it('does not accept larger resized renditions as uncropped originals', () => {
     expect(bestImage(resized)).toBe(null)
     expect(bestImage(resized, `${resized} 2000w, ${full} 1440w`)).toBe(full)
   }
+})
+
+it('samples helper navigation pauses between six and ten seconds', () => {
+  expect(navigationPauseMs(() => 0)).toBe(6000)
+  expect(navigationPauseMs(() => 0.5)).toBe(8000)
+  expect(navigationPauseMs(() => 0.999999)).toBe(10000)
+  expect(navigationPauseMs(() => 1)).toBe(10000)
 })

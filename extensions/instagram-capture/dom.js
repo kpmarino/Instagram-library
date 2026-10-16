@@ -66,19 +66,26 @@
         : ['Previous', 'Previous image', 'Go back', 'Left chevron']
     for (const el of root.querySelectorAll(
       'button,[role="button"],[aria-label]',
-    ))
+    )) {
+      const control = el.closest('button,[role="button"]') || el
       if (
         names.includes(el.getAttribute('aria-label')) &&
         visible(el) &&
-        el.getAttribute('aria-disabled') !== 'true' &&
-        !el.disabled
+        control.getAttribute('aria-disabled') !== 'true' &&
+        !control.disabled
       )
-        return el.closest('button,[role="button"]') || el
+        return control
+    }
     if (direction === 'next')
       return (
-        [...root.querySelectorAll('._9zm2')].find(
-          (el) => visible(el) && el.getAttribute('aria-disabled') !== 'true',
-        ) || null
+        [...root.querySelectorAll('._9zm2')].find((el) => {
+          const control = el.closest('button,[role="button"]') || el
+          return (
+            visible(el) &&
+            control.getAttribute('aria-disabled') !== 'true' &&
+            !control.disabled
+          )
+        }) || null
       )
     return null
   }
