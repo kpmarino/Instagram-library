@@ -59,7 +59,7 @@ export async function readCaptureQueue(db: Db) {
     total: sql<number>`(select count(*)::int from capture_job_items where job_id = capture_jobs.id)`,
     captured: sql<number>`(select count(*)::int from capture_job_items where job_id = capture_jobs.id and status = 'captured')`,
     skipped: sql<number>`(select count(*)::int from capture_job_items where job_id = capture_jobs.id and status = 'skipped')`,
-    attention: sql<number>`(select count(*)::int from capture_job_items where job_id = capture_jobs.id and (status='skipped' or (issue is not null and status <> 'captured')))`,
+    attention: sql<number>`(select count(*)::int from capture_job_items where job_id = capture_jobs.id and issue is not null and status <> 'captured')`,
     pending: sql<number>`(select count(*)::int from capture_job_items where job_id = capture_jobs.id and status in ('queued','awaiting_capture') and issue is null)`,
     done: sql<number>`(select count(*)::int from capture_job_items where job_id = capture_jobs.id and status in ('captured','skipped'))`,
   }
@@ -516,6 +516,7 @@ export async function mutateCaptureQueue(
               recovery: z.enum(['images', 'video', 'review']),
               recordedAt: z.string(),
             })
+            .nullable()
             .optional(),
         })
         .strict()
@@ -554,17 +555,19 @@ export async function mutateCaptureQueue(
         .set({
           status: outcome,
           issue:
-            issue ??
-            (outcome === 'skipped'
-              ? {
-                  ...captureIssue(undefined),
-                  category: 'incomplete',
-                  reason: 'Skipped by user or removed object.',
-                  recovery: 'images',
-                }
-              : item.issue
-                ? { ...item.issue, resolvedAt: now.toISOString() }
-                : null),
+            issue === null
+              ? null
+              : (issue ??
+                (outcome === 'skipped'
+                  ? {
+                      ...captureIssue(undefined),
+                      category: 'incomplete',
+                      reason: 'Skipped by user or removed object.',
+                      recovery: 'images',
+                    }
+                  : item.issue
+                    ? { ...item.issue, resolvedAt: now.toISOString() }
+                    : null)),
         })
         .where(
           and(

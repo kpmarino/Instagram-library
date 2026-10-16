@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { beforeAll, afterAll, beforeEach, it, expect, vi } from 'vitest'
 import { PGlite } from '@electric-sql/pglite'
 import { vector } from '@electric-sql/pglite-pgvector'
@@ -450,4 +451,218 @@ it('records a finishing in-flight result after cancellation without advancing th
     captured: 1,
     pending: 0,
   })
+})
+
+async function retained(itemId: string, changes = {}) {
+  const bytes = await sharp({
+    create: { width: 12, height: 18, channels: 3, background: '#abcabc' },
+  })
+    .png()
+    .toBuffer()
+  const [asset] = await db
+    .insert(schema.archivedAssets)
+    .values({
+      itemId,
+      bucket: 'test',
+      objectKey: `retained-${itemId}`,
+      role: 'source-image',
+      mimeType: 'image/png',
+      byteSize: bytes.length,
+      sha256: createHash('sha256').update(bytes).digest('hex'),
+      originalUrl: 'https://a.cdninstagram.com/full.png?oe=expired',
+      createdAt: new Date('2001-01-01'),
+      ...changes,
+    })
+    .returning()
+  store.get.mockImplementation(async () => ({
+    body: new ReadableStream({
+      start(controller) {
+        controller.enqueue(bytes)
+        controller.close()
+      },
+    }),
+  }))
+  return asset
+}
+it('validates and reuses uncropped images from any prior run even in a forced retry, with no source request or rewrite', async () => {
+  const [item] = await objects(1)
+  await retained(item.id)
+  const first = await queue([item.id])
+  await mutateCaptureQueue(database, 'queue-next', {}, future)
+  await mutateCaptureQueue(database, 'queue-finish-post', {
+    jobId: first.id,
+    itemId: item.id,
+    outcome: 'skipped',
+    issue: {
+      category: 'missing-media',
+      reason: 'Old failure',
+      recovery: 'images',
+      recordedAt: future.toISOString(),
+    },
+  })
+  await mutateCaptureQueue(database, 'queue-retry', {
+    jobId: first.id,
+    ids: [item.id],
+  })
+  const download = vi.fn<typeof downloadPublicPost>()
+  expect(await captureQueueTick(database, store, download, future)).toBe(
+    'captured',
+  )
+  expect(download).not.toHaveBeenCalled()
+  expect(store.get).toHaveBeenCalled()
+  expect(store.put).not.toHaveBeenCalled()
+  const q = await readCaptureQueue(database)
+  expect(q.jobs.find((j) => j.retryOf === first.id)).toMatchObject({
+    captured: 1,
+    attention: 0,
+  })
+  expect(
+    (
+      await db
+        .select()
+        .from(schema.savedItems)
+        .where(eq(schema.savedItems.id, item.id))
+    )[0],
+  ).toMatchObject({
+    title: item.title,
+    notes: item.notes,
+    savedAt: item.savedAt,
+  })
+})
+it.each(['preview', 'cropped', 'disabled', 'corrupt', 'missing'])(
+  'does not reuse %s stored image evidence',
+  async (kind) => {
+    const [item] = await objects(1)
+    await retained(
+      item.id,
+      kind === 'preview'
+        ? { role: 'preview' }
+        : kind === 'cropped'
+          ? {
+              originalUrl:
+                'https://a.cdninstagram.com/full.png?stp=c0.0.100.100a',
+            }
+          : kind === 'disabled'
+            ? { disabledAt: future }
+            : kind === 'corrupt'
+              ? { sha256: '0'.repeat(64) }
+              : {},
+    )
+    if (kind === 'missing')
+      store.get.mockRejectedValueOnce(
+        Object.assign(new Error('missing'), { name: 'NoSuchKey' }),
+      )
+    await queue([item.id])
+    const download = vi.fn(success)
+    expect(await captureQueueTick(database, store, download, future)).toBe(
+      'captured',
+    )
+    expect(download).toHaveBeenCalledOnce()
+  },
+)
+it('keeps local storage outages blocking instead of assuming a retained image is valid', async () => {
+  const [item] = await objects(1)
+  await retained(item.id)
+  store.get.mockRejectedValueOnce(Error('storage unavailable'))
+  await queue([item.id])
+  const download = vi.fn(success)
+  expect(await captureQueueTick(database, store, download, future)).toBe(
+    'blocked',
+  )
+  expect(download).not.toHaveBeenCalled()
+})
+it('keeps missing carousel slides actionable without repeating a false no-image claim', async () => {
+  const [item] = await objects(1)
+  await retained(item.id)
+  await db
+    .update(schema.savedItems)
+    .set({ sourceMetadata: { carouselNeedsBrowser: true, missingImages: 2 } })
+    .where(eq(schema.savedItems.id, item.id))
+  await queue([item.id])
+  const download = vi.fn<typeof downloadPublicPost>(async () => {
+    throw new CaptureStopped('No uncropped image', 'missing-media')
+  })
+  expect(await captureQueueTick(database, store, download, future)).toBe(
+    'skipped',
+  )
+  expect(download).toHaveBeenCalledOnce()
+  expect((await readCaptureQueue(database)).report[0].issue).toMatchObject({
+    category: 'incomplete',
+    reason: expect.stringContaining('previously saved uncropped'),
+  })
+})
+it('does not treat retained covers as captured videos', async () => {
+  const [item] = await objects(1)
+  await retained(item.id)
+  await db
+    .update(schema.savedItems)
+    .set({ contentType: 'video' })
+    .where(eq(schema.savedItems.id, item.id))
+  await queue([item.id])
+  const download = vi.fn(success)
+  expect(await captureQueueTick(database, store, download, future)).toBe(
+    'skipped',
+  )
+  expect(download).not.toHaveBeenCalled()
+  expect((await readCaptureQueue(database)).report[0].issue).toMatchObject({
+    category: 'video-needed',
+  })
+})
+it('ignores deleted source posts, leaves no retry issue and continues to the next post', async () => {
+  const items = await objects()
+  await queue(items.map((i) => i.id))
+  const download = vi
+    .fn<typeof downloadPublicPost>()
+    .mockRejectedValueOnce(new CaptureStopped('Post deleted', 'source-deleted'))
+    .mockImplementation(success)
+  expect(await captureQueueTick(database, store, download, future)).toBe(
+    'skipped',
+  )
+  let q = await readCaptureQueue(database)
+  expect(q.report).toEqual([])
+  expect(q.jobs[0]).toMatchObject({ skipped: 1, attention: 0, pending: 1 })
+  expect(q.control.paused).toBe(0)
+  expect(await captureQueueTick(database, store, download, future)).toBe(
+    'captured',
+  )
+  q = await readCaptureQueue(database)
+  expect(q.jobs[0]).toMatchObject({ status: 'completed', attention: 0 })
+})
+it('reuses a completed browser carousel but reacquires when any recorded slide is missing', async () => {
+  const [item] = await objects(1)
+  await retained(item.id)
+  const metadata = {
+    carouselNeedsBrowser: true,
+    missingImages: 1,
+    browserCapture: {
+      method: 'browser-cdn',
+      reachedEnd: true,
+      assets: [{ kind: 'image' }],
+    },
+  }
+  await db
+    .update(schema.savedItems)
+    .set({ sourceMetadata: metadata })
+    .where(eq(schema.savedItems.id, item.id))
+  await queue([item.id])
+  const download = vi.fn(success)
+  expect(await captureQueueTick(database, store, download, future)).toBe(
+    'captured',
+  )
+  expect(download).not.toHaveBeenCalled()
+  await db
+    .update(schema.savedItems)
+    .set({
+      sourceMetadata: {
+        ...metadata,
+        browserCapture: {
+          ...metadata.browserCapture,
+          assets: [{ kind: 'image' }, { kind: 'image' }],
+        },
+      },
+    })
+    .where(eq(schema.savedItems.id, item.id))
+  await queue([item.id])
+  await captureQueueTick(database, store, download, future)
+  expect(download).toHaveBeenCalledOnce()
 })

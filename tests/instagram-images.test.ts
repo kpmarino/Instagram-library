@@ -151,3 +151,63 @@ it('downloads only acceptable originals and reports missing slides without claim
   expect(result.issueCategory).toBe('missing-media')
   expect(result.metadata.missingImages).toBe(1)
 })
+
+it.each([404, 410])(
+  'ignores a post page reported unavailable with HTTP %s',
+  async (status) => {
+    const fetcher = vi.fn<typeof fetch>(
+      async () => new Response('', { status }),
+    )
+    await expect(downloadPublicPost(postUrl, fetcher)).rejects.toMatchObject({
+      category: 'source-deleted',
+    })
+    expect(fetcher).toHaveBeenCalledOnce()
+  },
+)
+it('recognizes a visible deleted-page message before post-identity checks', () => {
+  expect(() =>
+    parsePublicPost(
+      "<body><h2>Sorry, this page isn't available.</h2></body>",
+      postUrl,
+    ),
+  ).toThrow(expect.objectContaining({ category: 'source-deleted' }))
+  expect(() =>
+    parsePublicPost(
+      '<body><form action="/login/">Sorry, this page isn\'t available.</form></body>',
+      postUrl,
+    ),
+  ).toThrow(expect.objectContaining({ category: 'restriction' }))
+})
+it('does not interpret deleted-post wording inside embedded data as a deleted page', () => {
+  const html =
+    head() +
+    json({ caption: "Sorry, this page isn't available." }) +
+    `<article><img src="${cdn('one')}"></article>`
+  expect(parsePublicPost(html, postUrl).urls).toEqual([cdn('one')])
+})
+it('keeps CDN 404 failures distinct from deleted post pages', async () => {
+  const page = head() + `<article><img src="${cdn('one')}"></article>`
+  const fetcher = vi.fn<typeof fetch>(async (url) =>
+    url === postUrl
+      ? new Response(page, { headers: { 'content-type': 'text/html' } })
+      : new Response('', { status: 404 }),
+  )
+  await expect(downloadPublicPost(postUrl, fetcher)).rejects.toMatchObject({
+    category: 'source-unavailable',
+  })
+})
+it('recognizes generic deleted-page identity but preserves valid post captions', () => {
+  expect(() =>
+    parsePublicPost(
+      '<meta property="og:url" content="https://www.instagram.com/"><body>Sorry, this page isn\'t available.</body>',
+      postUrl,
+    ),
+  ).toThrow(expect.objectContaining({ category: 'source-deleted' }))
+  expect(
+    parsePublicPost(
+      head() +
+        `<article><img src="${cdn('one')}"><p>Sorry, this page isn't available.</p></article>`,
+      postUrl,
+    ).urls,
+  ).toEqual([cdn('one')])
+})

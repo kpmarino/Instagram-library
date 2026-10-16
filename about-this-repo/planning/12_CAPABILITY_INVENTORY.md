@@ -108,3 +108,7 @@ Implemented in the queue-recovery worktree for review: image identity matching a
 ## Report Controls and Global Features — October 16
 
 Implemented for review: page-scrolling full-width capture reports with sticky controls, type filters and Select all; environment-aware loopback development login bypass with mandatory production authentication and full-login test override; and server-enforced global feature/capability controls in Administration. Migration 0023 adds feature overrides without changing user content. The installation remains single-owner; separate admin/member accounts and per-person authorization are not implemented. See [feature setup](../../docs/how-to/how-to-control-development-features.md) and [browser behavior](../../docs/reference/reference-browser-library.md#capture-report-browsing).
+
+## Retained Image Reuse and Deleted Sources — October 16
+
+Implemented in the queue-recovery worktree: all worker attempts validate existing uncropped image provenance and stored bytes before source retrieval, with no date cutoff even for forced retries. Incomplete carousels and actual-video recovery remain distinct. Reported deleted/unavailable post pages are ignored as skipped, without actionable retry issues. Queue pause, pacing, owner metadata and historical reports are preserved. See the [queue contract](../../docs/reference/reference-capture-queue.md#retained-images-and-deleted-posts). Local automated verification does not constitute human approval.

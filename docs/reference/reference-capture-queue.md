@@ -58,7 +58,7 @@ Library card and selected-item Refresh capture actions use the direct public-pag
 
 ## Direct Static Refresh Restored
 
-Library Refresh capture and Refresh capture selected again queue direct static images/video covers through the worker, without browser-helper installation. Migration 0018 adds `capture_jobs.force_refresh`; refresh requests snapshot this flag, and matching pending jobs are upgraded to forced mode without changing their cooldown. The worker re-fetches source/media and rewrites checksum-identical files under existing object keys, preserving asset identity, alt text, workflow and visibility. Rendered-CDN duplicates can upgrade provenance. Public HTML completeness remains unconfirmed; a separately labelled helper action is available for missing carousel slides.
+Library Refresh capture and Refresh capture selected again queue direct static images/video covers through the worker, without browser-helper installation. Migration 0018 adds `capture_jobs.force_refresh`; refresh requests snapshot this flag, and matching pending jobs are upgraded to forced mode without changing their cooldown. The worker first validates retained uncropped images as described below. When source retrieval is needed, forced mode rewrites checksum-identical files under existing object keys, preserving asset identity, alt text, workflow and visibility. Rendered-CDN duplicates can upgrade provenance. Public HTML completeness remains unconfirmed; a separately labelled helper action is available for missing carousel slides.
 
 ## Object Pacing Settings
 
@@ -132,3 +132,11 @@ npm run capture:retry-images -- --job <run-uuid> --apply
 ```
 
 The first command reads the database without writing or making source requests. It lists unresolved skipped `missing-media` issues with image recovery, excluding Trash and non-Instagram items. `--apply` passes only that selection through the existing retry service. It never cancels an unfinished run, resumes a queue or overrides a wait. Finish or explicitly cancel the original run before using retries. Files, owner annotations and the original report are retained. Direct database access makes this a local administration tool; it is not exposed as a new HTTP endpoint.
+
+## Retained Images and Deleted Posts
+
+Every worker attempt, including forced refresh and selected report retries, checks existing assets before requesting Instagram. Reuse has no capture-date cutoff. An active `source-image` must have an acceptable uncropped CDN reference and stored bytes that match its recorded length and SHA-256 and expose image dimensions. CDN expiry parameters are not used to expire locally stored bytes. Previews, disabled assets, known crops, missing objects and invalid bytes cannot satisfy reuse. Storage outages remain blocking local failures; missing objects may be reacquired.
+
+A valid retained image set satisfies the image step without a new source request or storage rewrite. Owner metadata and file identity remain unchanged. Known incomplete carousels still attempt source retrieval; a missing-media response then reports retained images and remaining slides rather than claiming no image was saved. A completed browser carousel can satisfy that completeness check only when all recorded images validate. Retained covers do not satisfy actual video recovery. These checks preserve the public-preview completeness boundary; they do not claim an entire Instagram post was archived.
+
+An Instagram post-page HTTP 404/410 or a visible deleted/unavailable page message without post identity is skipped with no retry issue or attention count. CDN file failures and other source failures retain their existing categories. Login, challenge, rate-limit and storage failures still pause. Skipped totals include ignored posts, and normal job pacing still applies. No owner post or retained media is deleted. Earlier run reports remain historical; loading this update does not rerun already processed entries or resume a paused queue.

@@ -64,7 +64,25 @@ export function parsePublicPost(
       'Instagram requires login or shows an access restriction. Review before resuming.',
       'restriction',
     )
-  if (!meta('og:url') || instagramPostId(meta('og:url')) !== sourceId)
+  const visibleText = $('body').clone()
+  visibleText.find('script, style').remove()
+  let verifiedIdentity = false
+  try {
+    verifiedIdentity = instagramPostId(meta('og:url')) === sourceId
+  } catch {
+    /* Missing or generic identities are handled below. */
+  }
+  if (
+    !verifiedIdentity &&
+    /sorry, this page isn't available|this post (?:has been|was) deleted|this content (?:isn't|is not) available/i.test(
+      visibleText.text(),
+    )
+  )
+    throw new CaptureStopped(
+      'Instagram reports this post is deleted or unavailable.',
+      'source-deleted',
+    )
+  if (!verifiedIdentity)
     throw new CaptureStopped(
       'Public post identity could not be verified. Login or source access may be required.',
       'restriction',
@@ -225,6 +243,16 @@ async function boundedFetch(
     }
     if (!response.ok) {
       await response.body?.cancel()
+      if (
+        [404, 410].includes(response.status) &&
+        ['instagram.com', 'www.instagram.com', 'm.instagram.com'].includes(
+          new URL(current).hostname,
+        )
+      )
+        throw new CaptureStopped(
+          `Instagram reports this post is unavailable (HTTP ${response.status}).`,
+          'source-deleted',
+        )
       throw new CaptureStopped(
         `Source returned HTTP ${response.status}. Review before resuming.`,
       )

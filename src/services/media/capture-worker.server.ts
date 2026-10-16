@@ -1,4 +1,5 @@
 import { readFeaturePolicy } from '../settings/features.server'
+import { retainedImageCount } from './retained-images.server'
 import { captureIssue, stopsQueue } from '../../domain/media/capture-issue'
 import sharp from 'sharp'
 import { createCaptureTrace, traceUrl } from '../../domain/media/capture-trace'
@@ -51,6 +52,7 @@ export async function captureQueueTick(
     current.itemId,
   )
   const record = flags.debugTools ? recordTrace : () => {}
+  let retainedImages = 0
   try {
     const result = await db.transaction(async (tx) => {
       const lock = await tx.execute(
@@ -92,6 +94,57 @@ export async function captureQueueTick(
           issueCategory: undefined,
           skipped: true,
         }
+      const existing = await tx
+        .select()
+        .from(archivedAssets)
+        .where(eq(archivedAssets.itemId, item.id))
+      retainedImages = await retainedImageCount(existing, store)
+      const browser = item.sourceMetadata.browserCapture as
+        | { reachedEnd?: boolean; method?: string; assets?: unknown[] }
+        | undefined
+      const completeBrowser =
+        browser?.method === 'browser-cdn' && browser.reachedEnd === true
+      const missingSlides =
+        !completeBrowser &&
+        (Boolean(item.sourceMetadata.carouselNeedsBrowser) ||
+          Number(item.sourceMetadata.missingImages) > 0)
+      record(
+        'retained images',
+        'validated',
+        'capture-worker.server.ts:captureQueueTick',
+        { images: retainedImages, missingSlides },
+      )
+      const expectedImages = Math.max(
+        existing.filter(
+          (a) =>
+            !a.disabledAt &&
+            a.role === 'source-image' &&
+            a.mimeType.startsWith('image/'),
+        ).length,
+        completeBrowser ? (browser?.assets?.length ?? 0) : 0,
+      )
+      if (
+        retainedImages &&
+        retainedImages === expectedImages &&
+        !missingSlides
+      ) {
+        const videoMissing =
+          (['video', 'mixed'].includes(item.contentType ?? '') ||
+            /\/(reel|tv)\//.test(item.originalUrl) ||
+            ['video-only', 'video-or-mixed', 'mixed'].includes(
+              String(item.sourceMetadata.mediaClassification),
+            )) &&
+          !existing.some(
+            (a) => !a.disabledAt && a.mimeType.startsWith('video/'),
+          )
+        return {
+          skipped: false,
+          stopReason: videoMissing
+            ? 'Uncropped images already saved; actual video still needs user-initiated recording.'
+            : undefined,
+          issueCategory: 'video-needed' as const,
+        }
+      }
       const captureSignal = AbortSignal.timeout(120000)
       record(
         'capture',
@@ -111,10 +164,6 @@ export async function captureQueueTick(
         'capture-worker.server.ts:captureQueueTick',
         { files: source.files.length },
       )
-      const existing = await tx
-        .select()
-        .from(archivedAssets)
-        .where(eq(archivedAssets.itemId, item.id))
       const hashes = new Set(existing.map((a) => a.sha256))
       let position = Math.max(-1, ...existing.map((a) => a.position)) + 1
       let stopReason = source.stopReason
@@ -290,6 +339,7 @@ export async function captureQueueTick(
         jobId: current.jobId,
         itemId: current.itemId,
         outcome: result.skipped ? 'skipped' : 'captured',
+        ...(result.skipped ? { issue: null } : {}),
       },
       new Date(),
     )
@@ -301,7 +351,34 @@ export async function captureQueueTick(
     )
     return result.skipped ? 'skipped' : 'captured'
   } catch (error) {
+    if (
+      error instanceof CaptureStopped &&
+      error.category === 'source-deleted'
+    ) {
+      await mutateCaptureQueue(
+        db,
+        'queue-finish-post',
+        {
+          jobId: current.jobId,
+          itemId: current.itemId,
+          outcome: 'skipped',
+          issue: null,
+        },
+        new Date(),
+      )
+      trace.outcome = 'skipped'
+      record(
+        'capture',
+        'source-deleted',
+        'capture-worker.server.ts:captureQueueTick',
+      )
+      return 'skipped'
+    }
     const issue = captureIssue(error)
+    if (retainedImages && issue.category === 'missing-media') {
+      issue.category = 'incomplete'
+      issue.reason = `${retainedImages} previously saved uncropped image(s) validated; remaining carousel images still need browser review.`
+    }
     if (
       issue.category === 'missing-media' &&
       /\/(reel|tv)\//.test(current.canonicalUrl)

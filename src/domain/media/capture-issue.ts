@@ -1,6 +1,7 @@
 export type CaptureIssueCategory =
   | 'missing-media'
   | 'source-unavailable'
+  | 'source-deleted'
   | 'incomplete'
   | 'video-needed'
   | 'restriction'
