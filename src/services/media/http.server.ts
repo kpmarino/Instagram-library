@@ -1,3 +1,4 @@
+import { imageDimensions } from './image-dimensions.server'
 import { requireFeature, FeatureDisabled } from '../settings/features.server'
 import { classifyBrowserMedia } from '../../domain/media/classification'
 import { supersedePreviews } from './asset-visibility.server'
@@ -130,6 +131,8 @@ export async function handleMedia(
           disabledAt: archivedAssets.disabledAt,
           disabledReason: archivedAssets.disabledReason,
           byteSize: archivedAssets.byteSize,
+          width: archivedAssets.width,
+          height: archivedAssets.height,
           altText: archivedAssets.altText,
           workflow: archivedAssets.workflow,
         })
@@ -225,6 +228,7 @@ export async function handleMedia(
         entries.push({
           bytes,
           mime,
+          dimensions: await imageDimensions(bytes, mime),
           hash: createHash('sha256').update(bytes).digest('hex'),
         })
       }
@@ -258,6 +262,16 @@ export async function handleMedia(
         failed = 0
       for (const [index, entry] of entries.entries()) {
         if (hashes.has(entry.hash)) {
+          if (entry.dimensions.width)
+            await tx
+              .update(archivedAssets)
+              .set(entry.dimensions)
+              .where(
+                and(
+                  eq(archivedAssets.itemId, itemId),
+                  eq(archivedAssets.sha256, entry.hash),
+                ),
+              )
           if (sourceInfo?.method === 'browser-cdn' && sourceInfo.forceRefresh) {
             const old = existing.find((a) => a.sha256 === entry.hash)
             try {
@@ -313,6 +327,7 @@ export async function handleMedia(
                   : 'original',
           mimeType: entry.mime,
           byteSize: entry.bytes.byteLength,
+          ...entry.dimensions,
           sha256: entry.hash,
           position: position++,
         })

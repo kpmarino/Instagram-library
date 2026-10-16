@@ -169,6 +169,13 @@
       "when": 1792170874943,
       "tag": "0023_unusual_ultragirl",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1792188335015,
+      "tag": "0024_mean_forgotten_one",
+      "breakpoints": true
     }
   ]
 }

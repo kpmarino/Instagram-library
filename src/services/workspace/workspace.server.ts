@@ -1,3 +1,4 @@
+import { imageDimensions } from '../media/image-dimensions.server'
 import { readFeaturePolicy } from '../settings/features.server'
 import { readCaptureQueue } from '../library/capture-queue.server'
 import { capturePauseInput } from '../../domain/settings/capture'
@@ -400,6 +401,7 @@ export async function workspaceMutation(
         mimeType: mime,
         sha256: hash,
         byteSize: resource.bytes.length,
+        ...(await imageDimensions(resource.bytes, mime)),
         role: 'original',
         originalUrl: resource.url,
       })

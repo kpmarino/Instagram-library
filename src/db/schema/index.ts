@@ -77,6 +77,8 @@ export const archivedAssets = pgTable(
     role: text('role').notNull(),
     mimeType: text('mime_type').notNull(),
     byteSize: bigint('byte_size', { mode: 'number' }).notNull(),
+    width: integer('width'),
+    height: integer('height'),
     sha256: text('sha256').notNull(),
     position: integer('position').notNull().default(0),
     altText: text('alt_text'),
@@ -84,6 +86,10 @@ export const archivedAssets = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
+    check(
+      'asset_dimensions_valid',
+      sql`(${t.width} IS NULL AND ${t.height} IS NULL) OR (${t.width} IS NOT NULL AND ${t.height} IS NOT NULL AND ${t.width} > 0 AND ${t.height} > 0)`,
+    ),
     check('asset_workflow_valid', sql`${t.workflow} IN ('new','done','used')`),
     uniqueIndex('assets_object_unique').on(t.bucket, t.objectKey),
     check('assets_size_nonnegative', sql`${t.byteSize} >= 0`),

@@ -30,7 +30,8 @@
     "browser:package": "node scripts/package-browser-helper.mjs",
     "prebuild": "npm run browser:package",
     "capture:retry-images": "node --env-file-if-exists=.env --import tsx scripts/retry-capture-images.ts",
-    "test:render": "node --import tsx scripts/test-rendered-capture.ts"
+    "test:render": "node --import tsx scripts/test-rendered-capture.ts",
+    "capture:audit": "node --env-file-if-exists=.env --import tsx scripts/audit-captures.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1149.0",

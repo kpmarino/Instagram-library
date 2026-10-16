@@ -1,3 +1,4 @@
+import { imageDimensions } from '../media/image-dimensions.server'
 import { readFeaturePolicy } from '../settings/features.server'
 import { preferencesInput } from '../../domain/settings/preferences'
 import { delaySeconds } from '../../domain/settings/pacing'
@@ -519,6 +520,7 @@ export async function catalogTick(db: DB, deps: CatalogDeps = {}) {
             mimeType: mime,
             sha256: hash,
             byteSize: bytes.length,
+            ...(await imageDimensions(bytes, mime)),
           })
           .onConflictDoNothing()
         if (index === 0) color = await paletteFromSwatch(bytes)

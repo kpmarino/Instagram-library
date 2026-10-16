@@ -109,7 +109,18 @@ export async function captureQueueTick(
       const missingSlides =
         !completeBrowser &&
         (Boolean(item.sourceMetadata.carouselNeedsBrowser) ||
-          Number(item.sourceMetadata.missingImages) > 0)
+          Number(item.sourceMetadata.missingImages) > 0 ||
+          (
+            item.sourceMetadata.carouselWalk as
+              { reachedEnd?: boolean } | undefined
+          )?.reachedEnd === false ||
+          ((
+            item.sourceMetadata.carouselWalk as
+              { reachedEnd?: boolean } | undefined
+          )?.reachedEnd !== true &&
+            Number(item.sourceMetadata.carouselSlideCount) >
+              existing.filter((a) => !a.disabledAt && a.role === 'source-image')
+                .length))
       record(
         'retained images',
         'validated',
@@ -173,9 +184,12 @@ export async function captureQueueTick(
       let stopReason = source.stopReason
       let issueCategory = source.issueCategory
       for (const file of source.files) {
+        let dimensions: { width?: number; height?: number } = {}
         if (file.mime.startsWith('image/')) {
           try {
             const image = await sharp(file.bytes).metadata()
+            if (image.width && image.height)
+              dimensions = { width: image.width, height: image.height }
             record(
               'image dimensions',
               'decoded',
@@ -202,6 +216,16 @@ export async function captureQueueTick(
           { bytes: file.bytes.byteLength, mime: file.mime, sha256: hash },
         )
         if (hashes.has(hash)) {
+          if (dimensions.width)
+            await tx
+              .update(archivedAssets)
+              .set(dimensions)
+              .where(
+                and(
+                  eq(archivedAssets.itemId, item.id),
+                  eq(archivedAssets.sha256, hash),
+                ),
+              )
           if (job.forceRefresh) {
             const old = existing.find((asset) => asset.sha256 === hash)
             try {
@@ -274,6 +298,7 @@ export async function captureQueueTick(
               : 'preview',
           mimeType: file.mime,
           byteSize: file.bytes.byteLength,
+          ...dimensions,
           sha256: hash,
           position: position++,
         })

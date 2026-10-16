@@ -16,53 +16,66 @@ export async function retainedImageCount(
     if (
       asset.disabledAt ||
       asset.role !== 'source-image' ||
-      !asset.mimeType.startsWith('image/') ||
-      !isUncroppedInstagramMediaUrl(asset.originalUrl ?? '') ||
-      asset.byteSize <= 0 ||
-      asset.byteSize > MAX_FILE_BYTES
+      !isUncroppedInstagramMediaUrl(asset.originalUrl ?? '')
     )
       continue
-    let stored
-    try {
-      stored = await store.get(asset.bucket, asset.objectKey)
-    } catch (error) {
-      // Missing objects can be reacquired; storage outages remain local failures.
-      const failure = error as {
-        name?: string
-        $metadata?: { httpStatusCode?: number }
-      }
-      if (
-        failure.name === 'NoSuchKey' ||
-        failure.$metadata?.httpStatusCode === 404
-      )
-        continue
-      throw error
-    }
-    const reader = stored.body.getReader()
-    const chunks: Uint8Array[] = []
-    let size = 0
-    try {
-      while (true) {
-        const part = await reader.read()
-        if (part.done) break
-        size += part.value.byteLength
-        if (size > asset.byteSize) break
-        chunks.push(part.value)
-      }
-    } finally {
-      await reader.cancel()
-      reader.releaseLock()
-    }
-    if (size !== asset.byteSize) continue
-    const bytes = Buffer.concat(chunks)
-    if (createHash('sha256').update(bytes).digest('hex') !== asset.sha256)
-      continue
-    try {
-      const image = await sharp(bytes).metadata()
-      if (image.width && image.height) valid++
-    } catch {
-      /* Invalid image bytes must be reacquired. */
-    }
+    if (await inspectStoredImage(asset, store)) valid++
   }
   return valid
+}
+
+// Also used by the local audit: missing/corrupt files are repair candidates;
+// storage outages throw and must never turn the entire library into retries.
+export async function inspectStoredImage(
+  asset: typeof archivedAssets.$inferSelect,
+  store: MediaStore,
+) {
+  if (
+    !asset.mimeType.startsWith('image/') ||
+    asset.byteSize <= 0 ||
+    asset.byteSize > MAX_FILE_BYTES
+  )
+    return undefined
+  let stored
+  try {
+    stored = await store.get(asset.bucket, asset.objectKey)
+  } catch (error) {
+    // Missing objects can be reacquired; storage outages remain local failures.
+    const failure = error as {
+      name?: string
+      $metadata?: { httpStatusCode?: number }
+    }
+    if (
+      failure.name === 'NoSuchKey' ||
+      failure.$metadata?.httpStatusCode === 404
+    )
+      return undefined
+    throw error
+  }
+  const reader = stored.body.getReader()
+  const chunks: Uint8Array[] = []
+  let size = 0
+  try {
+    while (true) {
+      const part = await reader.read()
+      if (part.done) break
+      size += part.value.byteLength
+      if (size > asset.byteSize) break
+      chunks.push(part.value)
+    }
+  } finally {
+    await reader.cancel()
+    reader.releaseLock()
+  }
+  if (size !== asset.byteSize) return undefined
+  const bytes = Buffer.concat(chunks)
+  if (createHash('sha256').update(bytes).digest('hex') !== asset.sha256)
+    return undefined
+  try {
+    const image = await sharp(bytes).metadata()
+    if (image.width && image.height)
+      return { width: image.width, height: image.height }
+  } catch {
+    /* Invalid image bytes must be reacquired. */
+  }
 }
