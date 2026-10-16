@@ -565,3 +565,18 @@ it('a hidden video element does not turn its visible static image into a playbac
   expect(s.videoPresent).toBe(false)
   expect(s.image.src).toContain('static.jpg')
 })
+
+it('does not accept larger resized renditions as uncropped originals', () => {
+  for (const stp of [
+    'dst-jpg_s640x640_tt6',
+    'dst-jpg_s1080x1350_tt6',
+    'dst-jpg_p1440x1440_tt6',
+    'dst-jpg_e35_tt6&stp=s640x640',
+  ]) {
+    const resized = `https://scontent.cdninstagram.com/photo.jpg?stp=${stp}&oh=signed`
+    const full =
+      'https://scontent.cdninstagram.com/photo.jpg?stp=dst-jpegr_e35_tt6&oh=original'
+    expect(bestImage(resized)).toBe(null)
+    expect(bestImage(resized, `${resized} 2000w, ${full} 1440w`)).toBe(full)
+  }
+})

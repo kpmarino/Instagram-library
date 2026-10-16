@@ -1,4 +1,4 @@
-import { isUncroppedInstagramMediaUrl } from '../../domain/media/source-info'
+import { selectInstagramImages } from './instagram-images'
 import { traceUrl, type TraceRecorder } from '../../domain/media/capture-trace'
 import { load } from 'cheerio'
 import {
@@ -40,9 +40,6 @@ function allowedMedia(value: string) {
       u.hostname.endsWith(`.${host}`),
     )
   )
-}
-function uncroppedImage(value: string) {
-  return isUncroppedInstagramMediaUrl(value)
 }
 export function parsePublicPost(
   html: string,
@@ -92,115 +89,8 @@ export function parsePublicPost(
       renderedBrowser: false,
     },
   )
-  const inspectImage = (value: string) => {
-    const accepted = uncroppedImage(value)
-    let reason = 'Invalid or unsupported CDN URL'
-    let transform = ''
-    try {
-      transform = (new URL(value).searchParams.get('stp') || '').slice(0, 120)
-      if (allowedMedia(value))
-        reason = accepted
-          ? 'Allowed CDN; no explicit crop transform'
-          : /(?:^|_)c\d+(?:[._x]|$)/i.test(transform)
-            ? 'Explicit crop transform in stp'
-            : 'Small thumbnail size in stp'
-    } catch {}
-    trace?.(
-      'image candidate',
-      accepted ? 'accepted' : 'rejected',
-      'public-instagram.server.ts:uncroppedImage',
-      {
-        url: traceUrl(value),
-        transform,
-        reason,
-      },
-    )
-    return accepted
-  }
-  // A public post may render without article. Only admit an outside image when
-  // its CDN path matches this verified post's OG image; never harvest related tiles.
-  let postImagePath = ''
-  try {
-    if (allowedMedia(meta('og:image')))
-      postImagePath = new URL(meta('og:image')).pathname
-  } catch {}
-  const images = $('article img, [aria-label="Video player"] img').add(
-    $('main img').filter((_i, el) => {
-      try {
-        return (
-          !!postImagePath &&
-          new URL($(el).attr('src') || '').pathname === postImagePath
-        )
-      } catch {
-        return false
-      }
-    }),
-  )
-  trace?.(
-    'post-bound fallback',
-    'checked',
-    'public-instagram.server.ts:parsePublicPost',
-    {
-      imageElements: images.length,
-      policy: 'Outside article requires matching verified OG media path',
-    },
-  )
-  // Prefer post-body CDN files over branded Open Graph cards. Never alter signed URLs.
-  const bodyImages: string[] = []
-  images.each((_i, el) => {
-    const image = $(el),
-      alt = image.attr('alt') || ''
-    if (/profile picture/i.test(alt)) {
-      trace?.(
-        'image element',
-        'rejected',
-        'public-instagram.server.ts:parsePublicPost',
-        { reason: 'Profile picture' },
-      )
-      return
-    }
-    const width = Number(image.attr('width'))
-    if (width && width <= 180) {
-      trace?.(
-        'image element',
-        'rejected',
-        'public-instagram.server.ts:parsePublicPost',
-        { reason: 'Width at most 180', width },
-      )
-      return
-    }
-    const srcset = (image.attr('srcset') || '')
-      .split(',')
-      .map((part) => {
-        const [url, size] = part.trim().split(/\s+/)
-        return { url, size: parseFloat(size) || 0 }
-      })
-      .filter((x) => {
-        try {
-          return inspectImage(x.url)
-        } catch {
-          return false
-        }
-      })
-      .sort((a, b) => b.size - a.size)
-    const src = image.attr('src')
-    const url = srcset[0]?.url || (src && inspectImage(src) ? src : undefined)
-    if (url) {
-      trace?.(
-        'image choice',
-        'selected',
-        'public-instagram.server.ts:parsePublicPost',
-        {
-          url: traceUrl(url),
-          srcsetDescriptor: srcset[0]?.size || 0,
-          selection: srcset[0]
-            ? 'Largest exposed uncropped srcset candidate'
-            : 'Image src',
-        },
-      )
-      bodyImages.push(url)
-    }
-  })
+  const selected = selectInstagramImages($, sourceId, meta('og:image'), trace)
+  const bodyImages = selected.urls
   if (!bodyImages.length && meta('og:image')) {
     let supported = false
     try {
@@ -209,18 +99,12 @@ export function parsePublicPost(
     if (!supported)
       throw new CaptureStopped('Post media uses an unsupported source host.')
   }
-  const imageSelection = bodyImages.length
-    ? 'rendered-cdn'
-    : 'open-graph-preview'
+  const imageSelection = 'rendered-cdn'
   const urls = [
     ...new Set(
-      [
-        meta('og:video'),
-        meta('og:video:secure_url'),
-        ...(bodyImages.length
-          ? bodyImages
-          : [meta('og:image')].filter(inspectImage)),
-      ].filter(Boolean),
+      [meta('og:video'), meta('og:video:secure_url'), ...bodyImages].filter(
+        Boolean,
+      ),
     ),
   ]
   trace?.(
@@ -231,7 +115,8 @@ export function parsePublicPost(
       selectedFiles: urls.length,
       imageSelection,
       bodyImages: bodyImages.length,
-      policy: 'Signed URLs unchanged; no cropped fallback; initial HTML only',
+      policy:
+        'Signed URLs unchanged; no crop/size transforms; supplied HTML only',
     },
   )
   if (!urls.length)
@@ -274,7 +159,11 @@ export function parsePublicPost(
       imageSelection,
       mediaClassification:
         contentType === 'video' ? 'video-or-mixed' : 'unknown',
+      ...(selected.missingImages
+        ? { missingImages: selected.missingImages }
+        : {}),
       carouselNeedsBrowser:
+        selected.carousel ||
         $('._9zm2,[aria-label="Next"],[aria-label="Next image"]').length > 0,
     },
   }
@@ -395,10 +284,12 @@ export async function downloadPublicPost(
     const files = []
     let total = 0
     // One post operation, with sequential media requests and no discovery/crawling.
-    let stopReason: string | undefined
+    let stopReason: string | undefined = post.metadata.missingImages
+      ? 'Some post images expose only cropped or sized variants. Retry or review browser capture.'
+      : undefined
     let issueCategory:
       | import('../../domain/media/capture-issue').CaptureIssueCategory
-      | undefined
+      | undefined = post.metadata.missingImages ? 'missing-media' : undefined
     for (const mediaUrl of post.urls) {
       try {
         const asset = await boundedFetch(

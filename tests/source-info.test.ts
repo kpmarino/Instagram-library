@@ -54,3 +54,40 @@ it('accepts uncropped static transforms and rejects small thumbnail transforms',
     ),
   ).toBe(false)
 })
+
+it('rejects all explicit size transforms and checks repeated stp parameters', async () => {
+  const { isUncroppedInstagramMediaUrl } =
+    await import('../src/domain/media/source-info')
+  for (const stp of [
+    'dst-jpg_s640x640_tt6',
+    'dst-jpg_s1080x1350_tt6',
+    'dst-jpg_p1440x1440_tt6',
+    'S2048x2048',
+  ])
+    expect(
+      isUncroppedInstagramMediaUrl(
+        `https://scontent.cdninstagram.com/photo.jpg?stp=${stp}`,
+      ),
+    ).toBe(false)
+  expect(
+    isUncroppedInstagramMediaUrl(
+      'https://scontent.cdninstagram.com/photo.jpg?stp=dst-jpg_e35_tt6&stp=s640x640',
+    ),
+  ).toBe(false)
+  expect(() =>
+    parseBrowserSourceInfo(
+      {
+        ...info,
+        method: 'browser-cdn',
+        assets: [
+          {
+            url: 'https://scontent.cdninstagram.com/photo.jpg?stp=dst-jpg_s640x640_tt6',
+            slide: 0,
+            kind: 'image',
+          },
+        ],
+      },
+      info.url,
+    ),
+  ).toThrow('cropped')
+})

@@ -35,10 +35,11 @@ export function cdnUrl(value) {
 }
 export function uncroppedCdnUrl(value) {
   if (!cdnUrl(value)) return false
-  const transform = new URL(value).searchParams.get('stp') || ''
-  if (/(?:^|_)c\d+(?:[._x]|$)/i.test(transform)) return false
-  const size = transform.match(/(?:^|_)s(\d+)x(\d+)(?:_|$)/i)
-  return !size || Math.max(Number(size[1]), Number(size[2])) > 180
+  return new URL(value).searchParams.getAll('stp').every((transform) => {
+    const crop = /(?:^|_)c\d+(?:[._x]|$)/i
+    const size = /(?:^|_)[sp]\d+x\d+(?:_|$)/i
+    return !crop.test(transform) && !size.test(transform)
+  })
 }
 export function bestImage(src, srcset = '', currentSrc = '') {
   const candidates = srcset

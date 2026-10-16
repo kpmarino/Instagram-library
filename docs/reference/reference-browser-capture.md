@@ -36,9 +36,9 @@ Track granted, required and revoked access in the [local permissions register](.
 
 ## Static Image Transform Selection
 
-Helper 0.1.4 accepts unchanged Instagram CDN image URLs such as `stp=dst-jpg_e35_tt6` and `stp=dst-jpegr_e35_tt6`. It rejects explicit crop transforms and small `s150x150`-style variants whose longest edge is at most 180 pixels. The transform is a quality signal, not proof that an image belongs to the selected post; selection remains confined to the post/active slide. A video cover may be injected alongside its player in the same slide, so the helper first checks the immediate image child and then the slide frame as well as the player itself.
+Helper 0.1.5 accepts unchanged Instagram CDN image URLs such as `stp=dst-jpg_e35_tt6` and `stp=dst-jpegr_e35_tt6`. It rejects explicit crop transforms and all `sWxH`/`pWxH` size transforms, including `s150x150`, `s640x640` and larger renditions. Every repeated `stp` parameter is checked. The transform is a quality signal, not proof that an image belongs to the selected post; selection remains confined to the post/active slide. A video cover may be injected alongside its player in the same slide, so the helper first checks the immediate image child and then the slide frame as well as the player itself.
 
-An uncropped video cover can still be a 640-pixel rendition. The application preserves the exposed signed URL and actual bytes; it does not fabricate a larger file by removing query parameters. Ordinary image refresh still reads initial HTML. Its non-article fallback requires a matching verified Open Graph media path and does not render JavaScript.
+A video cover without an explicit size transform can still have limited pixel dimensions. The application preserves the exposed signed URL and actual bytes; it does not fabricate a larger file by removing query parameters. Ordinary image refresh still reads initial HTML. Its discovery groups post-bound image identities across preloads, page images and matching embedded post/carousel data; see the [queue contract](reference-capture-queue.md#image-discovery-and-renditions). It does not render JavaScript.
 
 ## Static Images versus Video Waits
 

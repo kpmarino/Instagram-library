@@ -43,3 +43,7 @@ The stable Compose project name keeps the database volume consistent across work
 ## Unattended Capture Worker
 
 Run `npm run capture:worker` from the same configured worktree as the app, after migrations and PostgreSQL/S3 startup. Keep the process running and computer awake. Duplicate workers exit; idle polling reads only local PostgreSQL. Queue state/cooldowns persist after restart. Restriction or storage failure pauses all work; inspect the stop reason and resolve the cause before manually resuming. See [Queue Reference](reference-capture-queue.md).
+
+## Local Image Retry Diagnostics
+
+`npm run capture:retry-images -- --job <run-uuid>` previews unresolved missing-image failures without modifying the database. Add `--apply` to create a paced retry job through the existing queue service. The command loads the worktree's `.env`, preserves existing shell values and closes its database pool. It requires local database access, retains prior media/reports, and never resumes a paused queue. Use `--help` for syntax without requiring a database. See [retry selection and operation](reference-capture-queue.md#retry-missing-images).

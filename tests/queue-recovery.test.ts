@@ -22,6 +22,7 @@ import {
 } from '../src/services/media/public-instagram.server'
 import { listItems } from '../src/services/library/items.server'
 import { classifyBrowserMedia } from '../src/domain/media/classification'
+import { imageRetryPlan } from '../src/services/library/capture-image-retry.server'
 const pg = new PGlite({ extensions: { vector } }),
   db = drizzle(pg, { schema }),
   database = db as unknown as ReturnType<typeof getDb>
@@ -122,6 +123,114 @@ it('persists ordinary failures, continues in selection order, and only explicitl
     )[0],
   ).toMatchObject({ title: 'Owner title', notes: 'Owner notes' })
   expect(calls).toBe(2)
+})
+
+it('previews image-only failures read-only and retries them in report order without resuming or changing owner data', async () => {
+  const items = await objects(7)
+  const [job] = await db
+    .insert(schema.captureJobs)
+    .values({
+      scope: 'all',
+      name: 'Image failures',
+      status: 'completed',
+      pacingEnabled: true,
+      cooldownMinutes: 30,
+    })
+    .returning()
+  const issue = {
+    category: 'missing-media',
+    reason: 'No image',
+    recovery: 'images' as const,
+    recordedAt: future.toISOString(),
+  }
+  await db.insert(schema.captureJobItems).values(
+    items.map((item, index) => ({
+      jobId: job.id,
+      itemId: item.id,
+      position: 6 - index,
+      status: index === 3 ? 'captured' : 'skipped',
+      issue:
+        index === 1
+          ? { ...issue, recovery: 'video' as const }
+          : index === 2
+            ? { ...issue, category: 'source-unavailable' }
+            : index === 6
+              ? { ...issue, resolvedAt: future.toISOString() }
+              : issue,
+    })),
+  )
+  await db
+    .update(schema.savedItems)
+    .set({ deletedAt: future })
+    .where(eq(schema.savedItems.id, items[4].id))
+  const control = {
+    id: 1,
+    paused: 1,
+    stopCategory: 'restriction',
+    stopReason: 'Review source restriction',
+    nextPostAt: future,
+  }
+  await db.insert(schema.captureQueue).values(control)
+  const plan = await imageRetryPlan(database, job.id)
+  expect(plan.items.map((item) => item.itemId)).toEqual([
+    items[5].id,
+    items[0].id,
+  ])
+  expect(await db.select().from(schema.captureJobs)).toHaveLength(1)
+  const retry = await mutateCaptureQueue(database, 'queue-retry', {
+    jobId: job.id,
+    ids: plan.items.map((item) => item.itemId),
+  })
+  const same = await mutateCaptureQueue(database, 'queue-retry', {
+    jobId: job.id,
+    ids: plan.items.map((item) => item.itemId),
+  })
+  expect(same?.duplicate).toBe(true)
+  expect(same?.id).toBe(retry?.id)
+  expect((await db.select().from(schema.captureQueue))[0]).toMatchObject(
+    control,
+  )
+  expect(
+    (await db.select().from(schema.captureJobs)).find(
+      (row) => row.id === retry?.id,
+    ),
+  ).toMatchObject({
+    retryOf: job.id,
+    forceRefresh: true,
+    pacingEnabled: true,
+    cooldownMinutes: 30,
+  })
+  expect(
+    (
+      await db
+        .select()
+        .from(schema.captureJobItems)
+        .where(eq(schema.captureJobItems.jobId, retry!.id as string))
+        .orderBy(schema.captureJobItems.position)
+    ).map((row) => row.itemId),
+  ).toEqual([items[5].id, items[0].id])
+  expect(
+    await db
+      .select()
+      .from(schema.captureJobItems)
+      .where(eq(schema.captureJobItems.jobId, job.id)),
+  ).toHaveLength(7)
+  expect(
+    (
+      await db
+        .select()
+        .from(schema.savedItems)
+        .where(eq(schema.savedItems.id, items[0].id))
+    )[0],
+  ).toMatchObject({ title: 'Owner title', notes: 'Owner notes' })
+})
+
+it('does not plan retries from an unfinished capture run', async () => {
+  const items = await objects(1),
+    job = await queue(items.map((item) => item.id))
+  await expect(imageRetryPlan(database, job.id)).rejects.toThrow(
+    'Finish or cancel',
+  )
 })
 it('halts source restrictions and does not turn a pacing override into restriction bypass', async () => {
   const items = await objects()

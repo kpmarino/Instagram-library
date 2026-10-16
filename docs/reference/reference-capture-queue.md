@@ -2,9 +2,9 @@
 
 ## Scope and Completeness
 
-The owner explicitly starts unattended capture for All items, Unfiled or a named collection. URL ingestion alone performs no source requests. A separate `npm run capture:worker` process downloads exposed metadata and media from selected public Instagram post pages. It does not access logged-in accounts, private APIs, Saved feeds or complete carousel data. Each post remains one SavedItem. Public preview capture remains partial; inspect the original before deleting its Instagram save.
+The owner explicitly starts unattended capture for All items, Unfiled or a named collection. URL ingestion alone performs no source requests. A separate `npm run capture:worker` process downloads exposed metadata and media from selected public Instagram post pages. It does not access logged-in accounts, private APIs or Saved feeds. It can read carousel images exposed in the supplied public document, without guaranteeing complete carousel data. Each post remains one SavedItem. Public preview capture remains partial; inspect the original before deleting its Instagram save.
 
-The connector sends no account credentials or cookies, uses an explicit personal-archive user agent and validates post identity, redirects and Instagram/CDN HTTPS hosts. It reads Open Graph metadata, then downloads exposed files sequentially. A logical post operation can involve several HTTP requests. Post pacing supports fixed or random configured delays; it does not simulate human behavior. No proxy rotation or restriction bypass is implemented. Pauses limit activity; they cannot guarantee permission or prevent restrictions.
+The connector sends no account credentials or cookies, uses an explicit personal-archive user agent and validates post identity, redirects and Instagram/CDN HTTPS hosts. It verifies Open Graph post identity, discovers image renditions in the supplied document, then downloads selected files sequentially. A logical post operation can involve several HTTP requests. Post pacing supports fixed or random configured delays; it does not simulate human behavior. No proxy rotation or restriction bypass is implemented. Pauses limit activity; they cannot guarantee permission or prevent restrictions.
 
 ## Durable Queue
 
@@ -86,7 +86,7 @@ The library polls its local queue every five seconds. The collapsed queue header
 
 ## Cropped Sources and Carousel Limits
 
-Public-page capture rejects CDN image URLs with known `stp` crop transforms, filters all exposed srcset alternatives before selecting the largest allowed reference, and requests HTML/media with `cache: no-store`. It never rewrites signatures, invents larger URL variants or resizes received bytes. If only a cropped preview is exposed, capture skips that object before downloading it and records browser recovery in its run report. A small uncropped reference may still be the largest file exposed; this is not proof of original resolution.
+Public-page capture rejects CDN image URLs with explicit `stp` crop or size transforms, including `s640x640`, `s1080x1350` and `p1440x1440`. It filters exposed alternatives before selecting one allowed rendition per image and requests HTML/media with `cache: no-store`. It never rewrites signatures, invents larger URL variants or resizes received bytes. If only a cropped preview is exposed, capture skips that object before downloading it and records browser recovery in its run report. A small uncropped reference may still be the largest file exposed; this is not proof of original resolution.
 
 The worker does not run page JavaScript or click carousel controls. Next controls, including semantic Next/Next image and `_9zm2`, indicate that browser assistance is needed. Captured/processed job counts describe post operations, not a verified count of carousel slides. Whole stored images now fit inside gallery cards without a CSS crop; existing cropped bytes remain cropped until replaced. A persistent collection browser runner is proposed, not implemented.
 
@@ -111,3 +111,24 @@ Additional authenticated actions:
 | queue-retry      | input: {jobId, ids} | Retry selected recorded issues in report order |
 
 All existing capture-file and sequential processing limits continue to apply. [Requirements and acceptance](../../about-this-repo/planning/24_CAPTURE_QUEUE_RECOVERY_AND_MANUAL_CONTROL.md) record the delivery gate and actual review state.
+
+## Image Discovery and Renditions
+
+`selectInstagramImages` in `src/services/media/instagram-images.ts` groups image renditions by HTTPS origin plus pathname; query parameters are excluded only for identity comparison. Selection retains the exact exposed signed URL. It reads image preloads (`href` and `imagesrcset`), `img` references (`src` and `srcset`), and inert JSON supplied in the same HTML document. It does not execute scripts, render JavaScript, traverse feeds or request additional endpoints.
+
+Only JSON media records whose `code` or `shortcode` exactly matches the verified post may introduce image identities. Their `image_versions2.candidates`, display references, `carousel_media` and sidecar nodes seed one group per slide in source order. Other JSON references and preloads may supply renditions of those known images; unrelated records cannot introduce images. Existing article/player images also seed groups. Outside article, a `main img` must match a known identity or the verified Open Graph image identity. A matching image can anchor sibling images within its carousel list; linked recommendation tiles and profile images are excluded.
+
+Open Graph identifies the first image when no richer source is available. Its cropped/sized variant is not itself an acceptable fallback. All candidates for each image are inspected, rejecting every explicit crop or `sWxH`/`pWxH` size transform in any `stp` parameter. Among acceptable references, the largest reported width is preferred. Missing transformations are not proof of original resolution. Missing slide renditions produce a recoverable `missing-media` issue while keeping successfully downloaded assets. Carousel captures still require completeness review.
+
+## Retry Missing Images
+
+For a completed or cancelled run, expand its Run report, select affected objects, and choose Retry selected issues. The existing authenticated `queue-retry` action creates a forced-refresh job in report order, preserves pacing/cooldown and retained files, and deduplicates the same pending selection. It does not change the queue pause or clear source restrictions. An active worker may process a newly queued job when the queue is unpaused.
+
+The local debug command offers an image-only preview and explicit apply step. Run it from the configured worktree; `--job` is the run UUID shown in capture diagnostics:
+
+```bash
+npm run capture:retry-images -- --job <run-uuid>
+npm run capture:retry-images -- --job <run-uuid> --apply
+```
+
+The first command reads the database without writing or making source requests. It lists unresolved skipped `missing-media` issues with image recovery, excluding Trash and non-Instagram items. `--apply` passes only that selection through the existing retry service. It never cancels an unfinished run, resumes a queue or overrides a wait. Finish or explicitly cancel the original run before using retries. Files, owner annotations and the original report are retained. Direct database access makes this a local administration tool; it is not exposed as a new HTTP endpoint.
