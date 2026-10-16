@@ -19,13 +19,14 @@ import {
   mutateCaptureQueue,
   readCaptureQueue,
 } from '../library/capture-queue.server'
-import { downloadPublicPost, CaptureStopped } from './public-instagram.server'
+import { CaptureStopped } from './public-instagram.server'
+import { downloadRenderedPost } from './rendered-instagram.server'
 import type { MediaStore } from './storage.server'
 // The worker also holds a process-lifetime DB advisory lock (in scripts/capture-worker.ts).
 export async function captureQueueTick(
   db: ReturnType<typeof getDb>,
   store: MediaStore,
-  download = downloadPublicPost,
+  download = downloadRenderedPost,
   now = new Date(),
 ) {
   const { flags } = await readFeaturePolicy(db)
@@ -303,7 +304,9 @@ export async function captureQueueTick(
               : source.metadata.mediaClassification,
             publicCapture: {
               capturedAt: new Date().toISOString(),
-              method: 'public-page',
+              method: source.metadata.renderedBrowser
+                ? 'rendered-page'
+                : 'public-page',
               completeness: 'public-preview-only',
             },
           },

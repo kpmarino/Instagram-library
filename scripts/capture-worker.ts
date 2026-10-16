@@ -23,7 +23,7 @@ process.on('SIGTERM', () => {
   stopping = true
 })
 console.log(
-  'Unattended public-post capture worker running. Retained uncropped images are validated before source retrieval; deleted posts are ignored. Collection pauses and post pacing are enforced in PostgreSQL.',
+  'Rendered public-post capture worker running. Retained uncropped images are validated before browser rendering; deleted posts are ignored. Collection pauses and post pacing are enforced in PostgreSQL.',
 )
 try {
   const store = mediaStore()

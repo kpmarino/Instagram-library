@@ -51,3 +51,9 @@ Record grants and revocations here after observing their results. Do not record 
 ## October 14 Recovery Verification
 
 The queue-recovery worktree uses a temporary dedicated PostgreSQL QA database and loopback preview on port 3003, with no capture worker. Fixture authentication is separate from Keily's active preview. Its ignored .env.qa contains only a QA database connection and a fixture owner-password hash. Remove the fixture database, environment file and temporary server after testing. No browser/OS permission is added by helper 0.1.4: manifest permissions remain activeTab, scripting, existing CDN hosts and loopback upload. Updating the package is not proof that an installed extension was reloaded.
+
+## October 16 Rendered Worker Runtime
+
+The owner directly requested rendered-page reading in the normal queue. Its new Playwright dependency launches an installed Chrome in a temporary context with the Chromium sandbox enabled, after retained-image reuse checks. It receives only the selected public post URL; no personal browser profile, saved credentials, imported cookies, recording permission or extension grant is used. Each context/browser closes after that post. Stop the verified capture worker to stop future rendering; an in-flight operation may finish. Queue data and stored files are retained. Manual helper permissions remain separate.
+
+Native Chrome cannot launch inside this Codex command sandbox on macOS. Actual browser fixture checks and the one-post read-only verification therefore require a process-launch exception; Chrome's own sandbox stays enabled. This does not change the workspace sandbox configuration or grant browser access to the owner's account. Runtime activation must record whether the worker was restarted and whether queue state was preserved.

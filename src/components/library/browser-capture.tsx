@@ -26,9 +26,9 @@ export function BrowserCapture({
         <>
           <h3 className="font-medium">Normal image refresh</h3>
           <p className="text-sm text-muted-foreground">
-            Downloads uncropped images exposed in the public page, including
-            video cover images. It does not run the loaded Instagram page or
-            click its slide controls. Images that appear later can be missed.
+            Validates previously saved full images first, then loads the post in
+            an isolated browser when needed and waits for uncropped image links,
+            including video covers. Some carousel slides may need the helper.
           </p>
           <FieldLabel>
             <Checkbox
@@ -57,7 +57,7 @@ export function BrowserCapture({
                 setPacingEnabled(true)
                 window.dispatchEvent(new Event('library-capture-queued'))
                 setNotice(
-                  'Static images and video covers are queued for refresh. Existing files will be re-downloaded. The queue shows pacing and pause status; browser assistance is optional when slides are missing from the public page.',
+                  'Images and video covers are queued for refresh. Previously saved full images will be validated first; other posts will be rendered before downloading. The queue shows pacing and pause status; use the helper for missing slides.',
                 )
               } catch (e) {
                 setNotice((e as Error).message)

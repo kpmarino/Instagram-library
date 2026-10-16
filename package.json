@@ -29,7 +29,8 @@
     "catalog:worker": "node --env-file-if-exists=.env --import tsx scripts/catalog-worker.ts",
     "browser:package": "node scripts/package-browser-helper.mjs",
     "prebuild": "npm run browser:package",
-    "capture:retry-images": "node --env-file-if-exists=.env --import tsx scripts/retry-capture-images.ts"
+    "capture:retry-images": "node --env-file-if-exists=.env --import tsx scripts/retry-capture-images.ts",
+    "test:render": "node --import tsx scripts/test-rendered-capture.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1149.0",
@@ -43,6 +44,7 @@
     "drizzle-orm": "^0.45.4",
     "lucide-react": "^1.54.0",
     "pg": "^8.23.1",
+    "playwright": "^1.64.1",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "sharp": "^0.35.5",

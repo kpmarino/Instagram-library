@@ -666,3 +666,33 @@ it('reuses a completed browser carousel but reacquires when any recorded slide i
   await captureQueueTick(database, store, download, future)
   expect(download).toHaveBeenCalledOnce()
 })
+it('uses the rendered downloader by default and persists its acquisition provenance', async () => {
+  const renderer =
+    await import('../src/services/media/rendered-instagram.server')
+  const [item] = await objects(1)
+  await queue([item.id])
+  const spy = vi
+    .spyOn(renderer, 'downloadRenderedPost')
+    .mockImplementation(async (...args) => {
+      const source = await success(...args)
+      return {
+        ...source,
+        metadata: { ...source.metadata, renderedBrowser: true },
+      }
+    })
+  try {
+    expect(await captureQueueTick(database, store, undefined, future)).toBe(
+      'captured',
+    )
+    expect(spy).toHaveBeenCalledOnce()
+    const [saved] = await db
+      .select()
+      .from(schema.savedItems)
+      .where(eq(schema.savedItems.id, item.id))
+    expect(saved.sourceMetadata.publicCapture).toMatchObject({
+      method: 'rendered-page',
+    })
+  } finally {
+    spy.mockRestore()
+  }
+})

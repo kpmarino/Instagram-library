@@ -45,6 +45,7 @@ export function parsePublicPost(
   html: string,
   url: string,
   trace?: TraceRecorder,
+  renderedBrowser = false,
 ) {
   const sourceId = instagramPostId(url)
   trace?.('parse', 'started', 'public-instagram.server.ts:parsePublicPost', {
@@ -104,7 +105,7 @@ export function parsePublicPost(
         .length,
       ogImagePresent: Boolean(meta('og:image')),
       ogVideoPresent: Boolean(meta('og:video') || meta('og:video:secure_url')),
-      renderedBrowser: false,
+      renderedBrowser,
     },
   )
   const selected = selectInstagramImages($, sourceId, meta('og:image'), trace)
@@ -133,13 +134,14 @@ export function parsePublicPost(
       selectedFiles: urls.length,
       imageSelection,
       bodyImages: bodyImages.length,
-      policy:
-        'Signed URLs unchanged; no crop/size transforms; supplied HTML only',
+      policy: 'Signed URLs unchanged; no crop/size transforms',
     },
   )
   if (!urls.length)
     throw new CaptureStopped(
-      'No uncropped image was found in the initial HTML response. The browser may load a full image after rendering; no cropped preview was downloaded.',
+      renderedBrowser
+        ? 'No uncropped image appeared in the rendered post before the capture deadline.'
+        : 'No uncropped image was found in the initial HTML response. The browser may load a full image after rendering; no cropped preview was downloaded.',
       'missing-media',
     )
   if (urls.length > MAX_ASSETS || urls.some((value) => !allowedMedia(value)))
@@ -169,6 +171,7 @@ export function parsePublicPost(
     contentType,
     urls,
     metadata: {
+      ...(renderedBrowser ? { renderedBrowser: true } : {}),
       displayName: titled?.[1],
       publishedDateText: wrapped?.[2],
       openGraphTitle: pageTitle,
@@ -309,57 +312,66 @@ export async function downloadPublicPost(
     if (!page.type.includes('text/html'))
       throw new CaptureStopped('Source did not return an Instagram page.')
     const post = parsePublicPost(page.bytes.toString('utf8'), url, trace)
-    const files = []
-    let total = 0
-    // One post operation, with sequential media requests and no discovery/crawling.
-    let stopReason: string | undefined = post.metadata.missingImages
-      ? 'Some post images expose only cropped or sized variants. Retry or review browser capture.'
-      : undefined
-    let issueCategory:
-      | import('../../domain/media/capture-issue').CaptureIssueCategory
-      | undefined = post.metadata.missingImages ? 'missing-media' : undefined
-    for (const mediaUrl of post.urls) {
-      try {
-        const asset = await boundedFetch(
-          mediaUrl,
-          MAX_FILE_BYTES,
-          allowedMedia,
-          fetcher,
-          signal,
-          trace,
-        )
-        total += asset.bytes.byteLength
-        if (total > MAX_CAPTURE_BYTES)
-          throw new CaptureStopped('This post exceeds 128 MiB.')
-        files.push({
-          bytes: asset.bytes,
-          mime: mediaType(asset.bytes),
-          originalUrl: mediaUrl,
-        })
-      } catch (error) {
-        if (!files.length) throw error
-        issueCategory =
-          error instanceof CaptureStopped
-            ? error.category
-            : 'source-unavailable'
-        stopReason =
-          error instanceof CaptureStopped
-            ? error.message
-            : 'Media download failed. Review before resuming.'
-        break
-      }
-    }
-    return {
-      ...post,
-      files,
-      stopReason,
-      ...(issueCategory ? { issueCategory } : {}),
-    }
+    return await downloadPostMedia(post, fetcher, signal, trace)
   } catch (error) {
     if (error instanceof CaptureStopped) throw error
     throw new CaptureStopped(
       'Source media could not be read or decoded.',
       'source-unavailable',
     )
+  }
+}
+
+// Both HTTP fixtures and the rendered worker share the exact same signed-URL,
+// byte-limit and sequential download policy.
+export async function downloadPostMedia(
+  post: ReturnType<typeof parsePublicPost>,
+  fetcher: typeof fetch = fetch,
+  signal = AbortSignal.timeout(90000),
+  trace?: TraceRecorder,
+) {
+  const files = []
+  let total = 0
+  // One post operation, with sequential media requests and no discovery/crawling.
+  let stopReason: string | undefined = post.metadata.missingImages
+    ? 'Some post images expose only cropped or sized variants. Retry or review browser capture.'
+    : undefined
+  let issueCategory:
+    | import('../../domain/media/capture-issue').CaptureIssueCategory
+    | undefined = post.metadata.missingImages ? 'missing-media' : undefined
+  for (const mediaUrl of post.urls) {
+    try {
+      const asset = await boundedFetch(
+        mediaUrl,
+        MAX_FILE_BYTES,
+        allowedMedia,
+        fetcher,
+        signal,
+        trace,
+      )
+      total += asset.bytes.byteLength
+      if (total > MAX_CAPTURE_BYTES)
+        throw new CaptureStopped('This post exceeds 128 MiB.')
+      files.push({
+        bytes: asset.bytes,
+        mime: mediaType(asset.bytes),
+        originalUrl: mediaUrl,
+      })
+    } catch (error) {
+      if (!files.length) throw error
+      issueCategory =
+        error instanceof CaptureStopped ? error.category : 'source-unavailable'
+      stopReason =
+        error instanceof CaptureStopped
+          ? error.message
+          : 'Media download failed. Review before resuming.'
+      break
+    }
+  }
+  return {
+    ...post,
+    files,
+    stopReason,
+    ...(issueCategory ? { issueCategory } : {}),
   }
 }
