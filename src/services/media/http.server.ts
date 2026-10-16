@@ -1,3 +1,4 @@
+import { requireFeature, FeatureDisabled } from '../settings/features.server'
 import { classifyBrowserMedia } from '../../domain/media/classification'
 import { supersedePreviews } from './asset-visibility.server'
 import { createHash } from 'node:crypto'
@@ -78,6 +79,7 @@ export async function handleMedia(
       params.get('item') === pairedItemId
     if (!paired && !(await hasOwnerSession(request, database)))
       return json({ error: 'Sign in to continue.' }, 401)
+    if (request.method === 'POST') await requireFeature(database, 'uploads')
     if (request.method === 'GET') {
       if (params.has('asset')) {
         const id = z.uuid().parse(params.get('asset'))
@@ -397,6 +399,7 @@ export async function handleMedia(
       })
     })
   } catch (e) {
+    if (e instanceof FeatureDisabled) return json({ error: e.message }, 403)
     if (e instanceof InputError) return json({ error: e.message }, e.status)
     if (e instanceof z.ZodError)
       return json({ error: 'Invalid item or expected media count.' }, 400)

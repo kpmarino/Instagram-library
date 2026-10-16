@@ -328,13 +328,13 @@ export function CaptureQueue({
             )}
             {!!visibleJobs.length && (
               <ul
-                className="flex max-h-96 flex-col gap-2 overflow-y-auto"
+                className="flex flex-col gap-2"
                 aria-label="Current capture log"
               >
                 {[...visibleJobs].reverse().map((job) => (
                   <li
                     key={job.id}
-                    className="flex flex-wrap items-center justify-between gap-2 text-sm"
+                    className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-sm [&>details]:w-full"
                   >
                     <span>
                       {job.name} · {job.captured} captured · {job.attention}{' '}

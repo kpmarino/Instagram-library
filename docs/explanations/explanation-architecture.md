@@ -74,3 +74,7 @@ The extension is a user-initiated rendered-page adapter. Helper 0.1.4 prefers th
 ## Post Image Discovery
 
 The public connector delegates rendition discovery to `src/services/media/instagram-images.ts`. Post identity is verified before inert embedded JSON can seed carousel image groups. Origin/path identity comparisons join exposed renditions without rewriting signed download references. Source selection stays outside routes; crop/size eligibility lives in domain validation, with matching browser-helper regression coverage. The local image-retry command builds a read-only plan and uses the existing durable queue service only on explicit apply. No schema changes are required.
+
+## Global Capabilities and Development Authentication
+
+Pure flag resolution lives in `src/domain/settings/features.ts`; the server policy service reads stored overrides and environment values. Authentication bypass is limited to loopback local/development requests, with an explicit full-login test override and a production guard. HTTP handlers enforce global capabilities before mutations, media upload and bearer ingestion; capture/catalog workers check capabilities before claiming work. A worker operation already in progress may finish. Disabling debug tools hides detailed trace access and stops recording detailed traces on subsequent capture ticks. Policies do not create multiple accounts or per-person roles; this remains a single-owner application.

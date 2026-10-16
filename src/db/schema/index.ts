@@ -288,6 +288,10 @@ export const appSettings = pgTable(
       .notNull()
       .default({}),
     ai: jsonb('ai').$type<Record<string, unknown>>().notNull().default({}),
+    featureFlags: jsonb('feature_flags')
+      .$type<Record<string, boolean>>()
+      .notNull()
+      .default({}),
   },
   (t) => [check('settings_singleton', sql`${t.id}=1`)],
 )

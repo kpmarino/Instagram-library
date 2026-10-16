@@ -104,3 +104,7 @@ The October 13 captureStream probe generated a Chrome recording Blob; exported p
 ## Image Rendition Recovery — October 16
 
 Implemented in the queue-recovery worktree for review: image identity matching across preloads, images and exact-post embedded JSON; per-slide carousel rendition selection; rejection of all explicit crop/size transforms; and a read-only local failed-image retry preview with explicit enqueue mode. Existing Run report selected retries remain available. Normal capture still reads initial HTML and does not execute page JavaScript. Full acquisition and installed-helper acceptance remain separate verification steps. See [queue and retry contracts](../../docs/reference/reference-capture-queue.md#image-discovery-and-renditions).
+
+## Report Controls and Global Features — October 16
+
+Implemented for review: page-scrolling full-width capture reports with sticky controls, type filters and Select all; environment-aware loopback development login bypass with mandatory production authentication and full-login test override; and server-enforced global feature/capability controls in Administration. Migration 0023 adds feature overrides without changing user content. The installation remains single-owner; separate admin/member accounts and per-person authorization are not implemented. See [feature setup](../../docs/how-to/how-to-control-development-features.md) and [browser behavior](../../docs/reference/reference-browser-library.md#capture-report-browsing).

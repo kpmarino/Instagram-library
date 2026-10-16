@@ -3,6 +3,7 @@ import { CaptureActivity } from './capture-activity'
 import { PacingField } from './pacing-field'
 import { CapturePauseField } from './capture-pause-field'
 import { AdminOverview } from './admin-overview'
+import { FeatureControls } from './feature-controls'
 import { useEffect, useState, useRef } from 'react'
 import { Link, useSearch } from '@tanstack/react-router'
 import { AccountNavigation } from './account-navigation'
@@ -167,7 +168,11 @@ export function SettingsPage() {
           {section === 'colors' ? (
             <ColorPanel asPage onClose={() => {}} />
           ) : (
-            <Card>
+            <Card
+              className={
+                section === 'activity' ? 'overflow-visible' : undefined
+              }
+            >
               <CardHeader>
                 <CardTitle>
                   {sections.find((x) => x.id === section)?.label}
@@ -412,7 +417,16 @@ export function SettingsPage() {
                   )}
                   {section === 'admin' &&
                     (admin ? (
-                      <AdminOverview data={admin} />
+                      <>
+                        <FeatureControls
+                          onSaved={() => {
+                            libraryRequest('?view=admin')
+                              .then(setAdmin)
+                              .catch((e) => setError(e.message))
+                          }}
+                        />
+                        <AdminOverview data={admin} />
+                      </>
                     ) : (
                       <p>Loading administration…</p>
                     ))}

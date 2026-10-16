@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { getDb } from '../db/client.server'
-import { saveItem } from '../services/ingestion/save-item'
+import { saveWithPolicy } from '../services/ingestion/save-with-policy.server'
 import { handleIngestion } from '../services/ingestion/http.server'
 export const Route = createFileRoute('/api/v1/items')({
   server: {
@@ -8,7 +8,7 @@ export const Route = createFileRoute('/api/v1/items')({
       POST: ({ request }) =>
         handleIngestion(
           request,
-          (input) => saveItem(getDb(), input),
+          (input) => saveWithPolicy(getDb(), input),
           process.env.INGESTION_API_TOKEN,
         ),
     },

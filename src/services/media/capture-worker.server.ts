@@ -1,3 +1,4 @@
+import { readFeaturePolicy } from '../settings/features.server'
 import { captureIssue, stopsQueue } from '../../domain/media/capture-issue'
 import sharp from 'sharp'
 import { createCaptureTrace, traceUrl } from '../../domain/media/capture-trace'
@@ -26,6 +27,8 @@ export async function captureQueueTick(
   download = downloadPublicPost,
   now = new Date(),
 ) {
+  const { flags } = await readFeaturePolicy(db)
+  if (flags.readOnly || !flags.capture) return 'idle'
   const queue = await readCaptureQueue(db)
   if (
     queue.control.paused ||
@@ -43,7 +46,11 @@ export async function captureQueueTick(
   await mutateCaptureQueue(db, 'queue-next', {}, now)
   const current = (await readCaptureQueue(db)).current
   if (!current) return 'waiting'
-  const { trace, record } = createCaptureTrace(current.jobId, current.itemId)
+  const { trace, record: recordTrace } = createCaptureTrace(
+    current.jobId,
+    current.itemId,
+  )
+  const record = flags.debugTools ? recordTrace : () => {}
   try {
     const result = await db.transaction(async (tx) => {
       const lock = await tx.execute(

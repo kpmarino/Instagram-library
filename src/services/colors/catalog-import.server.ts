@@ -1,3 +1,4 @@
+import { readFeaturePolicy } from '../settings/features.server'
 import { preferencesInput } from '../../domain/settings/preferences'
 import { delaySeconds } from '../../domain/settings/pacing'
 import { createHash } from 'node:crypto'
@@ -275,6 +276,8 @@ export type CatalogDeps = {
   pauseMs?: number
 }
 export async function catalogTick(db: DB, deps: CatalogDeps = {}) {
+  const { flags } = await readFeaturePolicy(db)
+  if (flags.readOnly || !flags.colors) return 'idle'
   const claimed = await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(741930)`)
     const [busy] = await tx

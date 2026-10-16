@@ -73,3 +73,7 @@ Migration 0020 corrects recognized `/username/p|reel|tv/shortcode/` and bare-pos
 ## Capture Recovery Fields (Staged)
 
 Migrations 0021/0022 add capture_queue.stop_category (manual, restriction or local-failure; null for legacy state), capture_job_items.issue (bounded typed reason/recovery/timestamp JSONB) and capture_jobs.retry_of (original job UUID). Existing per-item state values remain unchanged; skipped rows identify needs-attention outcomes and report data remains after explicit retries. No existing queue or media data is removed/resumed. See the [queue reference](reference-capture-queue.md).
+
+## Global Feature Overrides
+
+Migration `0023_unusual_ultragirl.sql` adds non-null JSONB `app_settings.feature_flags`, default `{}`. It stores optional booleans for read-only mode, capture, uploads, editing, colors and debug tools. Absence means inherit the environment/default policy. Strict application validation rejects unknown keys and authentication overrides. Feature updates modify only this column and append an audit event. Owner sessions, preferences, AI settings and saved content are preserved. Environment values take priority over stored overrides; authentication bypass is never stored in this column.

@@ -1,3 +1,4 @@
+import { FeatureDisabled } from '../settings/features.server'
 import { timingSafeEqual, createHash } from 'node:crypto'
 import { ZodError } from 'zod'
 import type { SavedItem } from '../../db/schema'
@@ -49,6 +50,8 @@ export async function handleIngestion(
     const result = await save(body)
     return json(result, result.created ? 201 : 200)
   } catch (error) {
+    if (error instanceof FeatureDisabled)
+      return json({ error: error.message }, 403)
     if (error instanceof ZodError)
       return json({ error: 'Invalid input', issues: error.issues }, 400)
     console.error('Ingestion persistence failed')

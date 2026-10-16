@@ -1,5 +1,5 @@
 import { CaptureReport, type CaptureReportRow } from './capture-report'
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import {
   Table,
@@ -69,38 +69,46 @@ export function CaptureActivity() {
       ) : rows.length ? (
         <div
           aria-label="Capture activity history"
-          className="max-h-[60dvh] overflow-y-auto overscroll-contain rounded-lg border"
+          className="min-w-0 rounded-lg border"
         >
-          <Table>
+          <Table className="table-fixed" containerClassName="overflow-visible">
             <TableHeader>
               <TableRow>
-                <TableHead>Capture</TableHead>
-                <TableHead>Result</TableHead>
-                <TableHead>Outcomes</TableHead>
-                <TableHead>Report</TableHead>
-                <TableHead>Queued</TableHead>
+                <TableHead className="w-[30%]">Capture</TableHead>
+                <TableHead className="w-[20%]">Result</TableHead>
+                <TableHead className="w-[30%]">Outcomes</TableHead>
+                <TableHead className="w-[20%]">Queued</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {rows.map((job) => (
-                <TableRow key={job.id}>
-                  <TableCell className="max-w-64 truncate" title={job.name}>
-                    {job.name}
-                  </TableCell>
-                  <TableCell>{job.status}</TableCell>
-                  <TableCell className="max-w-48 whitespace-normal align-top">
-                    {job.captured} captured · {job.attention} need attention ·{' '}
-                    {job.pending} pending
-                  </TableCell>
-                  <TableCell className="w-80 min-w-64 max-w-80 whitespace-normal align-top">
-                    <CaptureReport jobId={job.id} rows={report} finished />
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap">
-                    <time dateTime={job.createdAt}>
-                      {new Date(job.createdAt).toLocaleString()}
-                    </time>
-                  </TableCell>
-                </TableRow>
+                <Fragment key={job.id}>
+                  <TableRow>
+                    <TableCell
+                      className="whitespace-normal break-words align-top"
+                      title={job.name}
+                    >
+                      <span className="line-clamp-3">{job.name}</span>
+                    </TableCell>
+                    <TableCell className="whitespace-normal break-words align-top">
+                      {job.status}
+                    </TableCell>
+                    <TableCell className="max-w-48 whitespace-normal align-top">
+                      {job.captured} captured · {job.attention} need attention ·{' '}
+                      {job.pending} pending
+                    </TableCell>
+                    <TableCell className="whitespace-normal break-words align-top">
+                      <time dateTime={job.createdAt}>
+                        {new Date(job.createdAt).toLocaleString()}
+                      </time>
+                    </TableCell>
+                  </TableRow>
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={4} className="whitespace-normal p-2">
+                      <CaptureReport jobId={job.id} rows={report} finished />
+                    </TableCell>
+                  </TableRow>
+                </Fragment>
               ))}
             </TableBody>
           </Table>

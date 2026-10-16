@@ -1,3 +1,4 @@
+import { readFeaturePolicy } from '../settings/features.server'
 import { readCaptureQueue } from '../library/capture-queue.server'
 import { capturePauseInput } from '../../domain/settings/capture'
 import {
@@ -49,7 +50,7 @@ export async function audit(
 ) {
   await db.insert(auditEvents).values({ kind, actor, detail })
 }
-export async function workspaceView(db: DB, view: string) {
+export async function workspaceView(db: DB, view: string, requestUrl?: string) {
   if (view === 'colors') {
     const memberships = await db.select().from(colorSetSwatches)
     const swatches = await db
@@ -84,20 +85,25 @@ export async function workspaceView(db: DB, view: string) {
       ownerName: s?.ownerName ?? 'Owner',
       authenticated: true,
       role: 'owner',
+      featurePolicy: await readFeaturePolicy(db, requestUrl),
       preferences: preferencesInput.parse(s?.preferences ?? {}),
       ai: aiPolicyInput.parse(s?.ai ?? {}),
       providerConfigured: false,
     }
   }
-  if (view === 'admin')
+  if (view === 'admin') {
+    const featurePolicy = await readFeaturePolicy(db, requestUrl)
     return {
+      featurePolicy,
       captureQueue: await readCaptureQueue(db),
-      captureTraces: await db
-        .select()
-        .from(auditEvents)
-        .where(eq(auditEvents.kind, 'capture_debug'))
-        .orderBy(desc(auditEvents.createdAt))
-        .limit(50),
+      captureTraces: featurePolicy.flags.debugTools
+        ? await db
+            .select()
+            .from(auditEvents)
+            .where(eq(auditEvents.kind, 'capture_debug'))
+            .orderBy(desc(auditEvents.createdAt))
+            .limit(50)
+        : [],
       events: await db
         .select()
         .from(auditEvents)
@@ -122,6 +128,7 @@ export async function workspaceView(db: DB, view: string) {
         .orderBy(desc(aiRequests.createdAt))
         .limit(100),
     }
+  }
   if (view === 'analyses')
     return {
       analyses: await db

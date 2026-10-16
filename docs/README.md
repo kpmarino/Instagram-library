@@ -9,6 +9,7 @@ These documents describe the current implementation. Future intent lives in [Pla
 ## Complete a Task
 
 - [Set Up Development](how-to/how-to-setup-development.md)
+- [Control Development Features](how-to/how-to-control-development-features.md)
 - [Maintain Documentation](how-to/how-to-maintain-documentation.md)
 - [Prepare Visible Links with AI](how-to/how-to-copy-visible-links-with-ai.md)
 

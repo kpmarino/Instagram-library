@@ -1,3 +1,11 @@
+import { resolveFeatures } from '../../domain/settings/features'
+import {
+  assertFeaturePolicy,
+  featureForAction,
+  readFeaturePolicy,
+  saveFeatureOverrides,
+  FeatureDisabled,
+} from '../settings/features.server'
 import { itemSortInput } from '../../domain/items/sorting'
 import { createBrowserPair } from '../media/browser-capture.server'
 import { readCatalogResource } from '../colors/site-catalog.server'
@@ -59,6 +67,7 @@ export async function hasOwnerSession(
   request: Request,
   database: ReturnType<typeof getDb>,
 ) {
+  if (!resolveFeatures(process.env, request.url).authRequired) return true
   const token = cookieToken(request)
   if (!/^[a-f0-9]{64}$/.test(token)) return false
   const [session] = await database
@@ -82,7 +91,8 @@ export async function handleLibrary(
   passwordHash: string | undefined,
 ) {
   try {
-    if (!passwordHash)
+    const runtime = resolveFeatures(process.env, request.url)
+    if (!passwordHash && runtime.authRequired)
       return json(
         { error: 'Owner login is not configured. Run npm run auth:setup.' },
         503,
@@ -119,6 +129,8 @@ export async function handleLibrary(
         return json({ error: 'Invalid request.' }, 400)
     }
     if (body.action === 'login') {
+      if (!runtime.authRequired)
+        return json({ authenticated: true, authRequired: false })
       const now = Date.now()
       if (now - loginWindow.start >= 60000)
         loginWindow = { start: now, attempts: 0 }
@@ -129,7 +141,7 @@ export async function handleLibrary(
       if (
         typeof body.password !== 'string' ||
         body.password.length > 1024 ||
-        !verifyPassword(body.password, passwordHash)
+        !verifyPassword(body.password, passwordHash ?? '')
       ) {
         await audit(db(), 'login_failed')
         return json({ error: 'Incorrect password.' }, 401)
@@ -151,33 +163,48 @@ export async function handleLibrary(
       )
     }
     const token = cookieToken(request)
-    if (!/^[a-f0-9]{64}$/.test(token)) {
-      if (body.action === 'ai-analyze') await audit(db(), 'ai_unauthorized')
-      return json({ error: 'Sign in to continue.' }, 401)
-    }
     const database = db()
-    const [session] = await database
-      .select()
-      .from(ownerSessions)
-      .where(
-        and(
-          eq(ownerSessions.tokenHash, digest(token)),
-          gt(ownerSessions.expiresAt, new Date()),
-        ),
-      )
-      .limit(1)
-    if (!session) {
+    if (!(await hasOwnerSession(request, database))) {
       if (body.action === 'ai-analyze') await audit(database, 'ai_unauthorized')
       return json({ error: 'Sign in to continue.' }, 401)
+    }
+    const featurePolicy = await readFeaturePolicy(database, request.url)
+    if (body.action === 'feature-flags-save')
+      return json({
+        featurePolicy: await saveFeatureOverrides(
+          database,
+          body.input,
+          runtime.authRequired ? digest(token) : 'local-development',
+          request.url,
+        ),
+      })
+    if (typeof body.action === 'string') {
+      const feature = featureForAction(body.action)
+      if (feature) assertFeaturePolicy(featurePolicy, feature)
+      if (['site-swatch-image', 'swatch-image'].includes(body.action))
+        assertFeaturePolicy(featurePolicy, 'colors')
+      if (
+        body.action === 'catalog-import-control' &&
+        (body.input as { kind?: string } | undefined)?.kind === 'resume'
+      )
+        assertFeaturePolicy(featurePolicy, 'colors')
     }
     if (request.method === 'GET') {
       const url = new URL(request.url)
       const view = url.searchParams.get('view')
+      if (view === 'features') return json({ featurePolicy })
+      if (
+        view &&
+        ['colors', 'analyses', 'catalog-image', 'catalog-imports'].includes(
+          view,
+        )
+      )
+        assertFeaturePolicy(featurePolicy, 'colors', false)
       if (
         view &&
         ['colors', 'settings', 'admin', 'trash', 'analyses'].includes(view)
       )
-        return json(await workspaceView(database, view))
+        return json(await workspaceView(database, view, request.url))
       if (view === 'catalog-image') {
         const source = z.string().max(2000).parse(url.searchParams.get('url'))
         const resource = await readCatalogResource(source, 10 * 1024 * 1024)
@@ -387,6 +414,8 @@ export async function handleLibrary(
     }
     return json({ error: 'Unknown action.' }, 400)
   } catch (error) {
+    if (error instanceof FeatureDisabled)
+      return json({ error: error.message }, 403)
     if (error instanceof LibraryInputError)
       return json({ error: error.message }, 400)
     if (error instanceof z.ZodError)

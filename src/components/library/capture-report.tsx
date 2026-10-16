@@ -2,17 +2,28 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { libraryRequest } from './api'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import {
+  filterReportRows,
+  reportMediaType,
+  reportRetryIds,
+  type ReportMediaFilter,
+} from '@/domain/media/capture-report'
 export type CaptureReportRow = {
   jobId: string
   itemId: string
   position: number
   status: string
   sourceUrl: string
+  contentType?: string | null
+  mediaClassification?: string | null
+  hasVideo?: boolean
   issue: {
     category: string
     reason: string
     recovery: 'images' | 'video' | 'review'
     recordedAt: string
+    resolvedAt?: string
   } | null
 }
 export function CaptureReport({
@@ -28,14 +39,20 @@ export function CaptureReport({
   const unresolved = affected.filter((row) => row.status !== 'captured')
   const [selected, setSelected] = useState<string[]>([]),
     [busy, setBusy] = useState(false),
-    [message, setMessage] = useState('')
+    [message, setMessage] = useState(''),
+    [filter, setFilter] = useState<ReportMediaFilter>('all')
+  const shown = filterReportRows(affected, filter)
+  const eligibleIds = reportRetryIds(shown)
+  const selectedIds = selected.filter((id) => eligibleIds.includes(id))
+  const allSelected =
+    eligibleIds.length > 0 && selectedIds.length === eligibleIds.length
   async function retry() {
     setBusy(true)
     setMessage('')
     try {
       const result = await libraryRequest('', {
         action: 'queue-retry',
-        input: { jobId, ids: selected },
+        input: { jobId, ids: selectedIds },
       })
       setMessage(
         result.duplicate
@@ -51,46 +68,100 @@ export function CaptureReport({
     }
   }
   return (
-    <details className="min-w-0 whitespace-normal rounded-lg border p-3">
-      <summary className="cursor-pointer text-sm font-medium">
+    <details
+      className="min-w-0 w-full whitespace-normal rounded-lg border"
+      data-capture-report={jobId}
+    >
+      <summary className="sticky top-0 z-20 cursor-pointer rounded-t-lg bg-background px-3 py-2 text-sm leading-5 font-medium">
         Run report · {unresolved.length} need attention
       </summary>
-      <div className="mt-3 flex flex-col gap-3">
-        <p className="text-sm text-muted-foreground">
+      <div className="flex flex-col gap-3">
+        <div
+          className="sticky top-9 z-10 flex flex-wrap items-center gap-3 border-b bg-background px-3 py-3 shadow-sm"
+          role="group"
+          aria-label="Report controls"
+        >
+          <label className="flex items-center gap-2 text-sm">
+            Type
+            <NativeSelect
+              aria-label="Filter report by media type"
+              value={filter}
+              disabled={busy}
+              onChange={(event) => {
+                setFilter(event.target.value as ReportMediaFilter)
+                setSelected([])
+              }}
+            >
+              <NativeSelectOption value="all">All types</NativeSelectOption>
+              <NativeSelectOption value="image">Images</NativeSelectOption>
+              <NativeSelectOption value="video">Videos</NativeSelectOption>
+              <NativeSelectOption value="unknown">Unknown</NativeSelectOption>
+            </NativeSelect>
+          </label>
+          {finished && (
+            <>
+              <label className="flex cursor-pointer items-center gap-2 py-2 text-sm">
+                <Checkbox
+                  aria-label="Select all shown issues"
+                  disabled={busy || !eligibleIds.length}
+                  checked={allSelected}
+                  indeterminate={!allSelected && selectedIds.length > 0}
+                  onCheckedChange={(checked) =>
+                    setSelected(checked ? eligibleIds : [])
+                  }
+                />
+                Select all
+              </label>
+              <Button
+                variant="ghost"
+                disabled={busy || !selectedIds.length}
+                onClick={() => setSelected([])}
+              >
+                Clear selection
+              </Button>
+              <Button
+                variant="outline"
+                disabled={busy || !selectedIds.length}
+                onClick={retry}
+              >
+                {busy ? 'Queuing…' : 'Retry selected issues'}
+              </Button>
+            </>
+          )}
+          <p
+            role="status"
+            aria-live="polite"
+            className="text-sm text-muted-foreground"
+          >
+            {shown.length} shown
+            {finished && ` · ${selectedIds.length} selected`}
+          </p>
+          {message && (
+            <p role="status" className="w-full text-sm">
+              {message}
+            </p>
+          )}
+        </div>
+        <p className="px-3 text-sm text-muted-foreground">
           Files already captured are retained. Retries run only when requested.
           Video covers are images; use Record video for actual playback.
         </p>
-        {finished && (
-          <Button
-            variant="outline"
-            className="self-start"
-            disabled={busy || !selected.length}
-            onClick={retry}
-          >
-            {busy ? 'Queuing…' : 'Retry selected issues'}
-          </Button>
-        )}
-        {message && (
-          <p role="status" className="text-sm">
-            {message}
-          </p>
-        )}
         <ul
-          className="flex max-h-96 flex-col gap-3 overflow-y-auto overscroll-contain"
+          className="flex flex-col gap-3 px-3 pb-3"
           aria-label="Objects needing attention"
         >
-          {affected.map((row) => (
+          {shown.map((row) => (
             <li
               key={row.itemId}
               data-object-id={row.itemId}
               className="flex min-w-0 flex-col gap-2 rounded-md bg-muted/40 p-3 text-sm"
             >
               <div className="flex items-start gap-2">
-                {finished && row.status !== 'captured' && (
+                {finished && eligibleIds.includes(row.itemId) && (
                   <Checkbox
                     aria-label={`Retry object ${row.itemId}`}
                     disabled={busy}
-                    checked={selected.includes(row.itemId)}
+                    checked={selectedIds.includes(row.itemId)}
                     onCheckedChange={(checked) =>
                       setSelected((ids) =>
                         checked
@@ -103,7 +174,8 @@ export function CaptureReport({
                 <div className="min-w-0">
                   <p className="break-all font-mono text-xs">{row.itemId}</p>
                   <p className="text-xs text-muted-foreground">
-                    {row.status} · {row.issue!.category}
+                    {reportMediaType(row)} · {row.status} ·{' '}
+                    {row.issue!.category}
                   </p>
                 </div>
               </div>
@@ -129,8 +201,11 @@ export function CaptureReport({
             </li>
           ))}
         </ul>
+        {!shown.length && affected.length > 0 && (
+          <p className="px-3 pb-3 text-sm">No issues match this media type.</p>
+        )}
         {!affected.length && (
-          <p className="text-sm">
+          <p className="px-3 pb-3 text-sm">
             No recorded object issues for this run. Older captures may have only
             an admin stop log.
           </p>

@@ -2,13 +2,13 @@
 
 ## Interface
 
-Sign in with the owner password, add a URL with an optional title and notes, search title/notes/canonical URL/creator/caption, and edit titles and notes. Results are ordered by save date then ID, with 25 items per page. Search is a literal case-insensitive substring query; it is not semantic or indexed full-text search. Empty, loading, error and duplicate feedback states are explicit.
+When authentication is required, sign in with the owner password. Add a URL with an optional title and notes, search title/notes/canonical URL/creator/caption, and edit titles and notes. Results are ordered by save date then ID, with 25 items per page. Search is a literal case-insensitive substring query; it is not semantic or indexed full-text search. Empty, loading, error and duplicate feedback states are explicit.
 
 The shadcn/ui Base UI Nova preset is the component default. Source primitives are in `src/components/ui`; application compositions are in `src/components/library`. The photo grid uses one column on narrow screens, two on small screens and three on wide screens. Collections appear beside it on desktop and above it on mobile. Hovering a card or focusing its article opens a detail box; Details opens the full viewer on touch and keyboard. Dialogs provide labelled controls, keyboard focus handling and a close/cancel action. Notes are truncated in lists and fully editable in the dialog. URLs open in a separate tab with opener isolation. Capturing a URL does not download its media.
 
 ## Internal Endpoint
 
-`GET /api/library?q=...&page=0` requires a valid owner session. It returns `items`, `hasMore`, `total`, `totalPages`, `collections` (ID/name/pinned/global count), `hashtags` (tag/global count), and `totals` (all/unfiled counts). Search is limited to 200 characters and page numbers to 0–10000. Responses use `Cache-Control: no-store`.
+`GET /api/library?q=...&page=0` requires a valid owner session unless the loopback development login bypass is active. It returns `items`, `hasMore`, `total`, `totalPages`, `collections` (ID/name/pinned/global count), `hashtags` (tag/global count), and `totals` (all/unfiled counts). Search is limited to 200 characters and page numbers to 0–10000. Responses use `Cache-Control: no-store`.
 
 `POST /api/library` requires JSON and an Origin equal to the request URL's origin. Request bodies are limited to 32 KiB.
 
@@ -19,7 +19,7 @@ The shadcn/ui Base UI Nova preset is the component default. Source primitives ar
 | `capture` | `input: {url, title?, notes?}` | 201 new; 200 existing, without metadata overwrite |
 | `edit`    | `input: {id, title, notes}`    | 200 saved; 404 missing                            |
 
-Only login is permitted without a session. Titles have a 500-character limit; notes have a 20000-character limit. Edit rejects extra input fields and cannot change URL, source or saved date. Login throttles at ten attempts per minute per server process. Errors use generic persistence messages; credentials and connection details are not returned.
+When authentication is required, only login is permitted without a session. Titles have a 500-character limit; notes have a 20000-character limit. Edit rejects extra input fields and cannot change URL, source or saved date. Login throttles at ten attempts per minute per server process. Errors use generic persistence messages; credentials and connection details are not returned.
 
 ## Session Model
 
@@ -61,3 +61,13 @@ Migration 0003 adds `collections.pinned`, default false. Pinned groups sort firs
 Move items locks member items and replaces all their memberships with one destination or none; the source group remains. Delete removes only the group/join rows and cancels its queued or active jobs. Items, owner metadata and archived media stay intact. Active cancellation starts its configured collection cooldown.
 
 `total` counts matching results after combined filters; `totalPages` is at least one. Numbered pages show first/last and nearby pages with ellipses for gaps. Infinite scrolling appends 25-item pages, deduplicates by item ID and provides Load more. Filter/mode changes reset to page zero. Both modes query local data only. See [Capture Queue](reference-capture-queue.md) for separately started source requests.
+
+## Development Authentication and Global Capabilities
+
+Loopback development requests use the configured [development login bypass](../how-to/how-to-control-development-features.md). Production and non-loopback requests still require owner sessions. `LIBRARY_AUTH_REQUIRED=true` enables full sign-in testing in development. The existing bearer ingestion and single-use browser pairing tokens remain required independently.
+
+Administration exposes global feature settings for the current single-owner installation. `GET /api/library?view=features` returns effective boolean flags, persisted overrides, environment-locked controls and authentication mode. Authenticated `POST` action `feature-flags-save` accepts only known optional boolean flags. It stores a complete override set and an audit event; owner identity, appearance and AI policy remain unchanged. Disabled capabilities return 403 before performing their action. Global settings remain accessible in read-only mode so the owner can restore capabilities.
+
+## Capture Report Browsing
+
+Activity history uses page scrolling. A run report occupies a full-width table row rather than a narrow column. Its summary and controls stay visible while its issue list scrolls with the page. Images/Videos/Unknown filters use stored content classification, recorded video evidence and video-recovery requirements. Mixed posts appear in both image and video filters; uncertain posts remain Unknown. Select all applies only to shown unresolved issues. Changing type clears the selection, and Retry remains an explicit separate action. Individual checkboxes preserve report order; successful/resolved issues are not selected.

@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/table'
 import { Badge } from '@/components/ui/badge'
 type AdminData = {
+  featurePolicy?: { flags: { debugTools: boolean } }
   captureTraces?: { id: string; createdAt: string; detail: string | null }[]
   captureQueue?: {
     control: { paused: number | boolean; stopReason?: string | null }
@@ -83,7 +84,9 @@ export function AdminOverview({ data }: { data: AdminData }) {
           </CardHeader>
         </Card>
       </div>
-      <CaptureDebugLog initial={data} />
+      {data.featurePolicy?.flags.debugTools !== false && (
+        <CaptureDebugLog initial={data} />
+      )}
       <section aria-label="AI usage">
         <h3 className="mb-3 font-medium">AI usage & conversations</h3>
         <p className="mb-3 text-sm text-muted-foreground">

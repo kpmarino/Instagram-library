@@ -30,7 +30,7 @@ PostgreSQL/pgvector is bound to loopback and data is stored in a named volume. M
 npm run dev
 ```
 
-Visit `http://127.0.0.1:3000`. The page is a foundation status shell. The Vite config explicitly loads server environment values from `.env`; production must receive them through its runtime environment.
+Visit `http://127.0.0.1:3000`. Local development opens the library without sign-in. `npm run dev` loads server environment values from `.env`; production must receive them through its runtime environment and always requires login. For full sign-in testing, run `LIBRARY_AUTH_REQUIRED=true npm run dev`. See [feature controls](how-to-control-development-features.md).
 
 ## Verify Changes
 

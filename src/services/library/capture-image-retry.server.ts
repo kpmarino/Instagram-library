@@ -1,3 +1,4 @@
+import { requireFeature } from '../settings/features.server'
 import { and, asc, eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { getDb } from '../../db/client.server'
@@ -10,6 +11,7 @@ export async function imageRetryPlan(
   db: ReturnType<typeof getDb>,
   rawJobId: string,
 ) {
+  await requireFeature(db, 'debugTools', false)
   const jobId = z.uuid().parse(rawJobId)
   const [job] = await db
     .select()

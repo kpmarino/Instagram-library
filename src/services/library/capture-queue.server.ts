@@ -1,3 +1,4 @@
+import { requireFeature } from '../settings/features.server'
 import { captureIssue } from '../../domain/media/capture-issue'
 import { libraryItemOrder } from './items.server'
 import { itemSortInput } from '../../domain/items/sorting'
@@ -103,6 +104,11 @@ export async function readCaptureQueue(db: Db) {
       status: captureJobItems.status,
       issue: captureJobItems.issue,
       sourceUrl: savedItems.originalUrl,
+      contentType: savedItems.contentType,
+      mediaClassification: sql<
+        string | null
+      >`${savedItems.sourceMetadata}->>'mediaClassification'`,
+      hasVideo: sql<boolean>`exists(select 1 from archived_assets where item_id = ${savedItems.id} and disabled_at is null and mime_type like 'video/%')`,
     })
     .from(captureJobItems)
     .innerJoin(savedItems, eq(savedItems.id, captureJobItems.itemId))
@@ -139,6 +145,17 @@ export async function mutateCaptureQueue(
   now = new Date(),
   retryOf?: string,
 ) {
+  if (
+    [
+      'queue-retry',
+      'queue-capture',
+      'queue-next',
+      'queue-resume',
+      'queue-resume-now',
+      'queue-skip-wait',
+    ].includes(action)
+  )
+    await requireFeature(db, 'capture')
   if (action === 'queue-retry') {
     const { jobId, ids } = z
       .object({ jobId: z.uuid(), ids: z.array(z.uuid()).min(1).max(250) })
