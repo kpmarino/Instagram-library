@@ -4,7 +4,11 @@ import { load } from 'cheerio'
 import { readRenderedCarousel } from './rendered-carousel.server'
 import { setTimeout as delay } from 'node:timers/promises'
 import { CaptureStopped } from '../../domain/media/capture-issue'
-import { traceUrl, type TraceRecorder } from '../../domain/media/capture-trace'
+import {
+  traceUrl,
+  traceBrowserMessage,
+  type TraceRecorder,
+} from '../../domain/media/capture-trace'
 import {
   instagramPostId,
   parsePublicPost,
@@ -176,14 +180,59 @@ export async function renderInstagramPost(
         return route.abort()
       return route.fallback()
     })
+    let consoleMessages = 0
+    let failedRequests = 0
+    page.on('console', (message) => {
+      if (
+        !['warning', 'error'].includes(message.type()) ||
+        consoleMessages++ >= 10
+      )
+        return
+      trace?.('browser console', message.type(), CODE, {
+        message: traceBrowserMessage(message.text()),
+        location: traceUrl(message.location().url || ''),
+      })
+    })
+    page.on('pageerror', (error) => {
+      if (consoleMessages++ >= 10) return
+      trace?.('browser console', 'pageerror', CODE, {
+        message: traceBrowserMessage(error.message),
+      })
+    })
+    page.on('requestfailed', (request) => {
+      if (
+        failedRequests >= 10 ||
+        ['media', 'font'].includes(request.resourceType()) ||
+        !allowedRenderRequest(request.url(), url, false)
+      )
+        return
+      failedRequests++
+      trace?.('browser request', 'failed', CODE, {
+        url: traceUrl(request.url()),
+        resourceType: request.resourceType(),
+        method: request.method(),
+        message: traceBrowserMessage(
+          request.failure()?.errorText || 'Request failed',
+        ),
+      })
+    })
     page.on('response', (response) => {
       const request = response.request()
-      if ([401, 403, 429].includes(response.status()))
-        stop(
-          new CaptureStopped(
-            `Rendered source access stopped (HTTP ${response.status()}). No automatic retry.`,
-            'restriction',
-          ),
+      const mainDocument =
+        request.isNavigationRequest() && request.frame() === page.mainFrame()
+      if (mainDocument || response.status() >= 400)
+        trace?.(
+          'browser response',
+          response.status() >= 400 ? 'error' : 'received',
+          CODE,
+          {
+            url: traceUrl(response.url()),
+            httpStatus: response.status(),
+            resourceType: request.resourceType(),
+            method: request.method(),
+            mainDocument,
+            retryAfter: (response.headers()['retry-after'] || '').slice(0, 80),
+          },
         )
       if (
         request.isNavigationRequest() &&
@@ -202,7 +251,8 @@ export async function renderInstagramPost(
       browser: 'isolated',
       timeoutMs: RENDER_TIMEOUT_MS,
     })
-    await page.goto(url, { waitUntil: 'domcontentloaded' })
+    await page.goto(url, { waitUntil: 'load' })
+    trace?.('render', 'loaded', CODE, { readyState: 'complete' })
     const deadline =
       Date.now() +
       Math.min(RENDER_TIMEOUT_MS, options.timeoutMs ?? RENDER_TIMEOUT_MS)

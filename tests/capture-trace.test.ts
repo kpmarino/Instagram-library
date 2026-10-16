@@ -85,3 +85,41 @@ it('finds a non-article post image by its verified OG path without collecting un
     parsePublicPost(html, 'https://www.instagram.com/p/TRACE/').urls,
   ).toEqual([full])
 })
+it('bounds browser errors and removes credentials from URLs and console messages', async () => {
+  const { traceBrowserMessage } =
+    await import('../src/domain/media/capture-trace')
+  const message = traceBrowserMessage(
+    'Failed https://owner:secret@www.instagram.com/api/test?access_token=signed#fragment access_token="private" authorization=Bearer cookie=privatecookie token=secret password=hidden',
+  )
+  expect(message).toContain('https://www.instagram.com/api/test')
+  for (const secret of [
+    'owner:secret',
+    '?access_token',
+    'signed',
+    'fragment',
+    'private',
+    'privatecookie',
+    'secret',
+    'hidden',
+  ])
+    expect(message).not.toContain(secret)
+  expect(
+    traceBrowserMessage('authorization=Bearer secret-bearer-value'),
+  ).not.toContain('secret-bearer-value')
+  expect(traceBrowserMessage('x'.repeat(1000))).toHaveLength(500)
+})
+it('retains an offending browser response and final result after discovery fills the trace', () => {
+  const { trace, record } = createCaptureTrace('job', 'item')
+  for (let i = 0; i < 105; i++)
+    record('image candidate', 'rejected', 'source:fn', { candidate: i })
+  record('browser response', 'error', 'browser:response', {
+    httpStatus: 429,
+    url: 'https://www.instagram.com/api/test',
+  })
+  record('capture', 'blocked', 'worker:tick')
+  expect(trace.events).toHaveLength(100)
+  expect(trace.events.some((event) => event.details.httpStatus === 429)).toBe(
+    true,
+  )
+  expect(trace.events.at(-1)?.outcome).toBe('blocked')
+})

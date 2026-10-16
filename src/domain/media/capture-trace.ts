@@ -28,6 +28,24 @@ export function traceUrl(value: string) {
     return '[invalid URL]'
   }
 }
+export function traceBrowserMessage(value: string) {
+  return value
+    .slice(0, 5000)
+    .replace(/https?:\/\/[^\s"'<>]+/g, (url) => traceUrl(url))
+    .replace(
+      /\b(?:Bearer|Basic)\s+[A-Za-z0-9._~+\/-]+=*(?=$|[\s,"';])/gi,
+      '[redacted]',
+    )
+    .replace(
+      /\b(authorization|access_token|cookie|token|password)["']?\s*[:=]\s*["']?[^\s,"';]+/gi,
+      '$1=[redacted]',
+    )
+    .replace(
+      /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g,
+      '[redacted]',
+    )
+    .slice(0, 500)
+}
 export function createCaptureTrace(jobId: string, itemId: string) {
   const started = Date.now()
   const trace: CaptureTrace = {
@@ -41,8 +59,13 @@ export function createCaptureTrace(jobId: string, itemId: string) {
   const record: TraceRecorder = (stage, outcome, code, details = {}) => {
     if (trace.events.length >= 100) {
       trace.truncated = true
-      if (stage !== 'capture') return
-      trace.events.pop()
+      const essential = (event: Pick<CaptureTraceEvent, 'stage' | 'details'>) =>
+        event.stage === 'capture' ||
+        (event.stage === 'browser response' &&
+          Number(event.details.httpStatus) >= 400)
+      if (!essential({ stage, details })) return
+      const index = trace.events.findIndex((event) => !essential(event))
+      trace.events.splice(index < 0 ? 0 : index, 1)
     }
     trace.events.push({
       elapsedMs: Date.now() - started,

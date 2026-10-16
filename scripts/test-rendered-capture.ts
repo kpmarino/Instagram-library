@@ -42,6 +42,12 @@ async function render(
             '<style>main img,main video{width:300px;height:300px;object-fit:contain}</style>' +
             html,
         })
+      if (route.request().url() === 'https://www.instagram.com/diagnostic-429')
+        return route.fulfill({ status: 429, body: 'throttled' })
+      if (route.request().url() === 'https://www.instagram.com/late-load.js') {
+        await new Promise((resolve) => setTimeout(resolve, 2500))
+        return route.fulfill({ contentType: 'text/javascript', body: '' })
+      }
       if (route.request().resourceType() === 'image')
         return route.fulfill({ contentType: 'image/png', body: bytes })
       throw Error('Unexpected request escaped render policy')
@@ -93,7 +99,21 @@ await assert.rejects(render("<body>Sorry, this page isn't available.</body>"), {
   category: 'source-deleted',
 })
 await assert.rejects(render('', 404), { category: 'source-deleted' })
-await assert.rejects(render('', 429), { category: 'restriction' })
+await assert.rejects(render(head + '<main>Loading</main>', 429, 100), {
+  category: 'missing-media',
+})
+const usable429 = await render(
+  head +
+    `<main><article><img src="${full}"></article></main><script>fetch('/diagnostic-429')</script>`,
+)
+assert.deepEqual(usable429.post.urls, [full])
+assert(usable429.requests.includes('https://www.instagram.com/diagnostic-429'))
+const loadedFull = 'https://a.cdninstagram.com/after-load.png?oh=unchanged'
+const afterLoad = await render(
+  head +
+    `<main><article><img id="post-image" src="${full}"></article></main><script>addEventListener('load',()=>document.getElementById('post-image').src='${loadedFull}')</script><script defer src="/late-load.js"></script>`,
+)
+assert.deepEqual(afterLoad.post.urls, [loadedFull])
 await assert.rejects(render('<form action="/login/"></form>'), {
   category: 'restriction',
 })

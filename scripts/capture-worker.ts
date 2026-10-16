@@ -23,7 +23,7 @@ process.on('SIGTERM', () => {
   stopping = true
 })
 console.log(
-  'Rendered carousel capture worker running. Next/Previous pauses are 6–10 seconds; other explicit capture waits are at least one second. Retained images are validated first; deleted posts are ignored. Queue pacing and restriction stops are preserved.',
+  'Rendered carousel capture worker running. Next/Previous pauses are 6–10 seconds; other explicit capture waits are at least one second. Retained images are validated first; deleted posts are ignored. Page-resource HTTP errors are logged; capture waits for full page load and validates image discovery and retrieval. Queue pacing is preserved.',
 )
 try {
   const store = mediaStore()
