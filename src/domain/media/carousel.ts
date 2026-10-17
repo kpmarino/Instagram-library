@@ -24,14 +24,18 @@ export async function walkCarousel(
   expectedSlides = 0,
 ) {
   const assets: CarouselAsset[] = []
+  const videoSlides: number[] = []
+  const imageSlides: number[] = []
   const seenAssets = new Set<string>()
   const seenSlides = new Set<string>()
   let visitedSlides = 0
   let reachedEnd = false
   let reason = ''
+  let carousel = expectedSlides > 1
   const read = async (previous?: CarouselSlide) => {
     adapter.check()
     const slide = await adapter.snapshot(previous)
+    carousel ||= slide.hasNext || slide.hasPrevious
     adapter.check()
     return slide
   }
@@ -59,15 +63,22 @@ export async function walkCarousel(
     seenSlides.add(current.key)
     visitedSlides++
     adapter.visit?.(current, slide)
-    if (!current.asset || !isUncroppedInstagramMediaUrl(current.asset.url)) {
-      reason = 'A carousel slide has no exposed uncropped image or video cover.'
+    if (current.videoPresent) videoSlides.push(slide)
+    else if (current.asset) imageSlides.push(slide)
+    const usable =
+      current.asset && isUncroppedInstagramMediaUrl(current.asset.url)
+    if (!usable && !current.videoPresent) {
+      reason =
+        'A carousel slide has no exposed uncropped image; no active video was detected.'
       break
     }
-    const url = new URL(current.asset.url)
-    const identity = url.origin + url.pathname
-    if (!seenAssets.has(identity)) {
-      seenAssets.add(identity)
-      assets.push({ ...current.asset, slide })
+    if (usable && current.asset) {
+      const url = new URL(current.asset.url)
+      const identity = url.origin + url.pathname
+      if (!seenAssets.has(identity)) {
+        seenAssets.add(identity)
+        assets.push({ ...current.asset, slide })
+      }
     }
     if (!current.hasNext) {
       if (expectedSlides > visitedSlides)
@@ -79,7 +90,7 @@ export async function walkCarousel(
         !expectedSlides
       )
         reason =
-          'Video cover saved; playback may hide additional carousel controls.'
+          'Video detected; playback may hide additional carousel controls.'
       else reachedEnd = true
       break
     }
@@ -96,5 +107,13 @@ export async function walkCarousel(
     }
     current = next
   }
-  return { assets, visitedSlides, reachedEnd, reason }
+  return {
+    assets,
+    carousel,
+    videoSlides,
+    imageSlides,
+    visitedSlides,
+    reachedEnd,
+    reason,
+  }
 }

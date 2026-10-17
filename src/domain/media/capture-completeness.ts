@@ -39,6 +39,19 @@ export function captureCompleteness(
     { reachedEnd?: boolean; assets?: { kind: string }[] } | undefined
   const completeBrowser =
     browser?.method === 'browser-cdn' && browser.reachedEnd === true
+  const retrieval = metadata.retrieval as
+    | {
+        objectType?: string
+        imageMethod?: string
+        videoMethod?: string
+        traverseCarousel?: boolean
+      }
+    | undefined
+  const recordingOnly =
+    retrieval?.objectType === 'video' &&
+    retrieval.imageMethod === 'none' &&
+    retrieval.videoMethod === 'recording' &&
+    !retrieval.traverseCarousel
   const reasons: string[] = []
   const video =
     ['video', 'mixed'].includes(item.contentType ?? '') ||
@@ -47,6 +60,7 @@ export function captureCompleteness(
       String(metadata.mediaClassification),
     )
   if (
+    !recordingOnly &&
     !full.length &&
     !(
       video &&
@@ -62,6 +76,7 @@ export function captureCompleteness(
   if (images.some((a) => !validImageIds.has(a.id)))
     reasons.push('missing-or-invalid-image-file')
   if (
+    !recordingOnly &&
     !completeBrowser &&
     (metadata.carouselNeedsBrowser ||
       Number(metadata.missingImages) > 0 ||
@@ -71,7 +86,12 @@ export function captureCompleteness(
   const expected = Number(metadata.carouselSlideCount) || 0
   // Slide positions may legitimately repeat a file, so use successful walk evidence
   // before comparing a distinct archived-file count with the slide count.
-  if (!completeBrowser && walk?.reachedEnd !== true && expected > full.length)
+  if (
+    !recordingOnly &&
+    !completeBrowser &&
+    walk?.reachedEnd !== true &&
+    expected > full.length
+  )
     reasons.push('missing-carousel-slides')
   if (video && !active.some((a) => a.mimeType.startsWith('video/')))
     reasons.push('video-recording-needed')

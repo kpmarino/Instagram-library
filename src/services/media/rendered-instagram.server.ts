@@ -1,7 +1,11 @@
 import { captureTiming } from '../../domain/media/capture-timing'
 import { chromium, type Browser, type BrowserContext } from 'playwright'
 import { load } from 'cheerio'
-import { readRenderedCarousel } from './rendered-carousel.server'
+import {
+  readRenderedCarousel,
+  installPostDom,
+  activePostMedia,
+} from './rendered-carousel.server'
 import { setTimeout as delay } from 'node:timers/promises'
 import { CaptureStopped } from '../../domain/media/capture-issue'
 import {
@@ -42,6 +46,7 @@ export function renderedPostSnapshot(
   html: string,
   url: string,
   trace?: TraceRecorder,
+  activeVideo = false,
 ) {
   if (Buffer.byteLength(html) > MAX_HTML_BYTES)
     throw new CaptureStopped(
@@ -51,7 +56,7 @@ export function renderedPostSnapshot(
   const $ = load(html)
   let post: ReturnType<typeof parsePublicPost>
   try {
-    post = parsePublicPost(html, url, trace, true)
+    post = parsePublicPost(html, url, trace, true, activeVideo)
   } catch (error) {
     if (
       error instanceof CaptureStopped &&
@@ -95,7 +100,7 @@ export function renderedPostSnapshot(
         }
       })
     })
-  if (!ready)
+  if (!ready && !activeVideo)
     throw new CaptureStopped(
       'Waiting for rendered post media.',
       'missing-media',
@@ -253,6 +258,7 @@ export async function renderInstagramPost(
     })
     await page.goto(url, { waitUntil: 'load' })
     trace?.('render', 'loaded', CODE, { readyState: 'complete' })
+    await installPostDom(page)
     const deadline =
       Date.now() +
       Math.min(RENDER_TIMEOUT_MS, options.timeoutMs ?? RENDER_TIMEOUT_MS)
@@ -267,9 +273,20 @@ export async function renderInstagramPost(
           'restriction',
         )
       const html = await page.content()
+      const active = await activePostMedia(page)
+      if (active?.restriction)
+        throw new CaptureStopped(
+          'Instagram shows an access restriction.',
+          'restriction',
+        )
       try {
         // Do not fill diagnostics with every transient shell/candidate poll.
-        const candidate = renderedPostSnapshot(html, url)
+        const candidate = renderedPostSnapshot(
+          html,
+          url,
+          undefined,
+          active?.videoPresent === true,
+        )
         const media = JSON.stringify([
           candidate.urls,
           candidate.metadata.missingImages,
@@ -280,12 +297,17 @@ export async function renderInstagramPost(
           stableSince = Date.now()
         }
         if (
-          (!candidate.metadata.missingImages &&
+          ((!candidate.metadata.missingImages || active?.videoPresent) &&
             Date.now() - stableSince >= captureTiming.imageStableMs) ||
           Date.now() >= deadline
         ) {
           if (stopped) throw stopped
-          const post = renderedPostSnapshot(html, url, trace)
+          const post = renderedPostSnapshot(
+            html,
+            url,
+            trace,
+            active?.videoPresent === true,
+          )
           trace?.('render', 'ready', CODE, {
             urls: post.urls.length,
             renderedBrowser: true,
@@ -319,7 +341,12 @@ export async function renderInstagramPost(
           trace?.('render', 'deadline', CODE, { renderedBrowser: true })
           // Preserve the final discovery evidence on a failed render.
           try {
-            renderedPostSnapshot(html, url, trace)
+            renderedPostSnapshot(
+              html,
+              url,
+              trace,
+              active?.videoPresent === true,
+            )
           } catch {}
           throw new CaptureStopped(
             'No usable uncropped post image appeared after browser rendering. Review the post in the browser helper.',
@@ -365,7 +392,11 @@ export async function downloadRenderedPost(
         stopReason:
           post.metadata.carouselWalk.reason ||
           'Carousel traversal remains incomplete.',
-        issueCategory: 'incomplete' as const,
+        issueCategory: post.metadata.carouselWalk.reason.includes(
+          'playback may hide',
+        )
+          ? ('video-needed' as const)
+          : ('incomplete' as const),
       }
     return source
   } catch (error) {

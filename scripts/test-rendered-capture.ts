@@ -240,3 +240,41 @@ assert(Date.now() - realPauseStarted >= 6000)
 console.log(
   `${scenarios} total browser scenarios passed, including a real 6-10 second navigation pause.`,
 )
+
+const videoHead = `<meta property="og:url" content="${postUrl}"><meta property="og:image" content="${full}">`
+const playingNoPoster = await render(
+  videoHead +
+    '<main><div aria-label="Video player"><video src="blob:https://www.instagram.com/local"></video></div></main>',
+)
+assert.equal(playingNoPoster.post.contentType, 'video')
+assert.equal(playingNoPoster.post.metadata.retrieval.videoMethod, 'recording')
+assert.deepEqual(playingNoPoster.post.metadata.carouselWalk.videoSlides, [0])
+const noCover = await render(
+  `<meta property="og:url" content="${postUrl}"><main><div aria-label="Video player"><video src="blob:https://www.instagram.com/local"></video></div></main>`,
+)
+assert.deepEqual(noCover.post.urls, [])
+assert.equal(noCover.post.metadata.retrieval.objectType, 'video')
+const videoFirst = await render(
+  videoHead +
+    `<main><article id="active"><div aria-label="Video player"><video src="blob:https://www.instagram.com/local"></video></div><button aria-label="Next">next</button></article></main><script>document.querySelector('button').onclick=()=>{const image=document.createElement('img');image.src='https://a.cdninstagram.com/after-video.png?oh=exact';document.getElementById('active').replaceChildren(image)}</script>`,
+)
+assert.equal(
+  videoFirst.post.metadata.carouselWalk.reachedEnd,
+  true,
+  JSON.stringify(videoFirst.post.metadata.carouselWalk),
+)
+assert.equal(videoFirst.post.contentType, 'mixed')
+assert.equal(videoFirst.post.metadata.carouselWalk.reachedEnd, true)
+assert.deepEqual(videoFirst.post.metadata.carouselWalk.videoSlides, [0])
+assert.deepEqual(videoFirst.post.urls, [
+  'https://a.cdninstagram.com/after-video.png?oh=exact',
+])
+const unrelatedVideo = await render(
+  head +
+    `<main><article><img src="${full}"></article><video src="blob:https://www.instagram.com/unrelated"></video></main>`,
+)
+assert.equal(unrelatedVideo.post.contentType, 'image')
+assert.deepEqual(unrelatedVideo.post.metadata.carouselWalk.videoSlides, [])
+console.log(
+  `${scenarios} total browser scenarios passed, including posterless video, video-only retrieval, video-first traversal and unrelated-video exclusion.`,
+)

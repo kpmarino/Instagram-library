@@ -81,3 +81,7 @@ Migration `0023_unusual_ultragirl.sql` adds non-null JSONB `app_settings.feature
 ## Stored Image Dimensions
 
 Migration 0024 adds nullable `archived_assets.width` and `height` pixel dimensions. Both must be positive integers together or both null. `byte_size` remains the stored file size in bytes. New image writes through automatic capture, manual upload and swatch ingestion measure the stored bytes with Sharp; duplicate capture updates dimensions without replacing owner metadata. Video dimensions are left null. Older rows remain unknown until the local capture audit measures their retained files; null dimensions alone do not justify an Instagram refresh.
+
+## Retrieval Classification Metadata
+
+`source_metadata.retrieval` stores the active-media retrieval plan: object type, image download, optional video-cover download, video recording, carousel controls/completion and observed image/video slide positions. `carouselWalk.videoSlides` retains video evidence even when there was no downloadable cover asset. Existing `content_type` remains image/video/mixed; image-only carousel is a retrieval-plan distinction. No migration is needed for these JSONB fields.

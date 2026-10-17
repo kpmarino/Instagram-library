@@ -48,6 +48,7 @@ export function parsePublicPost(
   url: string,
   trace?: TraceRecorder,
   renderedBrowser = false,
+  allowEmptyForActiveVideo = false,
 ) {
   const sourceId = instagramPostId(url)
   trace?.('parse', 'started', 'public-instagram.server.ts:parsePublicPost', {
@@ -139,7 +140,7 @@ export function parsePublicPost(
       policy: 'Signed URLs unchanged; no crop/size transforms',
     },
   )
-  if (!urls.length)
+  if (!urls.length && !allowEmptyForActiveVideo)
     throw new CaptureStopped(
       renderedBrowser
         ? 'No uncropped image appeared in the rendered post before the capture deadline.'

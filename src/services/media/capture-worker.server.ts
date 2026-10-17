@@ -1,3 +1,4 @@
+import type { determineRetrieval } from '../../domain/media/retrieval'
 import { captureTiming } from '../../domain/media/capture-timing'
 import { readFeaturePolicy } from '../settings/features.server'
 import { retainedImageCount } from './retained-images.server'
@@ -304,7 +305,13 @@ export async function captureQueueTick(
         })
         hashes.add(hash)
       }
-      if (!source.files.length)
+      const retrieval = (
+        source.metadata as { retrieval?: ReturnType<typeof determineRetrieval> }
+      ).retrieval
+      if (
+        !source.files.length &&
+        !(source.urls.length === 0 && retrieval?.videoMethod === 'recording')
+      )
         throw new CaptureStopped('No media was downloaded.', 'missing-media')
       await supersedePreviews(tx, item.id)
       await tx
@@ -326,13 +333,16 @@ export async function captureQueueTick(
             ...item.sourceMetadata,
             ...source.metadata,
             mediaClassification:
-              source.metadata.mediaClassification === 'mixed'
-                ? 'mixed'
-                : ['image-only', 'video-only', 'mixed'].includes(
-                      String(item.sourceMetadata?.mediaClassification),
-                    )
-                  ? item.sourceMetadata.mediaClassification
-                  : source.metadata.mediaClassification,
+              retrieval?.evidence === 'active-dom' &&
+              retrieval.objectType !== 'unknown'
+                ? source.metadata.mediaClassification
+                : source.metadata.mediaClassification === 'mixed'
+                  ? 'mixed'
+                  : ['image-only', 'video-only', 'mixed'].includes(
+                        String(item.sourceMetadata?.mediaClassification),
+                      )
+                    ? item.sourceMetadata.mediaClassification
+                    : source.metadata.mediaClassification,
             publicCapture: {
               capturedAt: new Date().toISOString(),
               method: source.metadata.renderedBrowser
@@ -353,7 +363,7 @@ export async function captureQueueTick(
         !existing.some((a) => !a.disabledAt && a.mimeType.startsWith('video/'))
       if (!stopReason && videoMissing)
         stopReason =
-          'Video cover saved; actual video still needs user-initiated recording.'
+          'Video detected; actual video still needs user-initiated recording.'
       if (!stopReason && source.metadata.carouselNeedsBrowser)
         stopReason =
           'Exposed images saved; remaining carousel slides need browser review.'

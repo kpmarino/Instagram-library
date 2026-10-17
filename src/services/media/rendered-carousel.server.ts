@@ -1,3 +1,4 @@
+import { determineRetrieval } from '../../domain/media/retrieval'
 import { readFile } from 'node:fs/promises'
 import { randomInt } from 'node:crypto'
 import { captureTiming } from '../../domain/media/capture-timing'
@@ -39,6 +40,25 @@ const identity = (value: string) => {
 }
 const CODE = 'rendered-carousel.server.ts:readRenderedCarousel'
 
+export async function installPostDom(page: Page) {
+  const source = await readFile(
+    new URL('../../../extensions/instagram-capture/dom.js', import.meta.url),
+    'utf8',
+  )
+  await page.evaluate(source)
+}
+export async function activePostMedia(page: Page) {
+  try {
+    return await page.evaluate(() =>
+      (
+        globalThis as unknown as { personalLibraryCapture: DomApi }
+      ).personalLibraryCapture.snapshot(),
+    )
+  } catch {
+    return undefined
+  }
+}
+
 export async function readRenderedCarousel(
   page: Page,
   post: ReturnType<typeof parsePublicPost>,
@@ -55,11 +75,7 @@ export async function readRenderedCarousel(
     ) => Promise<void>
   } = {},
 ) {
-  const source = await readFile(
-    new URL('../../../extensions/instagram-capture/dom.js', import.meta.url),
-    'utf8',
-  )
-  await page.evaluate(source)
+  await installPostDom(page)
   const deadline =
     Date.now() +
     Math.min(
@@ -144,6 +160,7 @@ export async function readRenderedCarousel(
           refs.map((value) => known.get(identity(value))).find(Boolean)
         const key = JSON.stringify([
           raw.slideKey,
+          raw.videoPresent,
           [...new Set(refs.map(identity))],
         ])
         last = {
@@ -179,7 +196,12 @@ export async function readRenderedCarousel(
             : captureTiming.terminalStableMs)
         const expectMore =
           (post.metadata.carouselSlideCount ?? 0) > captured.length + 1
-        if (changed && last.asset && settled && (raw.hasNext || !expectMore))
+        if (
+          changed &&
+          (last.asset || raw.videoPresent) &&
+          settled &&
+          (raw.hasNext || !expectMore)
+        )
           return last
       } catch (error) {
         if (error instanceof CaptureStopped) throw error
@@ -245,7 +267,7 @@ export async function readRenderedCarousel(
           checkState()
         },
       },
-      post.metadata.carouselSlideCount ?? 0,
+      post.metadata.carouselSlideCount ?? (/\/(reel|tv)\//.test(url) ? 1 : 0),
     )
   } catch (error) {
     if (
@@ -257,14 +279,42 @@ export async function readRenderedCarousel(
       assets: captured.flatMap((slide, index) =>
         slide.asset ? [{ ...slide.asset, slide: index }] : [],
       ),
+      carousel: captured.some((slide) => slide.hasNext || slide.hasPrevious),
+      videoSlides: captured.flatMap((slide, index) =>
+        slide.videoPresent ? [index] : [],
+      ),
+      imageSlides: captured.flatMap((slide, index) =>
+        !slide.videoPresent && slide.asset ? [index] : [],
+      ),
       visitedSlides: captured.length,
       reachedEnd: false,
       reason: error.message,
     }
   }
   const assets = collected.assets
-  const hasVideo = assets.some((asset) => asset.kind === 'video-cover')
-  const hasImage = assets.some((asset) => asset.kind === 'image')
+  const reel = /\/(reel|tv)\//.test(url)
+  const hasVideo =
+    collected.videoSlides.length > 0 || reel || post.contentType === 'video'
+  const hasImage =
+    (!reel || collected.carousel) && collected.imageSlides.length > 0
+  const retrieval = determineRetrieval({
+    imageSlides: collected.imageSlides,
+    carousel: collected.carousel,
+    videoSlides: collected.videoSlides,
+    visitedSlides: collected.visitedSlides,
+    expectedSlides: post.metadata.carouselSlideCount ?? 0,
+    knownVideo: hasVideo,
+    reel,
+    reachedEnd: collected.reachedEnd,
+  })
+  trace?.('retrieval', 'classified', CODE, {
+    objectType: retrieval.objectType,
+    imageMethod: retrieval.imageMethod,
+    videoMethod: retrieval.videoMethod,
+    videoSlides: collected.videoSlides.length,
+    imageSlides: collected.imageSlides.length,
+    carousel: Boolean(retrieval.traverseCarousel),
+  })
   const visitedUrls = assets.map((asset) => asset.url)
   const remaining = post.urls.filter(
     (link) => !visitedUrls.some((value) => identity(value) === identity(link)),
@@ -274,12 +324,16 @@ export async function readRenderedCarousel(
       [
         ...visitedUrls,
         ...(collected.reachedEnd
-          ? remaining.filter((link) => post.metadata.videoUrls?.includes(link))
+          ? remaining.filter(
+              (link) =>
+                post.metadata.videoUrls?.includes(link) ||
+                (reel && !visitedUrls.length),
+            )
           : remaining),
       ].map((link) => [identity(link), link]),
     ).values(),
   ]
-  if (!urls.length)
+  if (!urls.length && !hasVideo)
     throw new CaptureStopped(
       collected.reason || 'No carousel image could be collected.',
       'missing-media',
@@ -298,6 +352,7 @@ export async function readRenderedCarousel(
       missingImages: collected.reachedEnd ? 0 : post.metadata.missingImages,
       carouselNeedsBrowser: !collected.reachedEnd,
       carouselWalk: collected,
+      retrieval,
       mediaClassification: hasVideo
         ? hasImage
           ? 'mixed'

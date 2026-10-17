@@ -95,3 +95,17 @@ it('classifies unavailable browser setup as a blocking local failure without req
     }),
   ).rejects.toMatchObject({ category: 'local-failure' })
 })
+
+it('admits verified active video without a matching poster and permits a video-only post without image URLs', () => {
+  const html = `<meta property="og:url" content="${url}"><main><video src="blob:https://www.instagram.com/local"></video></main>`
+  expect(() => renderedPostSnapshot(html, url)).toThrow()
+  expect(renderedPostSnapshot(html, url, undefined, true).urls).toEqual([])
+  expect(() =>
+    renderedPostSnapshot(
+      '<meta property="og:url" content="https://www.instagram.com/p/OTHER/"><main><video></video></main>',
+      url,
+      undefined,
+      true,
+    ),
+  ).toThrow(expect.objectContaining({ category: 'restriction' }))
+})

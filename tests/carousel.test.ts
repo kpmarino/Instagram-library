@@ -141,3 +141,28 @@ it('keeps all production capture waits at least one second and reserves time for
     captureTiming.walkTimeoutMs + 60000,
   )
 })
+
+it('tracks coverless video slides independently and advances to the following images', async () => {
+  const items = slides(3)
+  items[0].videoPresent = true
+  items[0].asset = null
+  const result = await walkCarousel(adapter(items), 3)
+  expect(result).toMatchObject({
+    reachedEnd: true,
+    videoSlides: [0],
+    imageSlides: [1, 2],
+    visitedSlides: 3,
+  })
+  expect(result.assets.map((a) => a.slide)).toEqual([1, 2])
+})
+it('recognises video-only retrieval without requiring any cover image', async () => {
+  const items = slides(1)
+  items[0].videoPresent = true
+  items[0].asset = null
+  expect(await walkCarousel(adapter(items), 1)).toMatchObject({
+    reachedEnd: true,
+    videoSlides: [0],
+    imageSlides: [],
+    assets: [],
+  })
+})
