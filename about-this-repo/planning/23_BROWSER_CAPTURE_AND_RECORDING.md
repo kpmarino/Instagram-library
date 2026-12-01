@@ -1,13 +1,9 @@
 # Browser Carousel Capture, Recording and Live Local Testing
 
-## December 1 Video Download Request
-
-Keily directly requested downloading videos for posts tagged as having video. This expands acquisition to complete CDN video files exposed in the exact selected public post's published JSON. The local batch command retains existing files and owner metadata, skips posts with saved videos and validates decoding, audio when declared and stored checksums. Private API replay, account-cookie import and manifest/segment extraction remain outside this implementation. See [video download contract](../../docs/reference/reference-video-downloads.md). Code review and complete live batch verification remain pending until recorded.
-
 **Project:** Instagram Library
 **Owner:** Kevin
 **Status:** Implemented; code review pending
-**Last Updated:** 2026-10-11
+**Last Updated:** 2026-12-01
 
 ## Direct Authorization and Requirements
 
@@ -52,3 +48,7 @@ The owner explicitly clarified that the worker should read the rendered Instagra
 ## October 16 Automatic Carousel Request
 
 The owner subsequently requested that the spawned browser navigate carousels and retrieve their images, then requested 6–10 seconds between navigation actions and no other worker wait below 1,000 milliseconds. This authorizes bounded Next/Previous interaction within each queued post, with source restriction stops preserved. The implementation reuses active-frame helper detection, confirms slide transitions and end state, retains partial media, and keeps actual video recording separate. It does not authorize resuming an HTTP 429 stop, importing account cookies, crawling related posts or replaying private APIs. See the [implemented queue contract](../../docs/reference/reference-capture-queue.md#automatic-carousel-navigation-and-pacing).
+
+## December 1 Video Download Request
+
+Keily directly requested downloading videos for posts tagged as having video. This expands acquisition to complete CDN video files exposed in the exact selected public post's published JSON. The local batch command retains existing files and owner metadata, skips posts with saved videos and validates decoding, audio when declared and stored checksums. Private API replay, account-cookie import and manifest/segment extraction remain outside this implementation. See [video download contract](../../docs/reference/reference-video-downloads.md). The live batch saved 56 video files across 52 posts with no failures; all 53 marked posts now have saved videos, including one existing video retained. Code review remains pending.

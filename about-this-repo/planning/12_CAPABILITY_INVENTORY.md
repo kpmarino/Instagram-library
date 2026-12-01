@@ -1,13 +1,9 @@
 # Capability Inventory
 
-## December 1 Video File Downloads
-
-Implemented in the isolated video-downloads worktree in response to Keily's direct request: a local batch command downloads exact-post published CDN video files for video/mixed items without active saved videos, validates playable tracks and stored checksums, and preserves owner metadata. This does not change the ordinary image worker. Live results and review state are recorded separately. See [video downloads](../../docs/reference/reference-video-downloads.md).
-
 **Project:** Instagram Library
 **Owner:** Keily
 **Status:** Draft
-**Last Updated:** 2026-10-14
+**Last Updated:** 2026-12-01
 
 ## Purpose
 
@@ -124,3 +120,7 @@ The owner directly required reading the rendered page as the worker's intended s
 ## Automatic Carousel Traversal — October 16
 
 Directly requested and implemented in queue-recovery: the spawned worker browser rewinds and clicks through one selected post, records active slides in order, resolves lazy full-image references and confirms the end with known-count checks. Completed image-only walks clear stale carousel issues; stalls preserve partial results and video covers remain distinct from actual video. The owner's subsequent pacing request sets a random 6–10-second pause after every navigation click and a one-second minimum for other explicit worker waits. Traversal has an eight-minute bound inside a ten-minute operation deadline. Existing HTTP 429/source restriction pauses are preserved. See [navigation and timing](../../docs/reference/reference-capture-queue.md#automatic-carousel-navigation-and-pacing). Human code review remains pending.
+
+## December 1 Video File Downloads
+
+Implemented in the isolated video-downloads worktree in response to Keily's direct request: a local batch command downloads exact-post published CDN video files for video/mixed items without active saved videos, validates playable tracks and stored checksums, and preserves owner metadata. This does not change the ordinary image worker. Live results and review state are recorded separately. See [video downloads](../../docs/reference/reference-video-downloads.md).
