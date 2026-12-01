@@ -1,5 +1,9 @@
 # Browser Carousel Capture, Recording and Live Local Testing
 
+## December 1 Video Download Request
+
+Keily directly requested downloading videos for posts tagged as having video. This expands acquisition to complete CDN video files exposed in the exact selected public post's published JSON. The local batch command retains existing files and owner metadata, skips posts with saved videos and validates decoding, audio when declared and stored checksums. Private API replay, account-cookie import and manifest/segment extraction remain outside this implementation. See [video download contract](../../docs/reference/reference-video-downloads.md). Code review and complete live batch verification remain pending until recorded.
+
 **Project:** Instagram Library
 **Owner:** Kevin
 **Status:** Implemented; code review pending

@@ -1,5 +1,9 @@
 # Capability Inventory
 
+## December 1 Video File Downloads
+
+Implemented in the isolated video-downloads worktree in response to Keily's direct request: a local batch command downloads exact-post published CDN video files for video/mixed items without active saved videos, validates playable tracks and stored checksums, and preserves owner metadata. This does not change the ordinary image worker. Live results and review state are recorded separately. See [video downloads](../../docs/reference/reference-video-downloads.md).
+
 **Project:** Instagram Library
 **Owner:** Keily
 **Status:** Draft
