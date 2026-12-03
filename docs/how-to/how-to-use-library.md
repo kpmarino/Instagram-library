@@ -50,9 +50,9 @@ AI extraction takes place in your own external tool. The app does not access tha
 
 ## Attach and View Media
 
-Run `npm run media:setup` and `npm run media:up` in the media implementation worktree, then restart the dev server. Choose Details beside a saved post, select its images/videos, and adjust the upload order with Up/Down. Choose Attach media. New files append to that same post; duplicate bytes are kept once.
+Run `npm run media:setup` and `npm run media:up` in the media implementation worktree, then restart the dev server. Choose Details beside a saved post, expand **Capture & uploads**, select its images and videos, and adjust the upload order with Up/Down. Choose Attach media. New files append to that same post; duplicate bytes are kept once.
 
-Enter the total number of files only if you checked the entire original post. Without this confirmation the archive remains partial. Images display in order and videos have playback controls. Back to library closes the viewer. This flow makes no Instagram requests; it requires files you supply. See [Media Reference](../reference/reference-media-capture.md) for supported formats and limits.
+Enter the total number of files only if you checked the entire original post. Without this confirmation the archive remains partial. The media slider displays videos first, then images in capture order. Videos have playback controls. Close the viewer with the close button or Escape. This flow makes no Instagram requests; it requires files you supply. See [Media Reference](../reference/reference-media-capture.md) for supported formats and limits.
 
 ## View the Tested Instagram Capture
 
@@ -68,7 +68,7 @@ During Bulk add, select an existing collection or enter a New collection name an
 
 Use Filter by hashtag to match hashtags from captured captions. It combines with the selected collection and search. A link with no captured caption will not have source hashtags yet. Hashtags do not assign a collection automatically.
 
-Hover over a photo card for its creator, caption, hashtags, collection, notes, archive status and saved date. Keyboard focus also opens the box. Choose Details or tap the image to view the same information with its archived images/videos. Cards without an archived image show a placeholder. These local collections are independent of Instagram Saved collections; organizing this library does not change Instagram saves.
+Browse each post’s media directly in its gallery card or choose **Details** for a larger viewer. Use the arrows, the left and right arrow keys when focused on the slider, or a horizontal swipe. The viewer shows the caption, hashtags and notes alongside the media on desktop and below it on smaller screens. Choose **Edit** to change post metadata or **Capture & uploads** to manage the selected file. These local collections are independent of Instagram Saved collections.
 
 ## Collection Menu and Unattended Downloads
 

@@ -14,6 +14,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Spinner } from '@/components/ui/spinner'
 import { libraryRequest, ApiError } from './api'
+import type { MediaSlide } from './media-slider'
+
 export type LinkItem = {
   contentType?: string | null
   mediaClassification?: string | null
@@ -25,6 +27,7 @@ export type LinkItem = {
   caption?: string | null
   archiveStatus?: string
   previewAssetId?: string | null
+  mediaSlides?: MediaSlide[]
   collections?: { id: string; name: string }[]
   hashtags?: string[]
   assetCount?: number
@@ -49,7 +52,7 @@ export function LinkDialog({
 }: {
   item: LinkItem | null
   onClose: () => void
-  onSaved: (created: boolean) => void
+  onSaved: (created: boolean) => void | Promise<void>
   onExpired: () => void
 }) {
   const [url, setUrl] = useState(item?.canonicalUrl ?? '')
@@ -99,7 +102,7 @@ export function LinkDialog({
             }
           : { url, title, notes },
       })
-      onSaved(item ? true : result.created)
+      await onSaved(item ? true : result.created)
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) onExpired()
       else setError(e instanceof Error ? e.message : 'Unable to save link.')
@@ -119,7 +122,7 @@ export function LinkDialog({
         showCloseButton={!busy}
       >
         <DialogHeader>
-          <DialogTitle>{item ? 'Edit link' : 'Add link'}</DialogTitle>
+          <DialogTitle>{item ? 'Edit post' : 'Add link'}</DialogTitle>
           <DialogDescription>
             {item
               ? 'Edit annotations, hashtags and source display fields. Captured source originals are preserved.'

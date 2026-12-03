@@ -1,5 +1,4 @@
 import {
-  ImageIcon,
   Heart,
   Pin,
   MoreHorizontal,
@@ -30,12 +29,10 @@ import {
   CardContent,
   CardFooter,
 } from '@/components/ui/card'
-import {
-  HoverCard,
-  HoverCardTrigger,
-  HoverCardContent,
-} from '@/components/ui/hover-card'
+import { useState } from 'react'
+import { MediaSlider, mediaUrl, videoFirst } from './media-slider'
 import type { LinkItem } from './link-dialog'
+
 function itemName(item: LinkItem) {
   const url = new URL(item.canonicalUrl)
   return (
@@ -43,71 +40,6 @@ function itemName(item: LinkItem) {
     (item.creator
       ? `@${item.creator}`
       : url.pathname.replace(/^\/|\/$/g, '') || url.hostname)
-  )
-}
-export function ItemDetails({ item }: { item: LinkItem }) {
-  return (
-    <div className="flex flex-col gap-3 text-sm">
-      <p className="font-medium">{itemName(item)}</p>
-      {item.title && item.creator && <p>@{item.creator}</p>}
-      <p className="text-muted-foreground">
-        {item.collections?.map((c) => c.name).join(', ') || 'Unfiled'} ·{' '}
-        {item.archiveStatus === 'archived'
-          ? 'Archived'
-          : item.archiveStatus === 'partial'
-            ? 'Partial capture'
-            : 'Link only'}
-      </p>
-      {!!item.sourceMetadata?.publicCapture &&
-        !(
-          item.sourceMetadata?.browserCapture as
-            { reachedEnd?: boolean } | undefined
-        )?.reachedEnd && (
-          <p className="text-muted-foreground">
-            Public-page capture only. Open the post in the browser to capture
-            carousel slides and larger images that its HTML does not expose.
-          </p>
-        )}
-      {item.contentType === 'video' && !item.videoCount && (
-        <p className="text-muted-foreground">Video post · video not captured</p>
-      )}
-      {!!item.assetCount && (
-        <p>
-          {item.assetCount} archived files
-          {item.videoCount ? ` · ${item.videoCount} videos` : ''}
-        </p>
-      )}
-      {item.caption && (
-        <section
-          aria-label="Post content"
-          tabIndex={0}
-          className="max-h-48 overflow-y-auto overscroll-contain rounded-lg border bg-muted/30 p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-h-64"
-        >
-          <p className="whitespace-pre-wrap break-words">{item.caption}</p>
-        </section>
-      )}
-      {!!item.hashtags?.length && (
-        <p className="text-muted-foreground">
-          {item.hashtags.map((t) => `#${t}`).join(' ')}
-        </p>
-      )}
-      {item.notes && (
-        <p className="whitespace-pre-wrap break-words">Notes: {item.notes}</p>
-      )}
-      <p className="text-muted-foreground">
-        Saved {new Date(item.savedAt).toLocaleDateString()}
-      </p>
-      {!item.canonicalUrl.startsWith('https://local.invalid/') && (
-        <a
-          href={item.canonicalUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="break-all underline underline-offset-4"
-        >
-          Open original post
-        </a>
-      )}
-    </div>
   )
 }
 export function PhotoCard({
@@ -140,6 +72,21 @@ export function PhotoCard({
   onPatch?: (patch: Record<string, unknown>) => void
 }) {
   const name = itemName(item)
+  const [activeId, setActiveId] = useState<string | null>(null)
+  const slides = videoFirst(
+    item.mediaSlides ??
+      (item.previewAssetId
+        ? [
+            {
+              id: item.previewAssetId,
+              mimeType: 'image/unknown',
+              altText: item.altText ?? null,
+            },
+          ]
+        : []),
+  )
+  const version = item.updatedAt || item.savedAt
+  const posterSlide = slides.find((slide) => slide.id === item.previewAssetId)
   return (
     <article
       data-object-id={item.id}
@@ -149,51 +96,35 @@ export function PhotoCard({
       <Card size="sm" className="h-full">
         <CardContent>
           <div className="relative">
-            <label className="absolute left-2 top-2 flex size-8 items-center justify-center rounded-md bg-background/90 shadow-sm">
+            <MediaSlider
+              slides={slides}
+              activeId={activeId}
+              onSlideChange={setActiveId}
+              label={`Media for ${name}`}
+              fallbackAlt={item.altText}
+              emptyLabel="Link only"
+              variant="gallery"
+              version={version}
+              poster={posterSlide && mediaUrl(posterSlide, version)}
+              onOpen={onDetails}
+            />
+            <label className="absolute left-2 top-2 flex size-8 items-center justify-center rounded-md bg-background/95 shadow-sm">
               <Checkbox
                 checked={!!selected}
                 onCheckedChange={onSelect}
                 aria-label={`Select ${name}`}
               />
             </label>
-            <HoverCard>
-              <HoverCardTrigger
-                delay={350}
-                closeDelay={150}
-                render={
-                  <button
-                    type="button"
-                    className="flex aspect-square w-full items-center justify-center overflow-hidden rounded-lg bg-muted focus-visible:outline-2 focus-visible:outline-ring"
-                    onClick={onDetails}
-                    aria-label={`Details for ${name}`}
-                  />
-                }
-              >
-                {item.previewAssetId ? (
-                  <img
-                    src={`/api/media?asset=${item.previewAssetId}&v=${encodeURIComponent(item.updatedAt || item.savedAt)}`}
-                    alt={item.altText || `Archived preview of ${name}`}
-                    loading="lazy"
-                    className="h-full w-full object-contain"
-                  />
-                ) : (
-                  <span className="flex flex-col items-center gap-3 text-muted-foreground">
-                    <ImageIcon className="size-10" />
-                    <span>
-                      {item.assetCount
-                        ? `${item.assetCount} archived files`
-                        : 'Link only'}
-                    </span>
-                  </span>
-                )}
-              </HoverCardTrigger>
-              <HoverCardContent
-                className="max-h-96 w-80 overflow-y-auto"
-                side="right"
-              >
-                <ItemDetails item={item} />
-              </HoverCardContent>
-            </HoverCard>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="absolute right-2 top-2 bg-background/95 shadow-sm"
+              aria-label={`Details for ${name}`}
+              onClick={onDetails}
+            >
+              <Eye />
+            </Button>
           </div>
         </CardContent>
         <CardHeader>

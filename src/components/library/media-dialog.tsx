@@ -1,17 +1,17 @@
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-} from '@/components/ui/dropdown-menu'
 import { Separator } from '@/components/ui/separator'
-import { PostMetadata } from './post-metadata'
-import { MoreHorizontal, ExternalLink } from 'lucide-react'
+import { getPostHeading, PostMetadata } from './post-metadata'
+import { ExternalLink, Pencil } from 'lucide-react'
 import { Checkbox } from '@/components/ui/checkbox'
 import { BrowserCapture } from './browser-capture'
 import { RecordPost } from './record-post'
-import { libraryRequest } from './api'
+import { ApiError, libraryRequest } from './api'
+import {
+  MediaSlider,
+  isVideo,
+  mediaUrl,
+  videoFirst,
+  type MediaSlide,
+} from './media-slider'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -21,7 +21,6 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
-  DialogFooter,
 } from '@/components/ui/dialog'
 import {
   FieldGroup,
@@ -32,20 +31,19 @@ import {
 import { Input } from '@/components/ui/input'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Spinner } from '@/components/ui/spinner'
-import type { LinkItem } from './link-dialog'
-type Asset = {
-  disabledAt: string | null
+import { LinkDialog, type LinkItem } from './link-dialog'
+
+type Asset = MediaSlide & {
   disabledReason: string | null
-  role: string
-  id: string
-  mimeType: string
-  position: number
-  byteSize: number
-  altText: string | null
   workflow: string
 }
+
+function assetVisibility(asset: Asset) {
+  if (!asset.disabledAt) return 'active'
+  return asset.disabledReason === 'owner-archived' ? 'archived' : 'hidden'
+}
 export function MediaDialog({
-  item,
+  item: originalItem,
   onClose,
   onExpired,
   onMatch,
@@ -57,6 +55,11 @@ export function MediaDialog({
   onExpired: () => void
   onMatch: (id: string) => void
 }) {
+  const [updatedItem, setUpdatedItem] = useState<LinkItem>()
+  const item = updatedItem ?? originalItem
+  const [editingPost, setEditingPost] = useState(false)
+  const [editingAsset, setEditingAsset] = useState<string | null>(null)
+  const [activeId, setActiveId] = useState<string | null>(null)
   const [assets, setAssets] = useState<Asset[]>([])
   const [status, setStatus] = useState('pending')
   const [showDisabled, setShowDisabled] = useState(false)
@@ -79,7 +82,13 @@ export function MediaDialog({
           return
         }
         if (!response.ok) throw new Error(data.error || 'Unable to load media.')
-        setAssets(data.assets)
+        setAssets(
+          videoFirst(
+            (data.assets as Asset[]).filter(
+              (asset) => isVideo(asset) || asset.mimeType.startsWith('image/'),
+            ),
+          ),
+        )
         setStatus(data.status)
       })
       .catch((e) => {
@@ -100,499 +109,525 @@ export function MediaDialog({
       return next
     })
   }
+  const active = assets.find((asset) => asset.id === activeId) ?? assets[0]
+  const poster = assets.find((asset) => asset.id === item.previewAssetId)
+  const { heading, creator } = getPostHeading(item)
+
   return (
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !busy) onClose()
+        if (!open && !busy && !editingPost) onClose()
       }}
     >
       <DialogContent
         data-object-id={item.id}
-        className="max-w-[calc(100vw_-_2rem)] sm:max-w-3xl max-h-[90dvh] overflow-hidden p-0 flex flex-col gap-0"
+        className="flex max-h-[92dvh] w-[calc(100%-1rem)] max-w-none flex-col gap-0 overflow-hidden p-0 sm:w-[calc(100%-2rem)] sm:max-w-5xl"
         showCloseButton={!busy}
       >
-        <DialogHeader className="shrink-0 border-b px-6 py-5 pr-12">
-          <p className="text-xs text-muted-foreground">Author</p>
-          <div className="flex items-center justify-between gap-3">
+        <DialogHeader className="shrink-0 flex-row items-center justify-between gap-3 border-b px-4 py-3 pr-12 sm:px-6 sm:pr-14">
+          <div className="min-w-0">
             <DialogTitle
-              className="min-w-0 truncate"
-              title={item.creator || 'Unknown author'}
+              className="truncate text-base leading-tight sm:text-lg"
+              title={heading}
             >
-              {item.creator
-                ? `@${item.creator.replace(/^@/, '')}`
-                : 'Unknown author'}
+              {heading}
             </DialogTitle>
-            {!item.canonicalUrl.startsWith('https://local.invalid/') && (
-              <Button
-                variant="link"
-                className="shrink-0"
-                nativeButton={false}
-                role="link"
-                render={
-                  <a
-                    href={item.canonicalUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  />
-                }
-              >
-                Original post <ExternalLink data-icon="inline-end" />
-              </Button>
+            {creator && creator !== heading && (
+              <p className="mt-1 truncate text-xs text-muted-foreground">
+                {creator}
+              </p>
             )}
           </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => setEditingPost(true)}
+          >
+            <Pencil /> Edit
+          </Button>
           <DialogDescription className="sr-only">
-            Saved post description, hashtags, media and capture tools.
+            Browse archived media and read saved post details.
           </DialogDescription>
         </DialogHeader>
-        <div className="min-h-0 overflow-y-auto overscroll-contain px-6 py-5 flex flex-col gap-6">
-          <PostMetadata item={item} onHashtag={onHashtag} />
-          <Separator />
-          {error && (
-            <Alert variant="destructive">
-              <AlertDescription>
-                {error}{' '}
+        <div className="min-h-0 overflow-y-auto overscroll-contain lg:grid lg:grid-rows-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.53fr)] lg:overflow-hidden">
+          <div className="min-w-0 bg-muted/35 lg:self-start">
+            {loading && !active ? (
+              <div
+                className="flex h-[min(58dvh,40rem)] items-center justify-center gap-2 text-muted-foreground"
+                role="status"
+              >
+                <Spinner /> Loading media…
+              </div>
+            ) : (
+              <MediaSlider
+                slides={assets}
+                activeId={activeId}
+                onSlideChange={(id) => {
+                  setActiveId(id)
+                  setEditingAsset(null)
+                }}
+                label="Archived media"
+                fallbackAlt={item.altText}
+                emptyLabel={error ? 'Media unavailable' : 'No archived media'}
+                variant="dialog"
+                poster={poster && mediaUrl(poster)}
+              />
+            )}
+          </div>
+          <div className="flex min-h-0 min-w-0 flex-col gap-5 border-t p-4 sm:p-6 lg:overflow-y-auto lg:overscroll-contain lg:border-l lg:border-t-0">
+            {error && (
+              <Alert variant="destructive">
+                <AlertDescription>{error}</AlertDescription>
                 <Button
                   variant="outline"
+                  size="sm"
+                  className="mt-2 justify-self-start"
                   onClick={() => {
                     setError('')
                     setRevision((r) => r + 1)
                   }}
                 >
-                  Retry loading
+                  Refresh media
                 </Button>
-              </AlertDescription>
-            </Alert>
-          )}
-          {notice && (
-            <p role="status" className="text-sm">
-              {notice}
-            </p>
-          )}
-          {loading ? (
-            <p role="status">Loading media…</p>
-          ) : (
-            <section
-              aria-label="Archived media"
-              className="flex flex-col gap-3"
-            >
-              <h3 className="font-medium">Media</h3>
-              {assets.length ? (
-                <ol className="flex flex-col gap-4">
-                  {assets.map((asset, index) => (
-                    <li
-                      key={asset.id}
-                      data-object-id={asset.id}
-                      className="flex flex-col gap-2"
-                    >
-                      {asset.disabledAt && (
-                        <p className="text-sm text-muted-foreground">
-                          Disabled ·{' '}
-                          {asset.disabledReason === 'superseded-preview'
-                            ? 'Replaced by full CDN images'
-                            : asset.disabledReason === 'owner-archived'
-                              ? 'Archived'
-                              : 'Hidden by owner'}
-                        </p>
-                      )}
-                      <div className="flex items-center justify-between gap-3">
-                        <p className="text-sm">
-                          {asset.mimeType.startsWith('video/')
-                            ? 'Video'
-                            : 'Image'}{' '}
-                          {index + 1}
-                        </p>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger
-                            render={
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon-sm"
-                                className="self-end"
-                                aria-label={`Manage capture ${index + 1}`}
-                              />
-                            }
-                          >
-                            <MoreHorizontal />
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuGroup>
-                              {(['active', 'hidden', 'archived'] as const).map(
-                                (visibility) => (
-                                  <DropdownMenuItem
-                                    key={visibility}
-                                    onClick={async () => {
-                                      try {
-                                        await libraryRequest('', {
-                                          action: 'asset-edit',
-                                          input: { id: asset.id, visibility },
-                                        })
-                                        setRevision((r) => r + 1)
-                                      } catch (e) {
-                                        setError((e as Error).message)
-                                      }
-                                    }}
-                                  >
-                                    {visibility === 'active'
-                                      ? 'Restore to gallery'
-                                      : visibility === 'hidden'
-                                        ? 'Hide capture'
-                                        : 'Archive capture'}
-                                  </DropdownMenuItem>
-                                ),
-                              )}
-                            </DropdownMenuGroup>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
-                      {asset.mimeType.startsWith('video/') ? (
-                        <video
-                          className="max-h-96 w-full rounded-lg"
-                          controls
-                          preload="none"
-                          src={`/api/media?asset=${asset.id}${asset.disabledAt ? '&includeDisabled=1' : ''}`}
-                        />
-                      ) : (
-                        <img
-                          className="max-h-96 w-full rounded-lg object-contain"
-                          loading="lazy"
-                          src={`/api/media?asset=${asset.id}${asset.disabledAt ? '&includeDisabled=1' : ''}`}
-                          alt={
-                            asset.altText ||
-                            item.altText ||
-                            `Archived image ${index + 1}`
-                          }
-                        />
-                      )}
-                      <a
-                        className="text-sm underline underline-offset-4"
-                        href={`/api/media?asset=${asset.id}${asset.disabledAt ? '&includeDisabled=1' : ''}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        Open media {index + 1}
-                      </a>
-                      <details>
-                        <summary className="cursor-pointer text-sm font-medium">
-                          Media settings
-                        </summary>
-                        <div className="mt-3 flex flex-col gap-4">
-                          <FieldGroup>
-                            <Field>
-                              <FieldLabel htmlFor={`asset-state-${asset.id}`}>
-                                Image/video status
-                              </FieldLabel>
-                              <NativeSelect
-                                id={`asset-state-${asset.id}`}
-                                value={asset.workflow}
-                                onChange={async (e) => {
-                                  try {
-                                    await libraryRequest('', {
-                                      action: 'asset-edit',
-                                      input: {
-                                        id: asset.id,
-                                        workflow: e.target.value,
-                                      },
-                                    })
-                                    setRevision((r) => r + 1)
-                                  } catch (e) {
-                                    setError((e as Error).message)
-                                  }
-                                }}
-                              >
-                                {['new', 'done', 'used'].map((x) => (
-                                  <NativeSelectOption key={x} value={x}>
-                                    {x}
-                                  </NativeSelectOption>
-                                ))}
-                              </NativeSelect>
-                            </Field>
-                            <Field>
-                              <FieldLabel htmlFor={`asset-alt-${asset.id}`}>
-                                Media alt text
-                              </FieldLabel>
-                              <Input
-                                id={`asset-alt-${asset.id}`}
-                                defaultValue={asset.altText ?? ''}
-                                maxLength={2000}
-                                onBlur={async (e) => {
-                                  if (e.target.value === (asset.altText ?? ''))
-                                    return
-                                  try {
-                                    await libraryRequest('', {
-                                      action: 'asset-edit',
-                                      input: {
-                                        id: asset.id,
-                                        altText: e.target.value,
-                                      },
-                                    })
-                                    setRevision((r) => r + 1)
-                                  } catch (e) {
-                                    setError((e as Error).message)
-                                  }
-                                }}
-                              />
-                            </Field>
-                          </FieldGroup>
-                          {asset.mimeType.startsWith('image/') && (
-                            <Button
-                              variant="outline"
-                              disabled={busy}
-                              onClick={() => onMatch(asset.id)}
-                            >
-                              Match colors in this image
-                            </Button>
-                          )}
-                        </div>
-                      </details>
-                    </li>
-                  ))}
-                </ol>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  No active captures. Enable capture management to view hidden
-                  or archived files.
-                </p>
-              )}
-            </section>
-          )}
-          <Separator />
-          <details
-            open={
-              typeof window !== 'undefined' &&
-              new URLSearchParams(window.location.search).has('recover')
-            }
-            className="rounded-lg border p-4"
-          >
-            <summary className="cursor-pointer font-medium">
-              Capture &amp; uploads
-            </summary>
-            <div className="mt-4 flex flex-col gap-5">
-              <section
-                aria-label="Capture status"
-                className="flex flex-col gap-3"
-              >
-                <h3 className="font-medium">Capture status</h3>
-                <dl className="grid grid-cols-2 gap-4 text-sm">
-                  <div>
-                    <dt className="text-muted-foreground">Post type</dt>
-                    <dd className="mt-1">
-                      {item.mediaClassification === 'video-only'
-                        ? 'Video-only · requires a saved video file'
-                        : item.mediaClassification === 'mixed'
-                          ? 'Mixed images and video'
-                          : item.contentType === 'video'
-                            ? 'Video · may include images'
-                            : item.contentType === 'image'
-                              ? 'Images · slide count unconfirmed'
-                              : 'Not identified yet'}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted-foreground">Files shown</dt>
-                    <dd className="mt-1">{assets.length}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted-foreground">Completeness</dt>
-                    <dd className="mt-1">
-                      {loading
-                        ? 'Checking…'
-                        : status === 'archived'
-                          ? 'Complete · count confirmed'
-                          : status === 'partial'
-                            ? 'Partial · total unconfirmed'
-                            : status === 'pending'
-                              ? 'Not captured'
-                              : status}
-                    </dd>
-                  </div>
-                </dl>
-                <FieldLabel>
-                  <Checkbox
-                    checked={showDisabled}
-                    onCheckedChange={(checked) => setShowDisabled(!!checked)}
-                  />
-                  Manage hidden and archived captures
-                </FieldLabel>
-                <p className="text-sm text-muted-foreground">
-                  Public-page capture may omit carousel slides or
-                  original-resolution files. Browser capture can access media
-                  exposed in the rendered post.
-                </p>
-              </section>
-              <Separator />
+              </Alert>
+            )}
+            {notice && (
+              <p role="status" className="text-sm">
+                {notice}
+              </p>
+            )}
+            <PostMetadata item={item} onHashtag={onHashtag} />
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
               {!item.canonicalUrl.startsWith('https://local.invalid/') && (
-                <details
-                  open={
-                    typeof window !== 'undefined' &&
-                    new URLSearchParams(window.location.search).has('recover')
-                  }
+                <a
+                  href={item.canonicalUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 underline-offset-4 hover:underline"
                 >
-                  <summary className="cursor-pointer text-sm font-medium">
-                    Capture from Instagram
-                  </summary>
-                  <div className="mt-4 flex flex-col gap-6">
-                    <BrowserCapture itemId={item.id} />
-                    <RecordPost
-                      item={item}
-                      onBusy={setBusy}
-                      onAttached={() => {
-                        setNotice('Recording attached as recorded playback.')
-                        setRevision((r) => r + 1)
+                  Original post{' '}
+                  <ExternalLink aria-hidden="true" className="size-3.5" />
+                </a>
+              )}
+              {active && (
+                <a
+                  href={mediaUrl(active)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 underline-offset-4 hover:underline"
+                >
+                  Open {isVideo(active) ? 'video' : 'image'}{' '}
+                  <ExternalLink aria-hidden="true" className="size-3.5" />
+                </a>
+              )}
+            </div>
+            {active && !isVideo(active) && !active.disabledAt && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="self-start"
+                disabled={busy}
+                onClick={() => onMatch(active.id)}
+              >
+                Match colors in this image
+              </Button>
+            )}
+            <details
+              open={
+                typeof window !== 'undefined' &&
+                new URLSearchParams(window.location.search).has('recover')
+              }
+              className="rounded-lg border p-3"
+            >
+              <summary className="cursor-pointer text-sm font-medium">
+                Capture &amp; uploads
+              </summary>
+              <div className="mt-4 flex flex-col gap-5">
+                <section
+                  aria-label="Capture status"
+                  className="flex flex-col gap-3"
+                >
+                  <h3 className="font-medium">Capture status</h3>
+                  <dl className="grid grid-cols-2 gap-4 text-sm">
+                    <div>
+                      <dt className="text-muted-foreground">Post type</dt>
+                      <dd className="mt-1">
+                        {item.mediaClassification === 'video-only'
+                          ? 'Video-only · requires a saved video file'
+                          : item.mediaClassification === 'mixed'
+                            ? 'Mixed images and video'
+                            : item.contentType === 'video'
+                              ? 'Video · may include images'
+                              : item.contentType === 'image'
+                                ? 'Images · slide count unconfirmed'
+                                : 'Not identified yet'}
+                      </dd>
+                    </div>
+                    <div className="col-span-2 min-w-0">
+                      <dt className="text-muted-foreground">Object ID</dt>
+                      <dd className="mt-1 break-all font-mono text-xs select-all">
+                        {item.id}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">Files shown</dt>
+                      <dd className="mt-1">{assets.length}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">Completeness</dt>
+                      <dd className="mt-1">
+                        {loading
+                          ? 'Checking…'
+                          : status === 'archived'
+                            ? 'Complete · count confirmed'
+                            : status === 'partial'
+                              ? 'Partial · total unconfirmed'
+                              : status === 'pending'
+                                ? 'Not captured'
+                                : status}
+                      </dd>
+                    </div>
+                  </dl>
+                  <FieldLabel>
+                    <Checkbox
+                      checked={showDisabled}
+                      onCheckedChange={(checked) => {
+                        setShowDisabled(!!checked)
+                        setActiveId(active?.id ?? null)
+                        setEditingAsset(null)
                       }}
                     />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setRevision((r) => r + 1)}
-                    >
-                      Refresh captured media
-                    </Button>
-                  </div>
-                </details>
-              )}
-              <Separator />
-              <h3 className="font-medium">Upload files</h3>
-              <form
-                className="flex flex-col gap-4"
-                onSubmit={async (event) => {
-                  event.preventDefault()
-                  setBusy(true)
-                  setError('')
-                  setNotice('')
-                  try {
-                    const body = new FormData()
-                    for (const file of files) body.append('files', file)
-                    if (expected) body.append('expectedCount', expected)
-                    const response = await fetch(endpoint, {
-                      method: 'POST',
-                      body,
-                    })
-                    const data = await response.json()
-                    if (response.status === 401) {
-                      onExpired()
-                      return
-                    }
-                    if (!response.ok)
-                      throw new Error(data.error || 'Unable to attach media.')
-                    setNotice(
-                      `${data.saved} attached · ${data.duplicate} already attached · ${data.failed} failed.`,
-                    )
-                    setFiles([])
-                    setRevision((r) => r + 1)
-                  } catch (e) {
-                    setError(
-                      e instanceof Error
-                        ? e.message
-                        : 'Unable to attach media.',
-                    )
-                    setRevision((r) => r + 1)
-                  } finally {
-                    setBusy(false)
-                  }
-                }}
-              >
-                <FieldGroup>
-                  <Field>
-                    <FieldLabel htmlFor="media-files">
-                      Images and videos
-                    </FieldLabel>
-                    <Input
-                      id="media-files"
-                      key={revision}
-                      type="file"
-                      multiple
-                      accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm"
-                      disabled={busy}
-                      onChange={(e) =>
-                        setFiles(Array.from(e.target.files || []))
-                      }
-                    />
-                    <FieldDescription>
-                      Up to 20 files per post, 64 MiB each and 128 MiB per
-                      selection. Files append in the order below. Repeated files
-                      are kept once.
-                    </FieldDescription>
-                  </Field>
-                  <Field>
-                    <FieldLabel htmlFor="media-count">
-                      Total files in the original post (optional)
-                    </FieldLabel>
-                    <Input
-                      id="media-count"
-                      type="number"
-                      min={1}
-                      max={20}
-                      value={expected}
-                      disabled={busy}
-                      onChange={(e) => setExpected(e.target.value)}
-                    />
-                    <FieldDescription>
-                      Only enter this if you checked the entire post. Without a
-                      confirmed total, the archive stays partial.
-                    </FieldDescription>
-                  </Field>
-                </FieldGroup>
-                {files.length > 0 && (
-                  <ol aria-label="Upload order" className="flex flex-col gap-2">
-                    {files.map((file, index) => (
-                      <li
-                        key={`${index}-${file.name}`}
-                        className="flex flex-wrap items-center justify-between gap-2"
+                    Include hidden and archived files in slider
+                  </FieldLabel>
+                  <p className="text-sm text-muted-foreground">
+                    Public-page capture may omit carousel slides or
+                    original-resolution files. Browser capture can access media
+                    exposed in the rendered post.
+                  </p>
+                </section>
+                {active && (
+                  <section
+                    aria-label="Selected media settings"
+                    className="flex flex-col gap-3"
+                  >
+                    {active.disabledAt && (
+                      <p className="text-sm text-muted-foreground">
+                        {active.disabledReason === 'superseded-preview'
+                          ? 'Replaced by full CDN images'
+                          : assetVisibility(active) === 'archived'
+                            ? 'Archived file'
+                            : 'Hidden file'}
+                      </p>
+                    )}
+                    {editingAsset === active.id ? (
+                      <form
+                        className="flex flex-col gap-3"
+                        onSubmit={async (event) => {
+                          event.preventDefault()
+                          const fields = new FormData(event.currentTarget)
+                          const visibility = fields.get('visibility')
+                          setBusy(true)
+                          setError('')
+                          try {
+                            await libraryRequest('', {
+                              action: 'asset-edit',
+                              input: {
+                                id: active.id,
+                                altText: fields.get('altText'),
+                                workflow: fields.get('workflow'),
+                                ...(visibility === assetVisibility(active)
+                                  ? {}
+                                  : { visibility }),
+                              },
+                            })
+                            setEditingAsset(null)
+                            setNotice('Media settings saved.')
+                            setRevision((r) => r + 1)
+                          } catch (e) {
+                            if (e instanceof ApiError && e.status === 401)
+                              onExpired()
+                            else setError((e as Error).message)
+                          } finally {
+                            setBusy(false)
+                          }
+                        }}
                       >
-                        <span className="min-w-0 break-all text-sm">
-                          {index + 1}. {file.name}
-                        </span>
-                        <div className="flex gap-2">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={busy || index === 0}
-                            onClick={() => move(index, -1)}
-                            aria-label={`Move ${file.name} up`}
-                          >
-                            Up
+                        <FieldGroup>
+                          <Field>
+                            <FieldLabel htmlFor="capture-visibility">
+                              Visibility
+                            </FieldLabel>
+                            <NativeSelect
+                              name="visibility"
+                              id="capture-visibility"
+                              defaultValue={assetVisibility(active)}
+                              disabled={busy}
+                            >
+                              <NativeSelectOption value="active">
+                                Show in gallery
+                              </NativeSelectOption>
+                              <NativeSelectOption value="hidden">
+                                Hidden
+                              </NativeSelectOption>
+                              <NativeSelectOption value="archived">
+                                Archived
+                              </NativeSelectOption>
+                            </NativeSelect>
+                          </Field>
+                          <Field>
+                            <FieldLabel htmlFor="capture-workflow">
+                              Media status
+                            </FieldLabel>
+                            <NativeSelect
+                              name="workflow"
+                              id="capture-workflow"
+                              defaultValue={active.workflow}
+                              disabled={busy}
+                            >
+                              {['new', 'done', 'used'].map((value) => (
+                                <NativeSelectOption key={value} value={value}>
+                                  {value}
+                                </NativeSelectOption>
+                              ))}
+                            </NativeSelect>
+                          </Field>
+                          <Field>
+                            <FieldLabel htmlFor="capture-alt">
+                              Media alt text
+                            </FieldLabel>
+                            <Input
+                              name="altText"
+                              id="capture-alt"
+                              defaultValue={active.altText ?? ''}
+                              maxLength={2000}
+                              disabled={busy}
+                            />
+                          </Field>
+                        </FieldGroup>
+                        <div className="flex flex-wrap gap-2">
+                          <Button type="submit" size="sm" disabled={busy}>
+                            Save media settings
                           </Button>
                           <Button
                             type="button"
-                            variant="outline"
                             size="sm"
-                            disabled={busy || index === files.length - 1}
-                            onClick={() => move(index, 1)}
-                            aria-label={`Move ${file.name} down`}
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => setEditingAsset(null)}
                           >
-                            Down
+                            Cancel
                           </Button>
                         </div>
-                      </li>
-                    ))}
-                  </ol>
+                      </form>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="self-start"
+                        disabled={busy || loading}
+                        onClick={() => setEditingAsset(active.id)}
+                      >
+                        <Pencil /> Edit selected media
+                      </Button>
+                    )}
+                  </section>
                 )}
-                <div className="flex justify-end gap-3">
-                  <Button
-                    type="submit"
-                    disabled={busy || !files.length || files.length > 20}
+                <Separator />
+                {!item.canonicalUrl.startsWith('https://local.invalid/') && (
+                  <details
+                    open={
+                      typeof window !== 'undefined' &&
+                      new URLSearchParams(window.location.search).has('recover')
+                    }
                   >
-                    {busy && <Spinner data-icon="inline-start" />}
-                    {busy ? 'Attaching…' : 'Attach media'}
-                  </Button>
-                </div>
-              </form>
-            </div>
-          </details>
+                    <summary className="cursor-pointer text-sm font-medium">
+                      Capture from Instagram
+                    </summary>
+                    <div className="mt-4 flex flex-col gap-6">
+                      <BrowserCapture itemId={item.id} />
+                      <RecordPost
+                        item={item}
+                        onBusy={setBusy}
+                        onAttached={() => {
+                          setNotice('Recording attached as recorded playback.')
+                          setRevision((r) => r + 1)
+                        }}
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setRevision((r) => r + 1)}
+                      >
+                        Refresh captured media
+                      </Button>
+                    </div>
+                  </details>
+                )}
+                <Separator />
+                <h3 className="font-medium">Upload files</h3>
+                <form
+                  className="flex flex-col gap-4"
+                  onSubmit={async (event) => {
+                    event.preventDefault()
+                    setBusy(true)
+                    setError('')
+                    setNotice('')
+                    try {
+                      const body = new FormData()
+                      for (const file of files) body.append('files', file)
+                      if (expected) body.append('expectedCount', expected)
+                      const response = await fetch(endpoint, {
+                        method: 'POST',
+                        body,
+                      })
+                      const data = await response.json()
+                      if (response.status === 401) {
+                        onExpired()
+                        return
+                      }
+                      if (!response.ok)
+                        throw new Error(data.error || 'Unable to attach media.')
+                      setNotice(
+                        `${data.saved} attached · ${data.duplicate} already attached · ${data.failed} failed.`,
+                      )
+                      setFiles([])
+                      setRevision((r) => r + 1)
+                    } catch (e) {
+                      setError(
+                        e instanceof Error
+                          ? e.message
+                          : 'Unable to attach media.',
+                      )
+                      setRevision((r) => r + 1)
+                    } finally {
+                      setBusy(false)
+                    }
+                  }}
+                >
+                  <FieldGroup>
+                    <Field>
+                      <FieldLabel htmlFor="media-files">
+                        Images and videos
+                      </FieldLabel>
+                      <Input
+                        id="media-files"
+                        key={revision}
+                        type="file"
+                        multiple
+                        accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm"
+                        disabled={busy}
+                        onChange={(e) =>
+                          setFiles(Array.from(e.target.files || []))
+                        }
+                      />
+                      <FieldDescription>
+                        Up to 20 files per post, 64 MiB each and 128 MiB per
+                        selection. Files append in the order below. Repeated
+                        files are kept once.
+                      </FieldDescription>
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="media-count">
+                        Total files in the original post (optional)
+                      </FieldLabel>
+                      <Input
+                        id="media-count"
+                        type="number"
+                        min={1}
+                        max={20}
+                        value={expected}
+                        disabled={busy}
+                        onChange={(e) => setExpected(e.target.value)}
+                      />
+                      <FieldDescription>
+                        Only enter this if you checked the entire post. Without
+                        a confirmed total, the archive stays partial.
+                      </FieldDescription>
+                    </Field>
+                  </FieldGroup>
+                  {files.length > 0 && (
+                    <ol
+                      aria-label="Upload order"
+                      className="flex flex-col gap-2"
+                    >
+                      {files.map((file, index) => (
+                        <li
+                          key={`${index}-${file.name}`}
+                          className="flex flex-wrap items-center justify-between gap-2"
+                        >
+                          <span className="min-w-0 break-all text-sm">
+                            {index + 1}. {file.name}
+                          </span>
+                          <div className="flex gap-2">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={busy || index === 0}
+                              onClick={() => move(index, -1)}
+                              aria-label={`Move ${file.name} up`}
+                            >
+                              Up
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={busy || index === files.length - 1}
+                              onClick={() => move(index, 1)}
+                              aria-label={`Move ${file.name} down`}
+                            >
+                              Down
+                            </Button>
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                  <div className="flex justify-end gap-3">
+                    <Button
+                      type="submit"
+                      disabled={busy || !files.length || files.length > 20}
+                    >
+                      {busy && <Spinner data-icon="inline-start" />}
+                      {busy ? 'Attaching…' : 'Attach media'}
+                    </Button>
+                  </div>
+                </form>
+              </div>
+            </details>
+          </div>
         </div>
-        <DialogFooter className="mx-0 mb-0 shrink-0 border-t px-6 py-4">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={busy}
-            onClick={onClose}
-          >
-            Close
-          </Button>
-        </DialogFooter>
+        {editingPost && (
+          <LinkDialog
+            item={item}
+            onClose={() => setEditingPost(false)}
+            onExpired={onExpired}
+            onSaved={async () => {
+              try {
+                const result = await libraryRequest('', {
+                  action: 'items-read',
+                  input: { ids: [item.id] },
+                })
+                if (result.items[0]) setUpdatedItem(result.items[0])
+                setNotice('Post updated.')
+              } catch (e) {
+                if (e instanceof ApiError && e.status === 401) onExpired()
+                else
+                  setNotice(
+                    'Post saved. Reopen details to see the updated post.',
+                  )
+              } finally {
+                setEditingPost(false)
+              }
+            }}
+          />
+        )}
       </DialogContent>
     </Dialog>
   )

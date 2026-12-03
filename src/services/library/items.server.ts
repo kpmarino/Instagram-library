@@ -126,6 +126,13 @@ export async function listItems(
       collections: sql<
         { id: string; name: string }[]
       >`coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'name', c.name) order by c.name) from item_collections ic join collections c on c.id = ic.collection_id where ic.item_id = saved_items.id), '[]'::jsonb)`,
+      mediaSlides: sql<
+        { id: string; mimeType: string; altText: string | null }[]
+      >`coalesce((select jsonb_agg(
+        jsonb_build_object('id', id, 'mimeType', mime_type, 'altText', alt_text)
+        order by position, id
+      ) from archived_assets where item_id = saved_items.id and disabled_at is null
+        and (mime_type like 'image/%' or mime_type like 'video/%')), '[]'::jsonb)`,
       previewAssetId: sql<
         string | null
       >`(select id from archived_assets where item_id = saved_items.id and mime_type like 'image/%' and disabled_at is null order by case when role='source-image' then 0 else 1 end, position, id limit 1)`,
