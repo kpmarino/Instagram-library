@@ -296,7 +296,7 @@ export function LibraryPage() {
     return () => observer.disconnect()
   }, [browseMode, hasMore, loading, authenticated, error, page])
   return (
-    <main className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-8 sm:px-10 sm:py-10">
+    <main className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-8 sm:px-10 sm:py-10 2xl:max-w-[120rem]">
       <header className="flex flex-nowrap items-center justify-between gap-3">
         <p className="text-xl font-semibold tracking-tight sm:text-2xl">
           Personal Library
@@ -693,7 +693,7 @@ export function LibraryPage() {
                 </Empty>
               ) : (
                 <div
-                  className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
+                  className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 min-[112rem]:grid-cols-5"
                   aria-label="Photo library"
                 >
                   {items.map((item) => (
