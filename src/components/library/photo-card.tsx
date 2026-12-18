@@ -126,8 +126,10 @@ export function PhotoCard({
   onSelect,
   onPatch,
   onHashtag,
+  eager = false,
 }: {
   item: LinkItem
+  eager?: boolean
   onHashtag?: (tag: string, mode: 'exact' | 'similar') => void
   onDetails: () => void
   onVideoDetails?: () => void
@@ -194,7 +196,8 @@ export function PhotoCard({
                   <img
                     src={`/api/media?asset=${item.previewAssetId}&v=${encodeURIComponent(item.updatedAt || item.savedAt)}`}
                     alt={item.altText || `Archived preview of ${name}`}
-                    loading="lazy"
+                    loading={eager ? 'eager' : 'lazy'}
+                    fetchPriority={eager ? 'high' : 'auto'}
                     className="h-full w-full object-contain"
                   />
                 ) : (

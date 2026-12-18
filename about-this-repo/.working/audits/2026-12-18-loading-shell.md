@@ -23,3 +23,9 @@ The root now emits a direct render-blocking stylesheet link and font preload; th
 A browser with no cached appearance initially follows its system theme until authoritative settings arrive. Appearance caching is an optimization, not authentication, and contains no owner identity or item content. Network/server latency can still delay the document or gallery; the shell does not wait for gallery data. Temporary preview services and screenshots are removed after verification.
 
 Passed checks: npm test (248 tests across 32 files), npm run typecheck, npm run build, npm run docs:check, npm run format:check and git diff --check. See the [implemented contract](../../../docs/reference/reference-browser-library.md#initial-rendering-and-refresh).
+
+## Follow-up: Unused Font Preload Warning
+
+Keily reported Chrome's unused Latin Geist preload warning. The stylesheet already requests the same font URL; the optional explicit font preload was removed. The render-blocking stylesheet, pre-paint appearance and reserved loading shell are retained. Font subset loading is left to CSS and actual text usage. Earlier preload observations above describe the initial implementation; this follow-up supersedes that part of the design. Verification checks the final document for no font preload while retaining its stylesheet and styled shell. Human review remains pending.
+
+Keily also reported Edge's native image lazy-loading intervention notice. The first gallery row (up to three previews) now loads eagerly with high fetch priority, while later previews retain native lazy loading to bound initial media requests. The browser may still report its informational notice for later images; it is not an application exception. Verification checks the first/later preview loading attributes and the retained styled shell. No browser warning suppression was added.

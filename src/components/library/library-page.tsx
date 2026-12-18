@@ -725,10 +725,11 @@ export function LibraryPage() {
                   className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
                   aria-label="Photo library"
                 >
-                  {items.map((item) => (
+                  {items.map((item, index) => (
                     <PhotoCard
                       key={item.id}
                       item={item}
+                      eager={index < 3}
                       selected={selected.includes(item.id)}
                       onSelect={() =>
                         setSelected((xs) =>
