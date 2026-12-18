@@ -31,6 +31,12 @@ Single owner; no roles, public sharing, password reset UI or token manager. No P
 
 ## Bulk Capture
 
+The Bulk add dialog accepts up to 10,000 nonblank entries and 2,000,000 characters. It validates once, skips invalid entries locally and prepares an ordered queue of at most 100 valid links per request. Long URLs produce smaller blocks so each still fits the endpoint's 20,000-character and 32 KiB JSON limits; encoded block text is capped at 30,000 UTF-8 JSON bytes to reserve room for request framing and the collection UUID. The server's per-request bounds remain unchanged.
+
+Only one block runs at a time. Progress records completed blocks and combines per-link outcomes using the original pasted line numbers, with results paged 100 at a time. A failed request pauses the queue; Resume import retries that block and continues without resending acknowledged blocks. A lost response may have committed some links, so duplicate-safe ingestion handles the uncertain block on retry. Individual per-link failures are reported without stopping later blocks. Edit list clears the queue checkpoint; Retry failed links prepares only final failed URLs.
+
+This import queue and its checkpoint live in the open dialog, not in the durable media-capture queue. Closing/reloading discards unsent blocks; already committed links remain saved. Keep the dialog open until it finishes. Importing links does not start media downloads or change existing metadata/collection placement. No schema migration is required.
+
 Authenticated `POST /api/library` accepts `{action: "bulk-capture", text: "...", collectionId: "UUID or null"}` under the same session and Origin checks. Text is bounded to 20,000 characters and 1–100 nonblank lines. The existing 32 KiB streamed request limit also applies. Unsupported batch structure returns 400 before any writes. Individual invalid URLs are skipped while valid entries are processed.
 
 Supported line formats are a plain HTTP(S) URL, a URL preceded by a bullet (`-`, `*`, `•`) or number (`1.` or `1)`), a complete Markdown link, or an angle-bracket URL. Each line must contain exactly one URL without embedded whitespace or credentials. Markdown labels are ignored. Arbitrary prose/JSON/CSV/code fences are not interpreted as instructions or metadata.

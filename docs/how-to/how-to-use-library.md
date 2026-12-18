@@ -42,7 +42,11 @@ This signs out every browser but leaves saved links intact. Retain `.env` file p
 
 Choose Bulk add. Paste one URL per line, then Import links. The app accepts plain URLs, bullet or numbered lists, Markdown links such as `[Post](https://www.instagram.com/p/ABC/)`, and angle-bracket URLs. Remove headings, prose, code fences and multiple URLs on the same line from AI output; these are reported as invalid entries. Markdown labels are not imported as titles.
 
-A batch can contain up to 100 nonblank entries and 20,000 characters, within the endpoint's 32 KiB UTF-8 JSON body limit. Blank lines are ignored. The preview shows valid and invalid counts. Each result is labelled Saved, Already saved, Invalid or Failed with its original line number. Existing titles and notes are kept.
+Paste up to 10,000 nonblank entries and 2,000,000 characters. The preview shows valid/invalid counts and the number of queued blocks. Import links sends up to 100 valid URLs per block, one block at a time; very long links use smaller blocks automatically. Blank lines are ignored. Existing titles, notes and collection placements are kept.
+
+Keep this dialog open while importing. Progress shows completed and remaining blocks. If a request fails, Resume import retries the interrupted block and continues with the rest; completed blocks are retained. Closing or reloading discards the unsent queue, while links already saved remain in the library. You can safely paste the original list again if needed.
+
+Results combine all blocks, labelled Saved, Already saved, Invalid or Failed with the original pasted line numbers. Use Previous results / Next results to browse 100 results per page.
 
 Choose View library after import to close the results and browse your saved links. Choose Edit list to correct invalid lines. Retry failed links prepares a list containing only failed URLs; choose Import links to submit it. Each URL saves independently, so earlier successful entries remain saved if a later one fails. Repeating a batch after an interruption is safe: duplicates preserve existing data.
 
