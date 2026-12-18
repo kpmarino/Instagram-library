@@ -116,6 +116,7 @@ export function LibraryPage() {
   const [dialog, setDialog] = useState<LinkItem | null | undefined>(undefined)
   const [signingOut, setSigningOut] = useState(false)
   const [bulkOpen, setBulkOpen] = useState(false)
+  const [preferVideo, setPreferVideo] = useState(false)
   const [mediaItem, setMediaItem] = useState<LinkItem | null>(null)
   useEffect(() => {
     if (!authenticated) return
@@ -737,7 +738,14 @@ export function LibraryPage() {
                           ? () => setFullRefreshIds([item.id])
                           : undefined
                       }
-                      onDetails={() => setMediaItem(item)}
+                      onDetails={() => {
+                        setPreferVideo(false)
+                        setMediaItem(item)
+                      }}
+                      onVideoDetails={() => {
+                        setPreferVideo(true)
+                        setMediaItem(item)
+                      }}
                       onMove={() => setCollectionDialog(item)}
                       onEdit={() => setDialog(item)}
                     />
@@ -864,6 +872,7 @@ export function LibraryPage() {
             setColorOpen(true)
           }}
           item={mediaItem}
+          preferVideo={preferVideo}
           onClose={() => {
             setMediaItem(null)
             setRevision((r) => r + 1)

@@ -29,12 +29,14 @@ import { Spinner } from '@/components/ui/spinner'
 import type { LinkItem } from './link-dialog'
 export function MediaDialog({
   item: initialItem,
+  preferVideo = false,
   onClose,
   onExpired,
   onMatch,
   onHashtag,
 }: {
   item: LinkItem
+  preferVideo?: boolean
   onHashtag: (tag: string, mode: 'exact' | 'similar') => void
   onClose: () => void
   onExpired: () => void
@@ -144,6 +146,7 @@ export function MediaDialog({
           ) : (
             <MediaSlider
               assets={assets}
+              preferVideo={preferVideo}
               item={item}
               busy={busy}
               onBusy={setBusy}

@@ -12,7 +12,7 @@ Hashtag buttons open matching/similar filter options. Choosing an option closes 
 
 ## Media and Capture Controls
 
-Gallery cards display a labelled video-camera icon for saved video files or known video/mixed post types, including posts whose video has not yet been saved. Image-only and unknown posts do not receive a video badge. Card titles use up to two lines, with quieter footer actions and shared semantic theme tokens. Search, filters and sort controls wrap on narrow screens; shared input/select surfaces follow the card background and border tokens.
+Gallery cards display a labelled video-camera icon for saved video files or known video/mixed post types, including posts whose video has not yet been saved. Clicking the icon opens Details directly on the first saved video slide; clicking the card preview still starts at the first media file. If a known video post has no saved video, Details shows the available media with a clear notice. Image-only and unknown posts do not receive a video badge. Card titles use up to two lines, with quieter footer actions and shared semantic theme tokens. Search, filters and sort controls wrap on narrow screens; shared input/select surfaces follow the card background and border tokens.
 Capture status, visible file count, completeness, hidden/archived capture management, Instagram helper/recording and local-file upload live in a distinct Capture & uploads disclosure, collapsed initially. Operational explanations stay beside those controls. Expanding the disclosure intentionally reveals content; button rows do not introduce accidental wrapping into the header.
 
 ## Components, States and Accessibility

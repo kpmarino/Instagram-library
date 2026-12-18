@@ -114,6 +114,7 @@ export function ItemDetails({ item }: { item: LinkItem }) {
 export function PhotoCard({
   item,
   onDetails,
+  onVideoDetails,
   onMove,
   onEdit,
   onRefreshCapture,
@@ -129,6 +130,7 @@ export function PhotoCard({
   item: LinkItem
   onHashtag?: (tag: string, mode: 'exact' | 'similar') => void
   onDetails: () => void
+  onVideoDetails?: () => void
   onMove: () => void
   pacingEnabled?: boolean
   onPacingChange?: (value: boolean) => void
@@ -165,14 +167,15 @@ export function PhotoCard({
               ['video-only', 'video-or-mixed', 'mixed'].includes(
                 item.mediaClassification ?? '',
               )) && (
-              <span
-                className="pointer-events-none absolute right-2 top-2 z-10 flex size-8 items-center justify-center rounded-md bg-foreground/85 text-background shadow-sm"
-                role="img"
-                aria-label="Contains video"
-                title="Contains video"
+              <button
+                type="button"
+                className="absolute right-2 top-2 z-10 flex size-8 items-center justify-center rounded-md bg-foreground/85 text-background shadow-sm transition-colors hover:bg-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                onClick={onVideoDetails ?? onDetails}
+                aria-label={`Open video for ${name}`}
+                title="Open video in details"
               >
                 <Video className="size-4" aria-hidden="true" />
-              </span>
+              </button>
             )}
             <HoverCard>
               <HoverCardTrigger

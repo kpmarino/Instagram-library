@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   ChevronLeft,
   ChevronRight,
@@ -158,6 +158,7 @@ function MediaFields({
 
 export function MediaSlider({
   assets,
+  preferVideo = false,
   item,
   busy,
   onSaved,
@@ -166,6 +167,7 @@ export function MediaSlider({
   onMatch,
 }: {
   assets: MediaAsset[]
+  preferVideo?: boolean
   item: LinkItem
   busy: boolean
   onSaved: () => void
@@ -174,14 +176,21 @@ export function MediaSlider({
   onMatch: (id: string) => void
 }) {
   const track = useRef<HTMLOListElement>(null)
-  const [index, setIndex] = useState(0)
+  const firstSlide = preferVideo
+    ? Math.max(
+        0,
+        assets.findIndex((entry) => entry.mimeType.startsWith('video/')),
+      )
+    : 0
+  const [index, setIndex] = useState(firstSlide)
   const current = Math.min(index, Math.max(0, assets.length - 1))
   const asset = assets[current]
   const identity = assets.map((entry) => entry.id).join(',')
-  useEffect(() => {
-    setIndex(0)
-    track.current?.scrollTo({ left: 0, behavior: 'instant' })
-  }, [identity])
+  useLayoutEffect(() => {
+    setIndex(firstSlide)
+    const node = track.current
+    node?.scrollTo({ left: firstSlide * node.clientWidth, behavior: 'instant' })
+  }, [identity, firstSlide])
   useEffect(() => {
     track.current?.querySelectorAll('video').forEach((video) => {
       if (video.closest('li')?.getAttribute('data-object-id') !== asset?.id)
@@ -360,6 +369,12 @@ export function MediaSlider({
               : 'Hidden capture'}
         </p>
       )}
+      {preferVideo &&
+        !assets.some((entry) => entry.mimeType.startsWith('video/')) && (
+          <p role="status" className="mb-3 text-sm text-muted-foreground">
+            No saved video is available for this post yet.
+          </p>
+        )}
       <MediaFields
         key={asset.id}
         asset={asset}
