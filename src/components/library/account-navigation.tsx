@@ -26,6 +26,7 @@ import {
 import { applyPreferences } from './theme'
 import { libraryRequest } from './api'
 export function AccountNavigation({ onSignOut }: { onSignOut: () => void }) {
+  const [ready, setReady] = useState(false)
   const [p, setP] = useState(defaultPreferences),
     [name, setName] = useState('Owner'),
     [error, setError] = useState('')
@@ -34,6 +35,7 @@ export function AccountNavigation({ onSignOut }: { onSignOut: () => void }) {
       libraryRequest('?view=settings')
         .then((x) => {
           setP(x.preferences)
+          setReady(true)
           setName(x.ownerName)
         })
         .catch(() => {})
@@ -43,12 +45,13 @@ export function AccountNavigation({ onSignOut }: { onSignOut: () => void }) {
     return () => window.removeEventListener('library-settings-saved', refresh)
   }, [])
   useEffect(() => {
-    applyPreferences(p)
+    if (!ready) return
+    applyPreferences(p, true)
     const media = matchMedia('(prefers-color-scheme: dark)')
-    const update = () => applyPreferences(p)
+    const update = () => applyPreferences(p, true)
     media.addEventListener('change', update)
     return () => media.removeEventListener('change', update)
-  }, [p])
+  }, [p, ready])
   const Icon = p.mode === 'dark' ? Moon : p.mode === 'light' ? Sun : Monitor
   return (
     <nav

@@ -34,6 +34,7 @@ import {
 } from '@/components/ui/empty'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
+import { GallerySkeleton } from './gallery-skeleton'
 import { PhotoCard } from './photo-card'
 import { CollectionDialog } from './collection-dialog'
 import type { Collection } from './collection-picker'
@@ -207,8 +208,9 @@ export function LibraryPage() {
     setNotice('')
     setError('')
   }
+  const signedOut = authenticated === false
   useEffect(() => {
-    if (authenticated === false) {
+    if (signedOut) {
       setLoading(false)
       return
     }
@@ -224,8 +226,8 @@ export function LibraryPage() {
           controller.signal,
         )
           .then((data) => {
-            setAuthenticated(true)
             if (controller.signal.aborted) return
+            setAuthenticated(true)
             setItems((prev) =>
               browseMode === 'infinite' && page > 0
                 ? [
@@ -262,7 +264,7 @@ export function LibraryPage() {
       controller.abort()
     }
   }, [
-    authenticated,
+    signedOut,
     query,
     page,
     revision,
@@ -302,6 +304,9 @@ export function LibraryPage() {
         <p className="text-xl font-semibold tracking-tight sm:text-2xl">
           Personal Library
         </p>
+        {authenticated === null && (
+          <Skeleton aria-label="Loading account" className="h-8 w-28" />
+        )}
         {authenticated && (
           <AccountNavigation
             onSignOut={async () => {
@@ -368,6 +373,26 @@ export function LibraryPage() {
               </Button>
             </div>
           </div>
+          {authenticated === null && (
+            <section
+              aria-label="Loading capture queue"
+              aria-busy="true"
+              className="rounded-lg border"
+            >
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 p-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+                <Button
+                  disabled
+                  variant="ghost"
+                  className="order-1 min-w-0 justify-start"
+                >
+                  Media capture queue <span aria-hidden="true">+</span>
+                </Button>
+                <span className="order-3 col-span-2 px-2 text-xs text-muted-foreground sm:order-2 sm:col-span-1">
+                  Loading…
+                </span>
+              </div>
+            </section>
+          )}
           {authenticated && (
             <CaptureQueue
               pacingEnabled={pacingEnabled}
@@ -391,8 +416,16 @@ export function LibraryPage() {
             <aside className="flex flex-col gap-3" aria-label="Collections">
               <h2 className="font-medium">Collections</h2>
               {[
-                { id: 'all', name: 'All items', count: totals.all },
-                { id: 'unfiled', name: 'Unfiled', count: totals.unfiled },
+                {
+                  id: 'all',
+                  name: 'All items',
+                  count: authenticated === null ? '—' : totals.all,
+                },
+                {
+                  id: 'unfiled',
+                  name: 'Unfiled',
+                  count: authenticated === null ? '—' : totals.unfiled,
+                },
                 ...collections,
               ].map((c) => (
                 <div key={c.id} className="flex items-center gap-1">
@@ -615,7 +648,7 @@ export function LibraryPage() {
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-sm text-muted-foreground">
-                  {total} items
+                  {authenticated === null ? 'Loading items…' : `${total} items`}
                 </span>
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <NativeSelect
@@ -671,14 +704,7 @@ export function LibraryPage() {
                   </AlertDescription>
                 </Alert>
               ) : loading && !(browseMode === 'infinite' && page > 0) ? (
-                <div
-                  aria-label="Loading links"
-                  aria-busy="true"
-                  className="flex flex-col gap-3"
-                >
-                  <Skeleton className="h-24 w-full" />
-                  <Skeleton className="h-24 w-full" />
-                </div>
+                <GallerySkeleton />
               ) : !items.length ? (
                 <Empty>
                   <EmptyHeader>

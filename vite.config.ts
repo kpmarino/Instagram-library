@@ -18,6 +18,12 @@ export default defineConfig(({ mode }) => {
     resolve: {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
     },
-    plugins: [tailwindcss(), tanstackStart(), react()],
+    // The root links the complete stylesheet directly, before hydration.
+    // Avoid a second development-only stylesheet and its hydration handoff.
+    plugins: [
+      tailwindcss(),
+      tanstackStart({ dev: { ssrStyles: { enabled: false } } }),
+      react(),
+    ],
   }
 })

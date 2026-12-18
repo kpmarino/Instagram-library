@@ -56,18 +56,20 @@ export function SettingsPage() {
         setOwnerName(x.ownerName)
         persisted.current = x.preferences
         persistedPolicy.current = x.ai
+        applyPreferences(x.preferences, true)
         setP(x.preferences)
         setPolicy(x.ai)
       })
       .catch(() => setAuthenticated(false))
   }, [])
   useEffect(() => {
+    if (!authenticated) return
     applyPreferences(p)
     const m = matchMedia('(prefers-color-scheme: dark)')
     const update = () => applyPreferences(p)
     m.addEventListener('change', update)
     return () => m.removeEventListener('change', update)
-  }, [p])
+  }, [p, authenticated])
   useEffect(() => {
     if (!authenticated) return
     setError('')
@@ -91,6 +93,7 @@ export function SettingsPage() {
         action: 'settings-save',
         input: { preferences: p, ai: policy, ownerName },
       })
+      applyPreferences(p, true)
       persisted.current = p
       persistedPolicy.current = policy
       setSaved('Settings saved.')
