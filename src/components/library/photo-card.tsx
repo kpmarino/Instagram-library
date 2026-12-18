@@ -1,5 +1,6 @@
 import {
   ImageIcon,
+  Video,
   Heart,
   Pin,
   MoreHorizontal,
@@ -146,7 +147,10 @@ export function PhotoCard({
       aria-label={`Saved item: ${name}`}
       className="min-w-0"
     >
-      <Card size="sm" className="h-full">
+      <Card
+        size="sm"
+        className="h-full transition-shadow hover:ring-primary/30"
+      >
         <CardContent>
           <div className="relative">
             <label className="absolute left-2 top-2 flex size-8 items-center justify-center rounded-md bg-background/90 shadow-sm">
@@ -156,6 +160,20 @@ export function PhotoCard({
                 aria-label={`Select ${name}`}
               />
             </label>
+            {(!!item.videoCount ||
+              item.contentType === 'video' ||
+              ['video-only', 'video-or-mixed', 'mixed'].includes(
+                item.mediaClassification ?? '',
+              )) && (
+              <span
+                className="pointer-events-none absolute right-2 top-2 z-10 flex size-8 items-center justify-center rounded-md bg-foreground/85 text-background shadow-sm"
+                role="img"
+                aria-label="Contains video"
+                title="Contains video"
+              >
+                <Video className="size-4" aria-hidden="true" />
+              </span>
+            )}
             <HoverCard>
               <HoverCardTrigger
                 delay={350}
@@ -197,7 +215,7 @@ export function PhotoCard({
           </div>
         </CardContent>
         <CardHeader>
-          <CardTitle className="truncate" title={name}>
+          <CardTitle className="line-clamp-2 min-h-10" title={name}>
             {name}
           </CardTitle>
           <CardDescription
@@ -232,7 +250,7 @@ export function PhotoCard({
               : '\u00a0'}
           </CardDescription>
         </CardHeader>
-        <CardFooter className="flex-nowrap justify-between gap-1">
+        <CardFooter className="flex-nowrap justify-between gap-1 border-t-0 bg-transparent px-3 py-2">
           <div className="flex shrink-0 items-center gap-1">
             <Button
               variant="ghost"

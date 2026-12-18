@@ -2,23 +2,24 @@
 
 ## Information Order
 
-The library detail modal shows the author in its fixed header, with Original post on the right when a source URL exists. Its accessible description identifies the modal purpose without adding floating operational copy. Unknown authors are labelled honestly.
+The library detail modal starts with the archived media slider at the top of its scrollable body. Images and saved videos share one horizontally scrollable, snap-aligned track; the full image stays contained. Previous/Next buttons, a current/total counter and keyboard Left/Right/Home/End navigation provide alternatives to swiping. Only the active slide is keyboard-accessible, and leaving a video pauses playback. Motion honors system and application reduced-motion preferences.
 
-The scrollable body contains a distinct custom title only when it differs from the caption-derived first line, one labelled Description block, a Hashtags section, optional Your notes, Collections and Saved fields, then Media. The source caption and owner metadata are retained unchanged. Auto-derived titles are suppressed visually rather than removed from storage.
+Below the slider, Open media links to the selected stored file. Format, file size, workflow and alt text appear as read-only values; Edit media reveals labelled fields with explicit Save media and Cancel actions. The management menu retains color matching and recoverable hide/archive/restore actions.
+
+Post details follows the media: author, source link, workflow, a distinct custom title when it differs from the caption-derived first line, Description, Hashtags, optional Your notes and alt text, custom metadata, Collections, Saved and Object ID. Unknown authors and absent metadata are labelled honestly. Edit replaces these read-only post fields with the existing metadata form in place. Cancel discards unsaved edits; Save changes persists through the owner API and refreshes the read view. Source URLs remain immutable item identities; editing preserves captured source originals. Auto-derived titles are suppressed visually rather than removed from storage.
 
 Hashtag buttons open matching/similar filter options. Choosing an option closes the detail modal, resets query/collection/status filters, applies the tag/match mode and returns to page one. Long tag labels truncate within their buttons while accessible names retain the complete value.
 
 ## Media and Capture Controls
 
-Media is displayed before editable per-file settings. Each file retains its always-visible management menu, whole-image/video presentation, source-file link and a Media settings disclosure for workflow, alt text and color matching.
-
+Gallery cards display a labelled video-camera icon for saved video files or known video/mixed post types, including posts whose video has not yet been saved. Image-only and unknown posts do not receive a video badge. Card titles use up to two lines, with quieter footer actions and shared semantic theme tokens. Search, filters and sort controls wrap on narrow screens; shared input/select surfaces follow the card background and border tokens.
 Capture status, visible file count, completeness, hidden/archived capture management, Instagram helper/recording and local-file upload live in a distinct Capture & uploads disclosure, collapsed initially. Operational explanations stay beside those controls. Expanding the disclosure intentionally reveals content; button rows do not introduce accidental wrapping into the header.
 
 ## Components, States and Accessibility
 
-This pattern uses existing Dialog, Button, DropdownMenu, Separator, Field and Alert components and semantic theme tokens. Header/footer remain outside the body scroller. The bounded, keyboard-focusable description has overscroll containment to prevent wheel chaining to the body. Dialog retains focus management and keyboard dismissal, and busy upload/recording states prevent accidental closure.
+This pattern uses existing Dialog, Button, DropdownMenu, Separator, Field and Alert components and semantic theme tokens. The accessible dialog title remains available to assistive technology without adding a visible header above media. The Close footer remains outside the body scroller. The bounded, keyboard-focusable description has overscroll containment to prevent wheel chaining to the body. Dialog retains focus management and keyboard dismissal, and busy upload/recording states prevent accidental closure.
 
-Loading and media failures remain visible; retry loading does not change post metadata. No description or no hashtags produces a clear empty value. Image/video settings retain existing validation and save behavior. This layout change requires no database migration.
+Loading and media failures remain visible; retry loading does not change post metadata. No description or no hashtags produces a clear empty value. Image/video fields use explicit saves, with loading/error feedback and busy states. This layout change requires no database migration.
 
 ## Review Process
 

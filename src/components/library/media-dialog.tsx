@@ -1,19 +1,13 @@
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-} from '@/components/ui/dropdown-menu'
 import { Separator } from '@/components/ui/separator'
 import { PostMetadata } from './post-metadata'
-import { MoreHorizontal, ExternalLink } from 'lucide-react'
+import { Pencil } from 'lucide-react'
+import { LinkDialog } from './link-dialog'
+import { MediaSlider, type MediaAsset } from './media-slider'
 import { Checkbox } from '@/components/ui/checkbox'
 import { BrowserCapture } from './browser-capture'
 import { RecordPost } from './record-post'
 import { libraryRequest } from './api'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -33,19 +27,8 @@ import { Input } from '@/components/ui/input'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Spinner } from '@/components/ui/spinner'
 import type { LinkItem } from './link-dialog'
-type Asset = {
-  disabledAt: string | null
-  disabledReason: string | null
-  role: string
-  id: string
-  mimeType: string
-  position: number
-  byteSize: number
-  altText: string | null
-  workflow: string
-}
 export function MediaDialog({
-  item,
+  item: initialItem,
   onClose,
   onExpired,
   onMatch,
@@ -57,7 +40,18 @@ export function MediaDialog({
   onExpired: () => void
   onMatch: (id: string) => void
 }) {
-  const [assets, setAssets] = useState<Asset[]>([])
+  const [item, setItem] = useState(initialItem)
+  const [editing, setEditing] = useState(false)
+  const wasEditing = useRef(false)
+  useEffect(() => {
+    if (wasEditing.current && !editing) editButton.current?.focus()
+    wasEditing.current = editing
+  }, [editing])
+  const editButton = useRef<HTMLButtonElement>(null)
+  function finishEditing() {
+    setEditing(false)
+  }
+  const [assets, setAssets] = useState<MediaAsset[]>([])
   const [status, setStatus] = useState('pending')
   const [showDisabled, setShowDisabled] = useState(false)
   const [files, setFiles] = useState<File[]>([])
@@ -70,7 +64,6 @@ export function MediaDialog({
   const endpoint = `/api/media?item=${item.id}${showDisabled ? '&includeDisabled=1' : ''}`
   useEffect(() => {
     const controller = new AbortController()
-    setLoading(true)
     fetch(endpoint, { signal: controller.signal })
       .then(async (response) => {
         const data = await response.json()
@@ -81,6 +74,7 @@ export function MediaDialog({
         if (!response.ok) throw new Error(data.error || 'Unable to load media.')
         setAssets(data.assets)
         setStatus(data.status)
+        setError('')
       })
       .catch((e) => {
         if (!controller.signal.aborted) setError(e.message)
@@ -109,45 +103,16 @@ export function MediaDialog({
     >
       <DialogContent
         data-object-id={item.id}
-        className="max-w-[calc(100vw_-_2rem)] sm:max-w-3xl max-h-[90dvh] overflow-hidden p-0 flex flex-col gap-0"
+        className="max-w-[calc(100vw_-_1rem)] sm:max-w-3xl max-h-[90dvh] overflow-hidden p-0 flex flex-col gap-0"
         showCloseButton={!busy}
       >
-        <DialogHeader className="shrink-0 border-b px-6 py-5 pr-12">
-          <p className="text-xs text-muted-foreground">Author</p>
-          <div className="flex items-center justify-between gap-3">
-            <DialogTitle
-              className="min-w-0 truncate"
-              title={item.creator || 'Unknown author'}
-            >
-              {item.creator
-                ? `@${item.creator.replace(/^@/, '')}`
-                : 'Unknown author'}
-            </DialogTitle>
-            {!item.canonicalUrl.startsWith('https://local.invalid/') && (
-              <Button
-                variant="link"
-                className="shrink-0"
-                nativeButton={false}
-                role="link"
-                render={
-                  <a
-                    href={item.canonicalUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  />
-                }
-              >
-                Original post <ExternalLink data-icon="inline-end" />
-              </Button>
-            )}
-          </div>
-          <DialogDescription className="sr-only">
-            Saved post description, hashtags, media and capture tools.
+        <DialogHeader className="sr-only">
+          <DialogTitle>Post details</DialogTitle>
+          <DialogDescription>
+            Archived media, saved post metadata and capture tools.
           </DialogDescription>
         </DialogHeader>
-        <div className="min-h-0 overflow-y-auto overscroll-contain px-6 py-5 flex flex-col gap-6">
-          <PostMetadata item={item} onHashtag={onHashtag} />
-          <Separator />
+        <div className="min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:pt-10 sm:pb-6 flex flex-col gap-5">
           {error && (
             <Alert variant="destructive">
               <AlertDescription>
@@ -170,193 +135,73 @@ export function MediaDialog({
             </p>
           )}
           {loading ? (
-            <p role="status">Loading media…</p>
-          ) : (
-            <section
-              aria-label="Archived media"
-              className="flex flex-col gap-3"
+            <p
+              role="status"
+              className="py-12 text-center text-sm text-muted-foreground"
             >
-              <h3 className="font-medium">Media</h3>
-              {assets.length ? (
-                <ol className="flex flex-col gap-4">
-                  {assets.map((asset, index) => (
-                    <li
-                      key={asset.id}
-                      data-object-id={asset.id}
-                      className="flex flex-col gap-2"
-                    >
-                      {asset.disabledAt && (
-                        <p className="text-sm text-muted-foreground">
-                          Disabled ·{' '}
-                          {asset.disabledReason === 'superseded-preview'
-                            ? 'Replaced by full CDN images'
-                            : asset.disabledReason === 'owner-archived'
-                              ? 'Archived'
-                              : 'Hidden by owner'}
-                        </p>
-                      )}
-                      <div className="flex items-center justify-between gap-3">
-                        <p className="text-sm">
-                          {asset.mimeType.startsWith('video/')
-                            ? 'Video'
-                            : 'Image'}{' '}
-                          {index + 1}
-                        </p>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger
-                            render={
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon-sm"
-                                className="self-end"
-                                aria-label={`Manage capture ${index + 1}`}
-                              />
-                            }
-                          >
-                            <MoreHorizontal />
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuGroup>
-                              {(['active', 'hidden', 'archived'] as const).map(
-                                (visibility) => (
-                                  <DropdownMenuItem
-                                    key={visibility}
-                                    onClick={async () => {
-                                      try {
-                                        await libraryRequest('', {
-                                          action: 'asset-edit',
-                                          input: { id: asset.id, visibility },
-                                        })
-                                        setRevision((r) => r + 1)
-                                      } catch (e) {
-                                        setError((e as Error).message)
-                                      }
-                                    }}
-                                  >
-                                    {visibility === 'active'
-                                      ? 'Restore to gallery'
-                                      : visibility === 'hidden'
-                                        ? 'Hide capture'
-                                        : 'Archive capture'}
-                                  </DropdownMenuItem>
-                                ),
-                              )}
-                            </DropdownMenuGroup>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
-                      {asset.mimeType.startsWith('video/') ? (
-                        <video
-                          className="max-h-96 w-full rounded-lg"
-                          controls
-                          preload="none"
-                          src={`/api/media?asset=${asset.id}${asset.disabledAt ? '&includeDisabled=1' : ''}`}
-                        />
-                      ) : (
-                        <img
-                          className="max-h-96 w-full rounded-lg object-contain"
-                          loading="lazy"
-                          src={`/api/media?asset=${asset.id}${asset.disabledAt ? '&includeDisabled=1' : ''}`}
-                          alt={
-                            asset.altText ||
-                            item.altText ||
-                            `Archived image ${index + 1}`
-                          }
-                        />
-                      )}
-                      <a
-                        className="text-sm underline underline-offset-4"
-                        href={`/api/media?asset=${asset.id}${asset.disabledAt ? '&includeDisabled=1' : ''}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        Open media {index + 1}
-                      </a>
-                      <details>
-                        <summary className="cursor-pointer text-sm font-medium">
-                          Media settings
-                        </summary>
-                        <div className="mt-3 flex flex-col gap-4">
-                          <FieldGroup>
-                            <Field>
-                              <FieldLabel htmlFor={`asset-state-${asset.id}`}>
-                                Image/video status
-                              </FieldLabel>
-                              <NativeSelect
-                                id={`asset-state-${asset.id}`}
-                                value={asset.workflow}
-                                onChange={async (e) => {
-                                  try {
-                                    await libraryRequest('', {
-                                      action: 'asset-edit',
-                                      input: {
-                                        id: asset.id,
-                                        workflow: e.target.value,
-                                      },
-                                    })
-                                    setRevision((r) => r + 1)
-                                  } catch (e) {
-                                    setError((e as Error).message)
-                                  }
-                                }}
-                              >
-                                {['new', 'done', 'used'].map((x) => (
-                                  <NativeSelectOption key={x} value={x}>
-                                    {x}
-                                  </NativeSelectOption>
-                                ))}
-                              </NativeSelect>
-                            </Field>
-                            <Field>
-                              <FieldLabel htmlFor={`asset-alt-${asset.id}`}>
-                                Media alt text
-                              </FieldLabel>
-                              <Input
-                                id={`asset-alt-${asset.id}`}
-                                defaultValue={asset.altText ?? ''}
-                                maxLength={2000}
-                                onBlur={async (e) => {
-                                  if (e.target.value === (asset.altText ?? ''))
-                                    return
-                                  try {
-                                    await libraryRequest('', {
-                                      action: 'asset-edit',
-                                      input: {
-                                        id: asset.id,
-                                        altText: e.target.value,
-                                      },
-                                    })
-                                    setRevision((r) => r + 1)
-                                  } catch (e) {
-                                    setError((e as Error).message)
-                                  }
-                                }}
-                              />
-                            </Field>
-                          </FieldGroup>
-                          {asset.mimeType.startsWith('image/') && (
-                            <Button
-                              variant="outline"
-                              disabled={busy}
-                              onClick={() => onMatch(asset.id)}
-                            >
-                              Match colors in this image
-                            </Button>
-                          )}
-                        </div>
-                      </details>
-                    </li>
-                  ))}
-                </ol>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  No active captures. Enable capture management to view hidden
-                  or archived files.
-                </p>
-              )}
-            </section>
+              Loading media…
+            </p>
+          ) : (
+            <MediaSlider
+              assets={assets}
+              item={item}
+              busy={busy}
+              onBusy={setBusy}
+              onSaved={() => setRevision((r) => r + 1)}
+              onError={(e) =>
+                setError(
+                  e instanceof Error ? e.message : 'Unable to update media.',
+                )
+              }
+              onMatch={onMatch}
+            />
           )}
+          <Separator />
+          <section
+            aria-label="Post metadata"
+            className="flex flex-col gap-4 text-sm"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="font-semibold">Post details</h3>
+              {!editing && (
+                <Button
+                  ref={editButton}
+                  disabled={busy}
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setEditing(true)}
+                >
+                  <Pencil />
+                  Edit
+                </Button>
+              )}
+            </div>
+            {editing ? (
+              <LinkDialog
+                inline
+                item={item}
+                onBusy={setBusy}
+                onClose={finishEditing}
+                onExpired={onExpired}
+                onSaved={async () => {
+                  try {
+                    const result = await libraryRequest('', {
+                      action: 'items-read',
+                      input: { ids: [item.id] },
+                    })
+                    if (result.items[0]) setItem(result.items[0])
+                    finishEditing()
+                    setError('')
+                    setNotice('Changes saved.')
+                  } catch (e) {
+                    setError((e as Error).message)
+                  }
+                }}
+              />
+            ) : (
+              <PostMetadata item={item} onHashtag={onHashtag} />
+            )}
+          </section>
           <Separator />
           <details
             open={

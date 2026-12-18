@@ -6,7 +6,6 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
-  DialogFooter,
 } from '@/components/ui/dialog'
 import { FieldGroup, Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -46,10 +45,14 @@ export function LinkDialog({
   onClose,
   onSaved,
   onExpired,
+  inline = false,
+  onBusy,
 }: {
   item: LinkItem | null
+  inline?: boolean
+  onBusy?: (busy: boolean) => void
   onClose: () => void
-  onSaved: (created: boolean) => void
+  onSaved: (created: boolean) => void | Promise<void>
   onExpired: () => void
 }) {
   const [url, setUrl] = useState(item?.canonicalUrl ?? '')
@@ -78,6 +81,7 @@ export function LinkDialog({
     event.preventDefault()
     setError('')
     setBusy(true)
+    onBusy?.(true)
     try {
       const result = await libraryRequest('', {
         action: item ? 'items-bulk' : 'capture',
@@ -99,14 +103,153 @@ export function LinkDialog({
             }
           : { url, title, notes },
       })
-      onSaved(item ? true : result.created)
+      await onSaved(item ? true : result.created)
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) onExpired()
-      else setError(e instanceof Error ? e.message : 'Unable to save link.')
+      else
+        setError(
+          e instanceof SyntaxError
+            ? 'Custom metadata must be a valid JSON object.'
+            : e instanceof Error
+              ? e.message
+              : 'Unable to save link.',
+        )
     } finally {
       setBusy(false)
+      onBusy?.(false)
     }
   }
+  const form = (
+    <form onSubmit={submit} className="flex flex-col gap-5">
+      <fieldset disabled={busy} className="min-w-0">
+        <FieldGroup>
+          <Field>
+            <FieldLabel htmlFor="url">URL</FieldLabel>
+            <Input
+              id="url"
+              type="url"
+              required
+              maxLength={4096}
+              placeholder="https://example.com"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              disabled={busy || !!item}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="title">Title (optional)</FieldLabel>
+            <Input
+              id="title"
+              autoFocus={inline}
+              maxLength={500}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              disabled={busy}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="notes">Notes (optional)</FieldLabel>
+            <Textarea
+              id="notes"
+              maxLength={20000}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              disabled={busy}
+              className="max-h-64"
+            />
+          </Field>
+          {item && (
+            <>
+              <Field>
+                <FieldLabel htmlFor="edit-creator">Creator</FieldLabel>
+                <Input
+                  id="edit-creator"
+                  value={creator}
+                  onChange={(e) => setCreator(e.target.value)}
+                  maxLength={500}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="edit-caption">Caption</FieldLabel>
+                <Textarea
+                  id="edit-caption"
+                  value={caption}
+                  onChange={(e) => setCaption(e.target.value)}
+                  maxLength={20000}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="edit-hashtags">Your hashtags</FieldLabel>
+                <Input
+                  id="edit-hashtags"
+                  value={hashtags}
+                  onChange={(e) => setHashtags(e.target.value)}
+                  maxLength={8000}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="edit-alt">Alt text</FieldLabel>
+                <Textarea
+                  id="edit-alt"
+                  value={altText}
+                  onChange={(e) => setAltText(e.target.value)}
+                  maxLength={2000}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() =>
+                    setAltText(
+                      `Archived image for ${title || creator || 'saved post'}. ${caption.slice(0, 500)}`,
+                    )
+                  }
+                >
+                  Draft from caption (review before saving)
+                </Button>
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="edit-metadata">
+                  Custom metadata (JSON object)
+                </FieldLabel>
+                <Textarea
+                  id="edit-metadata"
+                  value={metadata}
+                  onChange={(e) => setMetadata(e.target.value)}
+                  maxLength={10000}
+                />
+              </Field>
+              <details>
+                <summary>Captured source metadata (original)</summary>
+                <pre className="max-h-40 overflow-auto whitespace-pre-wrap">
+                  {JSON.stringify(item.sourceMetadata ?? {}, null, 2)}
+                </pre>
+              </details>
+            </>
+          )}
+        </FieldGroup>
+      </fieldset>
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+      <div className="flex justify-end gap-2 border-t pt-4">
+        <Button
+          type="button"
+          variant="outline"
+          disabled={busy}
+          onClick={onClose}
+        >
+          Cancel
+        </Button>
+        <Button type="submit" disabled={busy}>
+          {busy && <Spinner data-icon="inline-start" />}
+          {item ? 'Save changes' : 'Save link'}
+        </Button>
+      </div>
+    </form>
+  )
+  if (inline) return <div className="metadata-editor">{form}</div>
   return (
     <Dialog
       open
@@ -126,131 +269,7 @@ export function LinkDialog({
               : 'Save a URL and your own notes. Media is not downloaded.'}
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="flex flex-col gap-6">
-          <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor="url">URL</FieldLabel>
-              <Input
-                id="url"
-                type="url"
-                required
-                maxLength={4096}
-                placeholder="https://example.com"
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-                disabled={busy || !!item}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="title">Title (optional)</FieldLabel>
-              <Input
-                id="title"
-                maxLength={500}
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                disabled={busy}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="notes">Notes (optional)</FieldLabel>
-              <Textarea
-                id="notes"
-                maxLength={20000}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                disabled={busy}
-                className="max-h-64"
-              />
-            </Field>
-            {item && (
-              <>
-                <Field>
-                  <FieldLabel htmlFor="edit-creator">Creator</FieldLabel>
-                  <Input
-                    id="edit-creator"
-                    value={creator}
-                    onChange={(e) => setCreator(e.target.value)}
-                    maxLength={500}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="edit-caption">Caption</FieldLabel>
-                  <Textarea
-                    id="edit-caption"
-                    value={caption}
-                    onChange={(e) => setCaption(e.target.value)}
-                    maxLength={20000}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="edit-hashtags">Your hashtags</FieldLabel>
-                  <Input
-                    id="edit-hashtags"
-                    value={hashtags}
-                    onChange={(e) => setHashtags(e.target.value)}
-                    maxLength={8000}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="edit-alt">Alt text</FieldLabel>
-                  <Textarea
-                    id="edit-alt"
-                    value={altText}
-                    onChange={(e) => setAltText(e.target.value)}
-                    maxLength={2000}
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() =>
-                      setAltText(
-                        `Archived image for ${title || creator || 'saved post'}. ${caption.slice(0, 500)}`,
-                      )
-                    }
-                  >
-                    Draft from caption (review before saving)
-                  </Button>
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="edit-metadata">
-                    Custom metadata (JSON object)
-                  </FieldLabel>
-                  <Textarea
-                    id="edit-metadata"
-                    value={metadata}
-                    onChange={(e) => setMetadata(e.target.value)}
-                    maxLength={10000}
-                  />
-                </Field>
-                <details>
-                  <summary>Captured source metadata (original)</summary>
-                  <pre className="max-h-40 overflow-auto whitespace-pre-wrap">
-                    {JSON.stringify(item.sourceMetadata ?? {}, null, 2)}
-                  </pre>
-                </details>
-              </>
-            )}
-          </FieldGroup>
-          {error && (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busy}
-              onClick={onClose}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" disabled={busy}>
-              {busy && <Spinner data-icon="inline-start" />}
-              {item ? 'Save changes' : 'Save link'}
-            </Button>
-          </DialogFooter>
-        </form>
+        {form}
       </DialogContent>
     </Dialog>
   )

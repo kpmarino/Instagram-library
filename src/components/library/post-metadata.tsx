@@ -1,3 +1,4 @@
+import { ExternalLink } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -18,7 +19,43 @@ export function PostMetadata({
   const title = item.title?.trim()
   const captionTitle = item.caption?.split('\n')[0].slice(0, 500).trim()
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
+      <dl className="grid min-w-0 gap-3 border-b pb-4 sm:grid-cols-2">
+        <div className="min-w-0">
+          <dt className="text-xs text-muted-foreground">Author</dt>
+          <dd className="mt-1 break-words font-medium">
+            {item.creator
+              ? `@${item.creator.replace(/^@/, '')}`
+              : 'Unknown author'}
+          </dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="text-xs text-muted-foreground">Source link</dt>
+          <dd className="mt-1">
+            {item.canonicalUrl.startsWith('https://local.invalid/') ? (
+              'Local upload'
+            ) : (
+              <a
+                href={item.canonicalUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex max-w-full items-center gap-1 text-primary underline-offset-4 hover:underline"
+              >
+                <span className="truncate">{item.canonicalUrl}</span>
+                <ExternalLink className="size-3 shrink-0" />
+              </a>
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">Status</dt>
+          <dd className="mt-1 capitalize">
+            {item.workflow || 'new'}
+            {item.favorite ? ' · Favorite' : ''}
+            {item.pinned ? ' · Pinned' : ''}
+          </dd>
+        </div>
+      </dl>
       {title && title !== captionTitle && (
         <section aria-label="Title" className="flex flex-col gap-2">
           <h3 className="font-medium">Title</h3>
@@ -36,7 +73,7 @@ export function PostMetadata({
           aria-label="Post content"
           role="region"
           tabIndex={0}
-          className="max-h-48 overflow-y-auto overscroll-contain rounded-lg border bg-muted/30 p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-h-64"
+          className="max-h-48 overflow-y-auto overscroll-contain rounded-lg bg-muted/40 p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-h-64"
         >
           <p className="whitespace-pre-wrap break-words leading-relaxed">
             {item.caption || 'No description captured.'}
@@ -51,13 +88,13 @@ export function PostMetadata({
           Hashtags
         </h3>
         {item.hashtags?.length ? (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1.5">
             {item.hashtags.map((tag) => (
               <DropdownMenu key={tag}>
                 <DropdownMenuTrigger
                   render={
                     <Button
-                      variant="outline"
+                      variant="secondary"
                       size="sm"
                       className="max-w-full"
                       title={`#${tag}`}
@@ -89,6 +126,32 @@ export function PostMetadata({
           <h3 className="font-medium">Your notes</h3>
           <p className="whitespace-pre-wrap break-words">{item.notes}</p>
         </section>
+      )}
+      {item.altText && (
+        <section aria-label="Alt text">
+          <h3 className="mb-1 font-medium">Alt text</h3>
+          <p className="break-words text-muted-foreground">{item.altText}</p>
+        </section>
+      )}
+      {!!Object.keys(item.metadataOverrides ?? {}).filter(
+        (key) => !['caption', 'creator'].includes(key),
+      ).length && (
+        <details>
+          <summary className="cursor-pointer text-sm font-medium">
+            Custom metadata
+          </summary>
+          <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-muted/40 p-3 text-xs">
+            {JSON.stringify(
+              Object.fromEntries(
+                Object.entries(item.metadataOverrides ?? {}).filter(
+                  ([key]) => !['caption', 'creator'].includes(key),
+                ),
+              ),
+              null,
+              2,
+            )}
+          </pre>
+        </details>
       )}
       <dl className="grid grid-cols-2 gap-4 text-sm">
         <div className="min-w-0">

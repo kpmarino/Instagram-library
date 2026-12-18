@@ -340,11 +340,10 @@ export function LibraryPage() {
                 Library
               </h1>
               <p className="text-sm text-muted-foreground">
-                Your personal photo library. Hover over a card for details, or
-                tap Details.
+                Your saved inspiration, all in one place.
               </p>
             </div>
-            <div className="flex flex-col gap-2 sm:flex-row">
+            <div className="flex gap-2">
               <Button
                 variant="outline"
                 size="lg"
@@ -387,7 +386,7 @@ export function LibraryPage() {
               onCaptured={() => void refreshCapturedCards()}
             />
           )}
-          <div className="grid gap-6 md:grid-cols-[12rem_1fr]">
+          <div className="grid gap-5 md:grid-cols-[11rem_1fr]">
             <aside className="flex flex-col gap-3" aria-label="Collections">
               <h2 className="font-medium">Collections</h2>
               {[
@@ -456,10 +455,10 @@ export function LibraryPage() {
               <div
                 role="region"
                 aria-label="Library filters"
-                className="flex flex-nowrap items-center gap-2 overflow-x-auto pb-1"
+                className="flex flex-wrap items-center gap-2"
               >
                 <NativeSelect
-                  className="w-40 shrink-0"
+                  className="w-40 grow sm:grow-0"
                   aria-label="Filter by hashtag"
                   value={hashtag}
                   onChange={(e) => {
@@ -481,7 +480,7 @@ export function LibraryPage() {
                   ))}
                 </NativeSelect>
                 <NativeSelect
-                  className="w-28 shrink-0"
+                  className="w-36 grow sm:grow-0"
                   aria-label="Filter item status"
                   value={filter}
                   onChange={(e) => {
@@ -491,13 +490,15 @@ export function LibraryPage() {
                 >
                   {['all', 'favorites', 'done', 'used'].map((x) => (
                     <NativeSelectOption key={x} value={x}>
-                      {x}
+                      {x === 'all'
+                        ? 'All statuses'
+                        : x.charAt(0).toUpperCase() + x.slice(1)}
                     </NativeSelectOption>
                   ))}
                 </NativeSelect>
                 <NativeSelect
                   aria-label="Filter media type"
-                  className="w-36 shrink-0"
+                  className="w-36 grow sm:grow-0"
                   value={mediaType}
                   onChange={(e) => {
                     setMediaType(e.target.value)
@@ -540,13 +541,14 @@ export function LibraryPage() {
                 </Button>
                 <Button
                   variant="ghost"
-                  className="shrink-0"
+                  className={selected.length ? 'shrink-0' : 'hidden'}
+                  disabled={!selected.length}
                   onClick={() => setSelected([])}
                 >
                   Clear selection
                 </Button>
                 <span
-                  className="min-w-16 shrink-0 text-xs text-muted-foreground"
+                  className="shrink-0 text-xs text-muted-foreground"
                   aria-live="polite"
                 >
                   {selected.length ? `${selected.length} selected` : ''}
@@ -559,7 +561,7 @@ export function LibraryPage() {
                         size="icon"
                         disabled={!selected.length}
                         aria-label={`Selected item actions (${selected.length})`}
-                        className="shrink-0"
+                        className={selected.length ? 'shrink-0' : 'hidden'}
                       />
                     }
                   >
@@ -610,11 +612,11 @@ export function LibraryPage() {
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-sm text-muted-foreground">
                   {total} items
                 </span>
-                <div className="flex flex-nowrap items-center gap-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <NativeSelect
                     aria-label="Sort library items"
                     value={sort}
