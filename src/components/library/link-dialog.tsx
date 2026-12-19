@@ -13,6 +13,10 @@ import { Textarea } from '@/components/ui/textarea'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Spinner } from '@/components/ui/spinner'
 import { libraryRequest, ApiError } from './api'
+import type { MediaSlide } from './gallery-media-slider'
+import type { RelatedLink } from '@/domain/items/related-links'
+import { RelatedLinksEditor, type RelatedLinkRow } from './related-links-editor'
+
 export type LinkItem = {
   contentType?: string | null
   mediaClassification?: string | null
@@ -20,10 +24,12 @@ export type LinkItem = {
   title: string | null
   notes: string | null
   canonicalUrl: string
+  relatedLinks?: RelatedLink[]
   creator?: string | null
   caption?: string | null
   archiveStatus?: string
   previewAssetId?: string | null
+  mediaSlides?: MediaSlide[]
   collections?: { id: string; name: string }[]
   hashtags?: string[]
   assetCount?: number
@@ -58,6 +64,10 @@ export function LinkDialog({
   const [url, setUrl] = useState(item?.canonicalUrl ?? '')
   const [title, setTitle] = useState(item?.title ?? '')
   const [notes, setNotes] = useState(item?.notes ?? '')
+  const [relatedLinkRows, setRelatedLinkRows] = useState<RelatedLinkRow[]>(() =>
+    (item?.relatedLinks ?? []).map((link, key) => ({ ...link, key })),
+  )
+  const [linksEdited, setLinksEdited] = useState(false)
   const [creator, setCreator] = useState(item?.creator ?? '')
   const [caption, setCaption] = useState(item?.caption ?? '')
   const [hashtags, setHashtags] = useState(
@@ -92,6 +102,13 @@ export function LinkDialog({
               patch: {
                 title,
                 notes,
+                relatedLinks: linksEdited
+                  ? relatedLinkRows.map(({ url, label, showInQuickView }) => ({
+                      url,
+                      label,
+                      showInQuickView,
+                    }))
+                  : undefined,
                 creator,
                 caption,
                 hashtags,
@@ -160,6 +177,14 @@ export function LinkDialog({
           </Field>
           {item && (
             <>
+              <RelatedLinksEditor
+                rows={relatedLinkRows}
+                disabled={busy}
+                onChange={(rows) => {
+                  setRelatedLinkRows(rows)
+                  setLinksEdited(true)
+                }}
+              />
               <Field>
                 <FieldLabel htmlFor="edit-creator">Creator</FieldLabel>
                 <Input
@@ -262,7 +287,7 @@ export function LinkDialog({
         showCloseButton={!busy}
       >
         <DialogHeader>
-          <DialogTitle>{item ? 'Edit link' : 'Add link'}</DialogTitle>
+          <DialogTitle>{item ? 'Edit post' : 'Add link'}</DialogTitle>
           <DialogDescription>
             {item
               ? 'Edit annotations, hashtags and source display fields. Captured source originals are preserved.'

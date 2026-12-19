@@ -18,8 +18,19 @@ export function PostMetadata({
 }) {
   const title = item.title?.trim()
   const captionTitle = item.caption?.split('\n')[0].slice(0, 500).trim()
+  const quickViewLink = item.relatedLinks?.find((link) => link.showInQuickView)
   return (
     <div className="flex flex-col gap-4">
+      {quickViewLink && (
+        <a
+          className="self-start break-words underline underline-offset-4"
+          href={quickViewLink.url}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {quickViewLink.label || new URL(quickViewLink.url).hostname}
+        </a>
+      )}
       <dl className="grid min-w-0 gap-3 border-b pb-4 sm:grid-cols-2">
         <div className="min-w-0">
           <dt className="text-xs text-muted-foreground">Author</dt>

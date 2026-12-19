@@ -7,6 +7,7 @@ import { FeatureControls } from './feature-controls'
 import { useEffect, useState, useRef } from 'react'
 import { Link, useSearch } from '@tanstack/react-router'
 import { AccountNavigation } from './account-navigation'
+import { BuildBranch } from './build-branch'
 import { ColorPanel } from './color-panel'
 import { Login } from './login'
 import {
@@ -124,9 +125,12 @@ export function SettingsPage() {
   return (
     <main className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-8 sm:px-10">
       <header className="flex flex-nowrap items-center justify-between gap-3">
-        <Link to="/" className="text-xl font-semibold tracking-tight">
-          Personal Library
-        </Link>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          <Link to="/" className="text-xl font-semibold tracking-tight">
+            Personal Library
+          </Link>
+          <BuildBranch />
+        </div>
         <AccountNavigation
           onSignOut={async () => {
             await libraryRequest('', { action: 'logout' })

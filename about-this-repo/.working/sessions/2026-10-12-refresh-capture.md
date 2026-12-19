@@ -2,7 +2,7 @@
 
 ## Request and Delivery
 
-Kevin requested capture refresh for one or more objects and infinite scrolling as the default. The card overflow menu, post details and selection actions now expose refresh. Selected refresh snapshots up to 250 unique eligible Instagram posts, including complete posts, into the existing queue. Sorted selection hashing deduplicates repeated pending requests. Existing files and owner metadata are retained; checksum deduplication, saved pauses and restriction stops remain enforced. No schema migration is required.
+Keily requested capture refresh for one or more objects and infinite scrolling as the default. The card overflow menu, post details and selection actions now expose refresh. Selected refresh snapshots up to 250 unique eligible Instagram posts, including complete posts, into the existing queue. Sorted selection hashing deduplicates repeated pending requests. Existing files and owner metadata are retained; checksum deduplication, saved pauses and restriction stops remain enforced. No schema migration is required.
 
 Infinite scrolling is the initial library browse mode. Numbered pages remain selectable.
 

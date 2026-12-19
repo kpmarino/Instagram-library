@@ -1,13 +1,13 @@
 # ADR-005: Owner Sessions and shadcn/ui
 
 **Project:** Instagram Library
-**Owner:** Kevin
+**Owner:** Keily
 **Status:** In Review
 **Last Updated:** 2026-10-09
 
 ## Context
 
-Kevin requested continued implementation and shadcn/ui as the default component style guide. The private single-owner library needs browser authentication before browse/edit controls. No external identity provider has been selected.
+Keily requested continued implementation and shadcn/ui as the default component style guide. The private single-owner library needs browser authentication before browse/edit controls. No external identity provider has been selected.
 
 ## Decision
 

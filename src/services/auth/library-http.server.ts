@@ -259,6 +259,9 @@ export async function handleLibrary(
           z
             .enum(['all', 'video', 'non-video', 'unknown'])
             .parse(url.searchParams.get('mediaType') ?? 'all'),
+          z
+            .enum(['all', 'incomplete', 'missing-video'])
+            .parse(url.searchParams.get('archiveFilter') ?? 'all'),
         ),
       )
     }

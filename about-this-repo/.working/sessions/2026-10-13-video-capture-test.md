@@ -2,7 +2,7 @@
 
 ## Target and Authorization
 
-Kevin requested a live video-capture test for object `7ad7a3fc-d306-44cf-81bc-e11e7faff278`, nailmommy.ivy’s reel `DPo0g0lEeDM`, titled Cyber gothic nail inspo. The preview database initially contains one active JPEG preview and no video asset for this item. The request authorizes this single-post test, not queue resumption or private API extraction.
+Keily requested a live video-capture test for object `7ad7a3fc-d306-44cf-81bc-e11e7faff278`, nailmommy.ivy’s reel `DPo0g0lEeDM`, titled Cyber gothic nail inspo. The preview database initially contains one active JPEG preview and no video asset for this item. The request authorizes this single-post test, not queue resumption or private API extraction.
 
 ## Observed Steps
 
@@ -10,7 +10,7 @@ Opened the existing saved item in the signed-in local library and expanded Captu
 
 Opened the exact public Instagram reel in a temporary IAB tab. Its Video player group initially contains no video element. Dismissed the voluntary sign-up overlay and clicked the normal player once; a sign-up prompt reappeared. No account access workaround, private state or hidden network response was used. This public session does not provide confirmed playable video.
 
-Requested Kevin select only the intended Instagram browser tab in the source picker, or cancel if only screen/window sources are offered. The recording implementation deliberately rejects non-browser display surfaces. No OS permission grant or successful tab selection has been verified.
+Requested Keily select only the intended Instagram browser tab in the source picker, or cancel if only screen/window sources are offered. The recording implementation deliberately rejects non-browser display surfaces. No OS permission grant or successful tab selection has been verified.
 
 ## Result and Follow-Up
 

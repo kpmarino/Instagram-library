@@ -2,7 +2,7 @@
 
 ## Request and Design Review
 
-Kevin requested admin diagnostics showing what was attempted before capture errors. The existing operation audit mixes unrelated events and exposes only a stop message; it does not explain candidate selection. Following design-critique, design-system and frontend-app-builder, the chosen scoped extension uses a named Administration section, local-only Refresh log, compact attempt summaries and intentional disclosures for ordered steps. Existing Button/Badge components and semantic Tailwind tokens apply. No new theme or generated concept is needed for this small extension within the existing system.
+Keily requested admin diagnostics showing what was attempted before capture errors. The existing operation audit mixes unrelated events and exposes only a stop message; it does not explain candidate selection. Following design-critique, design-system and frontend-app-builder, the chosen scoped extension uses a named Administration section, local-only Refresh log, compact attempt summaries and intentional disclosures for ordered steps. Existing Button/Badge components and semantic Tailwind tokens apply. No new theme or generated concept is needed for this small extension within the existing system.
 
 ## Implementation
 

@@ -10,6 +10,7 @@ import {
 import { createHash } from 'node:crypto'
 import { mediaStore } from '../media/storage.server'
 import { mediaType } from '../../domain/media/files'
+import { relatedLinksInput } from '../../domain/items/related-links'
 import {
   ne,
   and,
@@ -713,6 +714,7 @@ export async function workspaceMutation(
             caption: z.string().max(20000).optional(),
             altText: z.string().max(2000).optional(),
             hashtags: z.string().max(8000).optional(),
+            relatedLinks: relatedLinksInput.optional(),
             tagMode: z.enum(['add', 'replace', 'remove']).default('add'),
             metadataMode: z.enum(['merge', 'replace']).default('merge'),
             metadata: z

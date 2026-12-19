@@ -1,7 +1,7 @@
 # Color Workspace Design
 
 **Project:** Instagram Library
-**Owner:** Kevin
+**Owner:** Keily
 **Status:** Implemented in part; pending human review
 **Last Updated:** 2026-10-11
 

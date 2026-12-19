@@ -2,7 +2,7 @@
 
 ## Request and Implementation
 
-Kevin requested clearing the visible log when a capture starts while retaining previous results in an activity log, and a bounded post-content block with independent scrolling inside Details.
+Keily requested clearing the visible log when a capture starts while retaining previous results in an activity log, and a bounded post-content block with independent scrolling inside Details.
 
 The current log shows queued/running jobs, or only the latest finished result when idle. Successful capture start/refresh emits an event that immediately clears older finished rows and reloads current state. A collapsed Capture activity log independently queries the latest 100 completed/cancelled jobs with queued time and progress. All older records remain in PostgreSQL; no migration or deletion is needed.
 

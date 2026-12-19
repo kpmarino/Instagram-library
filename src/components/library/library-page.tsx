@@ -11,6 +11,7 @@ import {
   DropdownMenuLabel,
 } from '@/components/ui/dropdown-menu'
 import { AccountNavigation } from './account-navigation'
+import { BuildBranch } from './build-branch'
 import { ColorPanel } from './color-panel'
 import { BulkEditDialog } from './bulk-edit-dialog'
 import { pageNumbers } from '@/domain/items/pagination'
@@ -51,6 +52,7 @@ export function LibraryPage() {
   const [page, setPage] = useState(0)
   const [filter, setFilter] = useState('all')
   const [mediaType, setMediaType] = useState('all')
+  const [archiveFilter, setArchiveFilter] = useState('all')
   const [captureProgress, setCaptureProgress] = useState('')
   const visibleItems = useRef<LinkItem[]>([])
   visibleItems.current = items
@@ -139,9 +141,20 @@ export function LibraryPage() {
   const [collection, setCollection] = useState('all')
   const [hashtag, setHashtag] = useState('')
   const [hashtagMode, setHashtagMode] = useState<'exact' | 'similar'>('exact')
+  const libraryQuery = `q=${encodeURIComponent(query)}&collection=${collection}&hashtagMode=${hashtagMode}&hashtag=${encodeURIComponent(hashtag)}&filter=${filter}&mediaType=${mediaType}&archiveFilter=${archiveFilter}&sort=${sort}`
+  const currentLibraryQuery = useRef(libraryQuery)
+  currentLibraryQuery.current = libraryQuery
   useEffect(() => {
     setSelected([])
-  }, [query, collection, hashtag, hashtagMode, filter, mediaType])
+  }, [
+    query,
+    collection,
+    hashtag,
+    hashtagMode,
+    filter,
+    mediaType,
+    archiveFilter,
+  ])
   const [hashtags, setHashtags] = useState<{ tag: string; count: number }[]>([])
   const [totals, setTotals] = useState({ all: 0, unfiled: 0 })
   const [collectionDialog, setCollectionDialog] = useState<
@@ -150,25 +163,53 @@ export function LibraryPage() {
   const [fullRefreshIds, setFullRefreshIds] = useState<string[] | null>(null)
   const [pacingEnabled, setPacingEnabled] = useState(true)
   const [refreshBusy, setRefreshBusy] = useState(false)
-  async function refreshCapture(ids: string[]) {
+  async function refreshCapture(ids: string[], videoOnly = false) {
     setRefreshBusy(true)
     setError('')
+    setNotice('')
+    let queued = 0
+    let alreadyQueued = 0
+    let excluded = 0
     try {
-      const result = await libraryRequest('', {
-        action: 'queue-capture',
-        input: { ids, refresh: true, pacingEnabled },
-      })
+      for (let offset = 0; offset < ids.length; offset += 250) {
+        const result = await libraryRequest('', {
+          action: 'queue-capture',
+          input: {
+            ids: ids.slice(offset, offset + 250),
+            refresh: !videoOnly,
+            videoOnly,
+            pacingEnabled,
+          },
+        })
+        if (result.duplicate) alreadyQueued += result.total
+        else queued += result.total
+        excluded += result.excluded
+      }
       setNotice(
-        result.duplicate
-          ? 'Refresh is already queued for these posts.'
-          : `Static capture refresh queued for ${result.total} post${result.total === 1 ? '' : 's'}. ${result.excluded ? `${result.excluded} selected items were not eligible Instagram posts. ` : ''}${pacingEnabled ? 'Saved queue pauses apply.' : 'Deliberate pacing is off for this download.'}`,
+        [
+          queued
+            ? `${videoOnly ? 'Video download' : 'Capture refresh'} queued for ${queued} post(s).`
+            : '',
+          alreadyQueued ? `${alreadyQueued} post(s) already queued.` : '',
+          excluded
+            ? `${excluded} selected post(s) were no longer eligible.`
+            : '',
+        ]
+          .filter(Boolean)
+          .join(' '),
       )
-      setPacingEnabled(true)
-      window.dispatchEvent(new Event('library-capture-queued'))
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) expire()
-      else setError((e as Error).message)
+      else {
+        if (queued + alreadyQueued)
+          setNotice(`${queued + alreadyQueued} post(s) are in the queue.`)
+        setError((e as Error).message)
+      }
     } finally {
+      if (queued + alreadyQueued) {
+        setPacingEnabled(true)
+        window.dispatchEvent(new Event('library-capture-queued'))
+      }
       setRefreshBusy(false)
     }
   }
@@ -221,7 +262,7 @@ export function LibraryPage() {
     const timer = setTimeout(
       () => {
         libraryRequest(
-          `?q=${encodeURIComponent(query)}&page=${page}&collection=${collection}&hashtagMode=${hashtagMode}&hashtag=${encodeURIComponent(hashtag)}&filter=${filter}&mediaType=${mediaType}&sort=${sort}`,
+          `?${libraryQuery}&page=${page}`,
           undefined,
           controller.signal,
         )
@@ -263,19 +304,7 @@ export function LibraryPage() {
       clearTimeout(timer)
       controller.abort()
     }
-  }, [
-    signedOut,
-    query,
-    page,
-    revision,
-    collection,
-    hashtag,
-    hashtagMode,
-    browseMode,
-    sort,
-    filter,
-    mediaType,
-  ])
+  }, [signedOut, page, revision, browseMode, libraryQuery, query])
   useEffect(() => {
     if (
       browseMode !== 'infinite' ||
@@ -299,11 +328,14 @@ export function LibraryPage() {
     return () => observer.disconnect()
   }, [browseMode, hasMore, loading, authenticated, error, page])
   return (
-    <main className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-8 sm:px-10 sm:py-10">
+    <main className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-8 sm:px-10 sm:py-10 2xl:max-w-[120rem]">
       <header className="flex flex-nowrap items-center justify-between gap-3">
-        <p className="text-xl font-semibold tracking-tight sm:text-2xl">
-          Personal Library
-        </p>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          <p className="text-xl font-semibold tracking-tight sm:text-2xl">
+            Personal Library
+          </p>
+          <BuildBranch />
+        </div>
         {authenticated === null && (
           <Skeleton aria-label="Loading account" className="h-8 w-28" />
         )}
@@ -548,6 +580,25 @@ export function LibraryPage() {
                     Unknown type
                   </NativeSelectOption>
                 </NativeSelect>
+                <NativeSelect
+                  aria-label="Filter archive status"
+                  className="w-40 shrink-0"
+                  value={archiveFilter}
+                  onChange={(event) => {
+                    setArchiveFilter(event.target.value)
+                    setPage(0)
+                  }}
+                >
+                  <NativeSelectOption value="all">
+                    All archives
+                  </NativeSelectOption>
+                  <NativeSelectOption value="incomplete">
+                    Incomplete posts
+                  </NativeSelectOption>
+                  <NativeSelectOption value="missing-video">
+                    Missing video
+                  </NativeSelectOption>
+                </NativeSelect>
                 <Button
                   variant="outline"
                   className="shrink-0"
@@ -563,11 +614,13 @@ export function LibraryPage() {
                   onClick={async () => {
                     try {
                       const x = await libraryRequest(
-                        `?q=${encodeURIComponent(query)}&collection=${collection}&hashtagMode=${hashtagMode}&hashtag=${encodeURIComponent(hashtag)}&filter=${filter}&mediaType=${mediaType}&sort=${sort}&select=all`,
+                        `?${libraryQuery}&select=all`,
                       )
-                      setSelected(x.selectionIds)
+                      if (currentLibraryQuery.current === libraryQuery)
+                        setSelected(x.selectionIds)
                     } catch (e) {
-                      setError((e as Error).message)
+                      if (currentLibraryQuery.current === libraryQuery)
+                        setError((e as Error).message)
                     }
                   }}
                 >
@@ -615,6 +668,7 @@ export function LibraryPage() {
                         Color match selected
                       </DropdownMenuItem>
                       <DropdownMenuItem
+                        disabled={refreshBusy}
                         onClick={() => void refreshCapture(selected)}
                       >
                         Refresh capture selected
@@ -650,6 +704,23 @@ export function LibraryPage() {
                 <span className="text-sm text-muted-foreground">
                   {authenticated === null ? 'Loading items…' : `${total} items`}
                 </span>
+                {archiveFilter !== 'all' && (
+                  <Button
+                    size="sm"
+                    className="whitespace-normal"
+                    disabled={loading || refreshBusy || !selected.length}
+                    onClick={() =>
+                      void refreshCapture(
+                        selected,
+                        archiveFilter === 'missing-video',
+                      )
+                    }
+                  >
+                    {archiveFilter === 'missing-video'
+                      ? 'Queue video download'
+                      : 'Queue redownload'}
+                  </Button>
+                )}
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <NativeSelect
                     aria-label="Sort library items"
@@ -709,12 +780,18 @@ export function LibraryPage() {
                 <Empty>
                   <EmptyHeader>
                     <EmptyTitle>
-                      {query || collection !== 'all' || hashtag
+                      {query ||
+                      collection !== 'all' ||
+                      hashtag ||
+                      archiveFilter !== 'all'
                         ? 'No matching items'
                         : 'No saved links yet'}
                     </EmptyTitle>
                     <EmptyDescription>
-                      {query || collection !== 'all' || hashtag
+                      {query ||
+                      collection !== 'all' ||
+                      hashtag ||
+                      archiveFilter !== 'all'
                         ? 'Try another filter, or add links to this collection.'
                         : 'Add a link to start your library.'}
                     </EmptyDescription>
@@ -722,7 +799,7 @@ export function LibraryPage() {
                 </Empty>
               ) : (
                 <div
-                  className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
+                  className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 min-[112rem]:grid-cols-5"
                   aria-label="Photo library"
                 >
                   {items.map((item, index) => (

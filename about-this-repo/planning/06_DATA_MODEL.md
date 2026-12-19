@@ -1,7 +1,7 @@
 # Data Model
 
 **Project:** Instagram Library
-**Owner:** Kevin
+**Owner:** Keily
 **Status:** Draft
 **Last Updated:** 2026-10-09
 

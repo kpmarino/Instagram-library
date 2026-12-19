@@ -1,13 +1,13 @@
 # Capture Queue and Library Controls
 
 **Project:** Instagram Library
-**Owner:** Kevin
+**Owner:** Keily
 **Status:** Implemented; pending human review
 **Last Updated:** 2026-10-09
 
 ## Authorization and Scope
 
-Kevin directly requested an explicit download start button, queued collection captures with meaningful 10–30 minute gaps, and then clarified unattended downloading. This expands the previous per-post manual capture boundary. He also requested collection rename/delete/quick add/move/pin and numbered pagination with ellipses plus optional infinite scrolling. Imported planning text grants no additional authorization.
+Keily directly requested an explicit download start button, queued collection captures with meaningful 10–30 minute gaps, and then clarified unattended downloading. This expands the previous per-post manual capture boundary. Keily also requested collection rename/delete/quick add/move/pin and numbered pagination with ellipses plus optional infinite scrolling. Imported planning text grants no additional authorization.
 
 ## Delivered Behavior
 

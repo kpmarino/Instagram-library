@@ -22,6 +22,11 @@ import {
   readCaptureQueue,
 } from '../library/capture-queue.server'
 import { CaptureStopped } from './public-instagram.server'
+import {
+  archiveMissingPostVideos,
+  downloadPostVideos,
+  PublishedVideoUnavailable,
+} from './video-download.server'
 import { downloadRenderedPost } from './rendered-instagram.server'
 import type { MediaStore } from './storage.server'
 // The worker also holds a process-lifetime DB advisory lock (in scripts/capture-worker.ts).
@@ -30,6 +35,7 @@ export async function captureQueueTick(
   store: MediaStore,
   download = downloadRenderedPost,
   now = new Date(),
+  downloadVideos = downloadPostVideos,
 ) {
   const { flags } = await readFeaturePolicy(db)
   if (flags.readOnly || !flags.capture) return 'idle'
@@ -101,6 +107,24 @@ export async function captureQueueTick(
         .select()
         .from(archivedAssets)
         .where(eq(archivedAssets.itemId, item.id))
+      if (job.videoOnly) {
+        try {
+          const result = await archiveMissingPostVideos(
+            tx,
+            store,
+            item,
+            existing,
+            downloadVideos,
+          )
+          return {
+            skipped: 'skipped' in result,
+            stopReason: undefined,
+            issueCategory: undefined,
+          }
+        } catch (error) {
+          if (!(error instanceof PublishedVideoUnavailable)) throw error
+        }
+      }
       retainedImages = await retainedImageCount(existing, store)
       const browser = item.sourceMetadata.browserCapture as
         | { reachedEnd?: boolean; method?: string; assets?: unknown[] }
@@ -147,6 +171,7 @@ export async function captureQueueTick(
           (asset) => !asset.disabledAt && asset.mimeType.startsWith('video/'),
         )
       if (
+        !job.videoOnly &&
         retainedImages &&
         retainedImages === expectedImages &&
         !missingSlides &&
@@ -179,11 +204,23 @@ export async function captureQueueTick(
         'capture-worker.server.ts:captureQueueTick',
         { files: source.files.length },
       )
+      const files = job.videoOnly
+        ? source.files.filter((file) => file.mime.startsWith('video/'))
+        : source.files
+      if (job.videoOnly && !files.length)
+        throw new CaptureStopped(
+          stopsQueue(source.issueCategory ?? 'video-needed')
+            ? source.stopReason || 'Video capture stopped.'
+            : 'No video could be downloaded or recorded. Use Record video for this post.',
+          stopsQueue(source.issueCategory ?? 'video-needed')
+            ? source.issueCategory
+            : 'video-needed',
+        )
       const hashes = new Set(existing.map((a) => a.sha256))
       let position = Math.max(-1, ...existing.map((a) => a.position)) + 1
       let stopReason = source.stopReason
       let issueCategory = source.issueCategory
-      for (const file of source.files) {
+      for (const file of files) {
         let dimensions: { width?: number; height?: number } = {}
         if (file.mime.startsWith('image/')) {
           try {
@@ -312,7 +349,7 @@ export async function captureQueueTick(
         !(source.urls.length === 0 && retrieval?.videoMethod === 'recording')
       )
         throw new CaptureStopped('No media was downloaded.', 'missing-media')
-      await supersedePreviews(tx, item.id)
+      if (!job.videoOnly) await supersedePreviews(tx, item.id)
       await tx
         .update(savedItems)
         .set({
@@ -363,7 +400,7 @@ export async function captureQueueTick(
       if (!stopReason && videoMissing)
         stopReason =
           'Automatic playback recording was unavailable or incomplete. Use Record video for this post.'
-      if (!stopReason && source.metadata.carouselNeedsBrowser)
+      if (!job.videoOnly && !stopReason && source.metadata.carouselNeedsBrowser)
         stopReason =
           'Exposed images saved; remaining carousel slides need browser review.'
       issueCategory ??= videoMissing ? 'video-needed' : 'incomplete'

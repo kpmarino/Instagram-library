@@ -32,14 +32,12 @@ Recordings are re-encoded playback with explicit provenance; controls and audio 
 
 ## Test Public Preview Capture
 
-The worktree preview on port 3001 now accepts live capture. In a saved post, choose **Refresh capture (static images)** to queue only that item. The main library queue shows pause/cooldown/progress state; its worker must be running:
+The worktree preview on port 3001 now accepts live capture. In a saved post, choose **Refresh capture (static images)** to queue only that item. The library queue shows pause, cooldown and progress. The dev server starts the worker:
 
 ```bash
 npm run db:migrate
 npm run browser:package
 npm run dev -- --port 3001
-# In another terminal, from the same worktree and .env:
-npm run capture:worker
 ```
 
 One job at a time, post pacing and collection cooldown remain enforced. The worker now renders the selected post in an isolated Chrome context before reading its image links. Chrome must be installed. The worker navigates the post carousel automatically; use the helper for manual review if navigation remains incomplete. `PREVIEW_ONLY` is no longer a capture-disabling setting. The primary worktree/database are separate from the preview database.

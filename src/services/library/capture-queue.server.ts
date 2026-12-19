@@ -1,6 +1,7 @@
 import { reconcileCaptureIssues } from './capture-resolution.server'
 import { requireFeature } from '../settings/features.server'
 import { captureIssue } from '../../domain/media/capture-issue'
+import { missingInstagramVideo } from './missing-videos.server'
 import { libraryItemOrder } from './items.server'
 import { itemSortInput } from '../../domain/items/sorting'
 import { delaySeconds } from '../../domain/settings/pacing'
@@ -34,12 +35,16 @@ export const queueInput = z
     ids: z.array(z.uuid()).min(1).max(250).optional(),
     sort: itemSortInput.default('saved-desc'),
     refresh: z.boolean().default(false),
+    videoOnly: z.boolean().default(false),
     pacingEnabled: z.boolean().default(true),
     cooldownMinutes: capturePauseInput.optional(),
   })
   .strict()
   .refine((x) => !!x.scope !== !!x.ids, {
     message: 'Choose a scope or selected posts.',
+  })
+  .refine((x) => !x.videoOnly || !!x.ids, {
+    message: 'Select posts to download missing videos.',
   })
 export async function readCaptureQueue(db: Db) {
   const [settings] = await db.select().from(appSettings)
@@ -203,6 +208,7 @@ export async function mutateCaptureQueue(
         ids: issues.map((i) => i.itemId),
         refresh: true,
         pacingEnabled: job.pacingEnabled,
+        videoOnly: job.videoOnly,
         cooldownMinutes: job.cooldownMinutes,
       },
       now,
@@ -310,8 +316,10 @@ export async function mutateCaptureQueue(
       const scope =
         input.scope ??
         (ids!.length === 1
-          ? `item:${ids![0]}`
-          : `selection:${createHash('sha256')
+          ? `${input.videoOnly ? 'video-item' : 'item'}:${ids![0]}`
+          : `${input.videoOnly ? 'video-selection' : 'selection'}:${createHash(
+              'sha256',
+            )
               .update([...ids!].sort().join(','))
               .digest('hex')}`)
       const [settings] = await tx.select().from(appSettings)
@@ -382,9 +390,11 @@ export async function mutateCaptureQueue(
         .from(savedItems)
         .where(
           and(
-            input.refresh
-              ? undefined
-              : ne(savedItems.archiveStatus, 'archived'),
+            input.videoOnly
+              ? missingInstagramVideo()
+              : input.refresh
+                ? undefined
+                : ne(savedItems.archiveStatus, 'archived'),
             sql`${savedItems.deletedAt} IS NULL`,
             eq(savedItems.source, 'instagram'),
             ids
@@ -402,9 +412,11 @@ export async function mutateCaptureQueue(
         .limit(251)
       if (!items.length)
         throw new LibraryInputError(
-          input.refresh
-            ? 'No eligible Instagram posts to refresh.'
-            : 'No posts need capture in this collection.',
+          input.videoOnly
+            ? 'None of the selected posts still need a video.'
+            : input.refresh
+              ? 'No eligible Instagram posts to refresh.'
+              : 'No posts need capture in this collection.',
         )
       if (items.length > 250)
         throw new LibraryInputError(
@@ -415,7 +427,9 @@ export async function mutateCaptureQueue(
         items.sort((a, b) => positions.get(a.id)! - positions.get(b.id)!)
       }
       const excluded = ids ? ids.length - items.length : 0
-      if (excluded)
+      if (input.videoOnly)
+        name = `Download missing videos for ${items.length} posts`
+      else if (excluded)
         name = `Refresh ${items.length} posts (${ids!.length} selected)`
       const [job] = await tx
         .insert(captureJobs)
@@ -425,6 +439,7 @@ export async function mutateCaptureQueue(
           name,
           cooldownMinutes,
           forceRefresh: input.refresh,
+          videoOnly: input.videoOnly,
           pacingEnabled: input.pacingEnabled,
         })
         .returning()

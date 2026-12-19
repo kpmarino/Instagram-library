@@ -2,7 +2,7 @@
 
 ## Requested Behavior and Delivery
 
-Kevin requested a 30-second default between objects, custom fixed or random-range settings, independent swatch pacing and a pacing-disable option when starting a download with the default on.
+Keily requested a 30-second default between objects, custom fixed or random-range settings, independent swatch pacing and a pacing-disable option when starting a download with the default on.
 
 Settings → Media capture now supports fixed/random object spacing and independent fixed/random/off swatch website spacing. Defaults are fixed 30 seconds for objects and fixed two seconds for catalog requests. Durations accept whole seconds from 1 to 3,600; random minimum cannot exceed maximum. Object delays are sampled once after completion into a durable nextPostAt, rather than resampled while polling. Existing eligible timestamps remain unchanged.
 

@@ -12,6 +12,7 @@ import {
   check,
 } from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm'
+import type { RelatedLink } from '../../domain/items/related-links'
 const createdAt = () =>
   timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 export const savedItems = pgTable(
@@ -37,6 +38,10 @@ export const savedItems = pgTable(
       .default({}),
     title: text('title'),
     notes: text('notes'),
+    relatedLinks: jsonb('related_links')
+      .$type<RelatedLink[]>()
+      .notNull()
+      .default([]),
     contentType: text('content_type'),
     creator: text('creator'),
     caption: text('caption'),
@@ -185,6 +190,7 @@ export const captureJobs = pgTable(
     status: text('status').notNull().default('queued'),
     pacingEnabled: boolean('pacing_enabled').notNull().default(true),
     forceRefresh: boolean('force_refresh').notNull().default(false),
+    videoOnly: boolean('video_only').notNull().default(false),
     cooldownMinutes: integer('cooldown_minutes').notNull().default(20),
     createdAt: createdAt(),
     startedAt: timestamp('started_at', { withTimezone: true }),

@@ -1,5 +1,4 @@
 import {
-  ImageIcon,
   Video,
   Heart,
   Pin,
@@ -36,6 +35,8 @@ import {
   HoverCardTrigger,
   HoverCardContent,
 } from '@/components/ui/hover-card'
+import { useState } from 'react'
+import { MediaSlider, mediaUrl, videoFirst } from './gallery-media-slider'
 import type { LinkItem } from './link-dialog'
 function itemName(item: LinkItem) {
   const url = new URL(item.canonicalUrl)
@@ -145,6 +146,21 @@ export function PhotoCard({
   onPatch?: (patch: Record<string, unknown>) => void
 }) {
   const name = itemName(item)
+  const [activeId, setActiveId] = useState<string | null>(null)
+  const slides = videoFirst(
+    item.mediaSlides ??
+      (item.previewAssetId
+        ? [
+            {
+              id: item.previewAssetId,
+              mimeType: 'image/unknown',
+              altText: item.altText ?? null,
+            },
+          ]
+        : []),
+  )
+  const version = item.updatedAt || item.savedAt
+  const poster = slides.find((slide) => slide.id === item.previewAssetId)
   return (
     <article
       data-object-id={item.id}
@@ -157,7 +173,7 @@ export function PhotoCard({
       >
         <CardContent>
           <div className="relative">
-            <label className="absolute left-2 top-2 flex size-8 items-center justify-center rounded-md bg-background/90 shadow-sm">
+            <label className="absolute left-2 top-2 z-10 flex size-8 items-center justify-center rounded-md bg-background/90 shadow-sm">
               <Checkbox
                 checked={!!selected}
                 onCheckedChange={onSelect}
@@ -179,40 +195,37 @@ export function PhotoCard({
                 <Video className="size-4" aria-hidden="true" />
               </button>
             )}
+            <MediaSlider
+              slides={slides}
+              activeId={activeId}
+              onSlideChange={setActiveId}
+              label={`Media for ${name}`}
+              fallbackAlt={item.altText}
+              emptyLabel="Link only"
+              variant="gallery"
+              eager={eager}
+              version={version}
+              poster={poster && mediaUrl(poster, version)}
+              onOpen={onDetails}
+            />
             <HoverCard>
               <HoverCardTrigger
                 delay={350}
                 closeDelay={150}
                 render={
-                  <button
-                    type="button"
-                    className="flex aspect-square w-full items-center justify-center overflow-hidden rounded-lg bg-muted focus-visible:outline-2 focus-visible:outline-ring"
-                    onClick={onDetails}
+                  <Button
+                    variant="outline"
+                    size="icon-sm"
+                    className="absolute right-12 top-2 z-10 bg-background/95 shadow-sm"
                     aria-label={`Details for ${name}`}
+                    onClick={onDetails}
                   />
                 }
               >
-                {item.previewAssetId ? (
-                  <img
-                    src={`/api/media?asset=${item.previewAssetId}&v=${encodeURIComponent(item.updatedAt || item.savedAt)}`}
-                    alt={item.altText || `Archived preview of ${name}`}
-                    loading={eager ? 'eager' : 'lazy'}
-                    fetchPriority={eager ? 'high' : 'auto'}
-                    className="h-full w-full object-contain"
-                  />
-                ) : (
-                  <span className="flex flex-col items-center gap-3 text-muted-foreground">
-                    <ImageIcon className="size-10" />
-                    <span>
-                      {item.assetCount
-                        ? `${item.assetCount} archived files`
-                        : 'Link only'}
-                    </span>
-                  </span>
-                )}
+                <Eye />
               </HoverCardTrigger>
               <HoverCardContent
-                className="max-h-96 w-80 overflow-y-auto"
+                className="w-80 max-w-[calc(100vw-1rem)]"
                 side="right"
               >
                 <ItemDetails item={item} />

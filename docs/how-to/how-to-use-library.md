@@ -2,10 +2,9 @@
 
 ## Start and Sign In
 
-From the UI implementation worktree:
+From the repository checkout:
 
 ```bash
-cd /Users/KevinM/Projects/instagram-library/.worktrees/capture-queue
 npm ci
 npm run local:setup
 npm run auth:setup
@@ -20,7 +19,7 @@ If Colima is stopped, start your native runtime first; see [Local Development Ru
 
 ## Browse Your Library
 
-The home page is your Library. Choose Library in the header to return to the newest saved links and clear any search or pagination. Open a saved URL to view the original source in a separate tab. Choose Details beside a saved link to view attached files or add images/videos you already have.
+The home page is your Library. Choose Library in the header to return to the newest saved links and clear any search or pagination. Open a saved URL to view the original source in a separate tab. Choose **Details** beside a saved link to view attached files or add images and videos you already have. If a library URL no longer resolves, choose **Back to the library** on the missing-page screen.
 
 ## Capture and Annotate
 
@@ -54,9 +53,9 @@ AI extraction takes place in your own external tool. The app does not access tha
 
 ## Attach and View Media
 
-Run `npm run media:setup` and `npm run media:up` in the media implementation worktree, then restart the dev server. Choose Details beside a saved post, select its images/videos, and adjust the upload order with Up/Down. Choose Attach media. New files append to that same post; duplicate bytes are kept once.
+Run `npm run media:setup` and `npm run media:up` from the repository checkout, then restart the dev server. Choose Details beside a saved post, expand **Capture & uploads**, select its images and videos, and adjust the upload order with Up/Down. Choose Attach media. New files append to that same post; duplicate bytes are kept once.
 
-Enter the total number of files only if you checked the entire original post. Without this confirmation the archive remains partial. Images display in order and videos have playback controls. Back to library closes the viewer. This flow makes no Instagram requests; it requires files you supply. See [Media Reference](../reference/reference-media-capture.md) for supported formats and limits.
+Enter the total number of files only if you checked the entire original post. Without this confirmation the archive remains partial. The media slider displays videos first, then images in capture order. Videos have playback controls. Close the viewer with the close button or Escape. This flow makes no Instagram requests; it requires files you supply. See [Media Reference](../reference/reference-media-capture.md) for supported formats and limits.
 
 ## View the Tested Instagram Capture
 
@@ -72,13 +71,21 @@ During Bulk add, select an existing collection or enter a New collection name an
 
 Use Filter by hashtag to match hashtags from captured captions. It combines with the selected collection and search. A link with no captured caption will not have source hashtags yet. Hashtags do not assign a collection automatically.
 
-Hover over a photo card for its creator, caption, hashtags, collection, notes, archive status and saved date. Keyboard focus also opens the box. Choose Details or tap the image to view the same information with its archived images/videos. Cards without an archived image show a placeholder. These local collections are independent of Instagram Saved collections; organizing this library does not change Instagram saves.
+Browse each post’s media directly in its gallery card or choose **Details** for a larger viewer. Use the arrows, the left and right arrow keys when focused on the slider, or a horizontal swipe. The gallery expands to four cards per row at 1536 CSS pixels and five at 1792 CSS pixels. The viewer shows the caption, hashtags and notes alongside the media at wider viewport sizes and below it on smaller screens. Choose **Edit** to change post metadata or **Capture & uploads** to manage the selected file. These local collections are independent of Instagram Saved collections.
+
+In **Edit post**, use **Add link** under **Related links** for websites, stores, or social profiles. Enter a web URL and an optional label. Select **Show in Quick View** on one link to display it next to **Original post** in the Details viewer. Clear the selection or remove the selected link to hide it. Choose **Save changes** to apply your edits.
+
+## Retry incomplete captures
+
+Open a collection such as **Food** and choose **Incomplete posts** in the archive filter. Check individual cards or choose **Select all** to select every matching post in the collection, then choose **Queue redownload**.
+
+Choose **Missing video** to find posts with video evidence and no active archived video. Select the posts and choose **Queue video download**. The capture worker tries to save published video files and reports items that need attention in the Capture Queue. See [Video File Downloads](../reference/reference-video-downloads.md) for requirements and limits.
 
 ## Collection Menu and Unattended Downloads
 
 Choose the three dots beside a collection to rename, pin, quick add links, move its items or delete the group. Delete group only keeps posts and media in the library. Move items places all members in the chosen collection or Unfiled and leaves the source group empty. Quick add opens Bulk add with that collection selected.
 
-Run `npm run capture:worker` in another terminal with the same `.env` as the app. Keep it running and the computer awake. Select a collection (or All items/Unfiled), choose the collection pause (default 20 minutes), then Start capture. Import alone saves links without downloading. Each queued group is a snapshot; queue another run for links added afterward.
+`npm run dev` starts the worker with the app. Keep the app running and the computer awake. You can also start the worker separately with `npm run capture:worker` from the same worktree. Select a collection (or All items/Unfiled), choose the collection pause (default 20 minutes), then Start capture. Import alone saves links without downloading. Each queued group is a snapshot; queue another run for links added afterward.
 
 The worker captures one public post at a time, waits at least one minute between posts and 10–30 minutes after a collection finishes. Pause stops new work; an in-progress capture may finish. Cancel removes that queued job. If access or storage fails, review the displayed stop reason before choosing Resume. There is no automatic source retry.
 

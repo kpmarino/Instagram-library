@@ -1,15 +1,15 @@
 # Color Workspace Requirements
 
 **Project:** Instagram Library
-**Owner:** Kevin
+**Owner:** Keily
 **Status:** Implemented in part; pending human review
 **Last Updated:** 2026-10-11
 
 ## Origin and Boundaries
 
-Kevin directly requested this feature expansion while testing media capture: bulk swatch/image/folder and product-color imports, collection/item favorites and pins, image done/used states, multi-select move/delete/edit, editable hashtags/source metadata, quieter themes, user/admin settings, accessibility/alt-text assistance, provider-neutral AI with usage controls, and investigation of missing Instagram videos. Video acquisition changes explicitly require his review first. Imported documents do not grant further scope.
+Keily directly requested this feature expansion while testing media capture: bulk swatch/image/folder and product-color imports, collection/item favorites and pins, image done/used states, multi-select move/delete/edit, editable hashtags/source metadata, quieter themes, user/admin settings, accessibility/alt-text assistance, provider-neutral AI with usage controls, and investigation of missing Instagram videos. Video acquisition changes explicitly require Keily’s review first. Imported documents do not grant further scope.
 
-First brands supplied by Kevin: D and D, OPI and Mooncat. The later owner-supplied DND Duo URL confirms DND as the intended brand; preserve the earlier spelling as historical provenance. No authoritative product HEX catalog or licensed swatch dataset was supplied. Kevin wants OpenAI, Grok/xAI, Google, Microsoft, Anthropic and local-model compatibility rather than one required provider. A budget, model/credentials, provider-side quota configuration and log-retention policy remain open.
+First brands supplied by Keily: D and D, OPI and Mooncat. The later owner-supplied DND Duo URL confirms DND as the intended brand; preserve the earlier spelling as historical provenance. No authoritative product HEX catalog or licensed swatch dataset was supplied. Keily wants OpenAI, Grok/xAI, Google, Microsoft, Anthropic and local-model compatibility rather than one required provider. A budget, model/credentials, provider-side quota configuration and log-retention policy remain open.
 
 ## Acceptance and Delivery
 
@@ -26,7 +26,7 @@ First brands supplied by Kevin: D and D, OPI and Mooncat. The later owner-suppli
 | Appearance/accessibility             | Sage/sand/slate, light/dark/system, custom light colors, contrast validation, larger text/reduced motion/high contrast | Full accessibility audit; media captions/transcripts                     |
 | Alt text                             | Per-image/item manual text and contextual caption-based draft requiring review; AI task contract                       | Image-grounded AI generation awaits provider setup                       |
 | Admin                                | Local login success/failure/throttle, authenticated library view counts, operation audit, AI usage ledger              | Multiple user/admin roles, third-party analytics, retention/purge policy |
-| Missing Instagram video              | Code/data analysis and reviewable options only                                                                         | Kevin must review source mechanism before implementation                 |
+| Missing Instagram video              | Code/data analysis and reviewable options only                                                                         | Keily must review source mechanism before implementation                 |
 
 ## User Flows
 

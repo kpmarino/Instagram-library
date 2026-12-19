@@ -6,15 +6,15 @@ PostgreSQL plus pgvector using Drizzle/node-postgres. SQL and snapshots live und
 
 ## Tables
 
-| Table              | Key Data                                                                                                                    | Constraints                                                            |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `saved_items`      | Original/canonical URL, source/ID, title, notes, creator/caption/type, source JSONB, save/create timestamps, archive status | UUID primary key; unique canonical URL; valid archive status           |
-| `archived_assets`  | Item ID, bucket/key, original URL, role, MIME, bytes, SHA-256, position/date                                                | Item FK; unique bucket/key; nonnegative bytes; lowercase 64-digit hash |
-| `tags`             | UUID and name                                                                                                               | Unique name                                                            |
-| `collections`      | UUID, name, description/date                                                                                                | Unique name                                                            |
-| `item_tags`        | Item and tag IDs                                                                                                            | Composite primary key; cascading FKs                                   |
-| `item_collections` | Item and collection IDs                                                                                                     | Composite primary key; cascading FKs                                   |
-| `item_metadata`    | Item, key, JSONB value, provenance/date                                                                                     | Item FK; valid provenance                                              |
+| Table              | Key Data                                                                                                                                   | Constraints                                                            |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| `saved_items`      | Original/canonical URL, source/ID, title, notes, related links, creator/caption/type, source JSONB, save/create timestamps, archive status | UUID primary key; unique canonical URL; valid archive status           |
+| `archived_assets`  | Item ID, bucket/key, original URL, role, MIME, bytes, SHA-256, position/date                                                               | Item FK; unique bucket/key; nonnegative bytes; lowercase 64-digit hash |
+| `tags`             | UUID and name                                                                                                                              | Unique name                                                            |
+| `collections`      | UUID, name, description/date                                                                                                               | Unique name                                                            |
+| `item_tags`        | Item and tag IDs                                                                                                                           | Composite primary key; cascading FKs                                   |
+| `item_collections` | Item and collection IDs                                                                                                                    | Composite primary key; cascading FKs                                   |
+| `item_metadata`    | Item, key, JSONB value, provenance/date                                                                                                    | Item FK; valid provenance                                              |
 
 Archive statuses: pending, fetching, archived, partial, unavailable, failed. Provenance: user, imported, instagram, ai. Foreign keys cascade item-owned records. Object deletion is not implemented by a database cascade.
 
@@ -53,6 +53,10 @@ The migration backfills superseded image previews only when the item already has
 Migration 0016 expands `capture_cooldown_valid` from 10–30 to 10–1,440 whole minutes. The saved default resides in `app_settings.preferences.capturePauseMinutes` (20 when absent). New jobs snapshot that value; existing job values and eligible timestamps are retained.
 
 ## Library Update Times and Sorting
+
+Migration 0026 adds `capture_jobs.video_only` for queued published-video downloads. Existing jobs keep their ordinary capture behavior.
+
+Migration 0025 adds `saved_items.related_links` as an ordered JSONB array. Existing posts start with an empty list. Owner edits can set a URL, an optional label, and a Quick View selection for each entry. The library API validates HTTP and HTTPS URLs and allows one Quick View selection per post.
 
 Migration 0017 adds `saved_items.updated_at`. Existing records use their saved date as an initial baseline because historical edit times were not recorded. PostgreSQL triggers advance the timestamp on changed item rows, archived-asset changes and collection-membership changes; saved dates are preserved. New records default to insertion time. Capture and owner edits therefore participate in updated-date sorting. No-op row updates do not advance the timestamp.
 

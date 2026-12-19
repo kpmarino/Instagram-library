@@ -8,6 +8,7 @@ import type { getDb } from '../src/db/client.server'
 import { captureQueueTick } from '../src/services/media/capture-worker.server'
 import { mutateCaptureQueue } from '../src/services/library/capture-queue.server'
 import { renderedPostSnapshot } from '../src/services/media/rendered-instagram.server'
+import { PublishedVideoUnavailable } from '../src/services/media/video-download.server'
 import { determineRetrieval } from '../src/domain/media/retrieval'
 import { captureCompleteness } from '../src/domain/media/capture-completeness'
 const pg = new PGlite({ extensions: { vector } }),
@@ -75,4 +76,60 @@ it('persists video-only retrieval and recording recovery without inventing an im
     'video-recording-needed',
   ])
   expect(store.put).not.toHaveBeenCalled()
+})
+
+it('falls back from an unavailable published file to video-only playback recording', async () => {
+  const url = 'https://www.instagram.com/reel/PLAYBACK/'
+  const [item] = await db
+    .insert(schema.savedItems)
+    .values({ source: 'instagram', originalUrl: url, canonicalUrl: url })
+    .returning()
+  const later = new Date(Date.now() + 86400000)
+  await mutateCaptureQueue(
+    database,
+    'queue-capture',
+    { ids: [item.id], videoOnly: true },
+    later,
+  )
+  const post = renderedPostSnapshot(
+    `<meta property="og:url" content="${url}"><main><video></video></main>`,
+    url,
+    undefined,
+    true,
+  )
+  const store = { bucket: 'test', put: vi.fn(), get: vi.fn(), remove: vi.fn() }
+  const download = vi.fn(async () => {
+    throw new PublishedVideoUnavailable()
+  })
+  const video = Buffer.from('recorded fixture')
+  expect(
+    await captureQueueTick(
+      database,
+      store,
+      async () => ({
+        ...post,
+        stopReason: undefined,
+        files: [
+          {
+            mime: 'image/jpeg',
+            bytes: Buffer.from('cover fixture'),
+            originalUrl: url,
+          },
+          {
+            mime: 'video/webm',
+            bytes: video,
+            originalUrl: url,
+            role: 'recorded-playback',
+          },
+        ],
+      }),
+      later,
+      download,
+    ),
+  ).toBe('captured')
+  expect(download).toHaveBeenCalledOnce()
+  expect(store.put).toHaveBeenCalledOnce()
+  expect(await db.select().from(schema.archivedAssets)).toEqual([
+    expect.objectContaining({ itemId: item.id, role: 'recorded-playback' }),
+  ])
 })
