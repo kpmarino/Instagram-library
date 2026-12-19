@@ -2,7 +2,7 @@
 
 ## Observed Cause
 
-Kevin selected 106 items but saw 27 refresh. Live job records confirmed 27 queued, 27 captured and zero skipped. The preview library contained 79 Instagram post URLs incorrectly classified as web and 27 correctly classified as Instagram. Ingestion recognized bare post paths but not username-prefixed paths; queue eligibility filtered those web-labelled records out.
+Keily selected 106 items but saw 27 refresh. Live job records confirmed 27 queued, 27 captured and zero skipped. The preview library contained 79 Instagram post URLs incorrectly classified as web and 27 correctly classified as Instagram. Ingestion recognized bare post paths but not username-prefixed paths; queue eligibility filtered those web-labelled records out.
 
 ## Correction
 

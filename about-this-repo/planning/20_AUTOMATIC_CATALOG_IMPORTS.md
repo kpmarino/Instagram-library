@@ -1,13 +1,13 @@
 # Automatic Color Catalog Import and Image Choices
 
 **Project:** Instagram Library
-**Owner:** Kevin
+**Owner:** Keily
 **Status:** Implemented; pending human review
 **Last Updated:** 2026-10-11
 
 ## Direct Request and Scope Expansion
 
-Kevin corrected the earlier manual importer: default to every collection and use the first product image as the swatch. Manual selection is too time-consuming. He also requested customization when listings/detail pages contain multiple images.
+Keily corrected the earlier manual importer: default to every collection and use the first product image as the swatch. Manual selection is too time-consuming. Keily also requested customization when listings/detail pages contain multiple images.
 
 This explicitly expands public product-catalog imports to automatic collection discovery and pagination. It supersedes the owner-driven page/batch-only boundary in the previous UI refinement. Instagram acquisition remains unchanged and its video review gate still applies.
 

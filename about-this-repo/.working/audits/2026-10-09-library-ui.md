@@ -2,7 +2,7 @@
 
 ## Scope and Review
 
-Continued local build following Kevin's explicit shadcn/ui default request. Separate worktree: `.worktrees/library-ui`; branch: `codex/library-ui`, based on `codex/local-testing` while PR #2 is open. Sandboxing remains enabled. Source: AI implementation; pending human review. No public deployment.
+Continued local build following Keily's explicit shadcn/ui default request. Separate worktree: `.worktrees/library-ui`; branch: `codex/library-ui`, based on `codex/local-testing` while PR #2 is open. Sandboxing remains enabled. Source: AI implementation; pending human review. No public deployment.
 
 ## Validation
 

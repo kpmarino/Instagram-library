@@ -1,13 +1,13 @@
 # Instagram Acquisition Options
 
 **Project:** Instagram Library
-**Owner:** Kevin
+**Owner:** Keily
 **Status:** Draft
 **Last Updated:** 2026-10-09
 
 ## Request and Current Delivery
 
-Kevin requested media capture, another check for a feed of Instagram collections, and consideration of timing to avoid account restrictions. The storage/viewing phase attaches supplied files to one saved post, including mixed images/videos. Following the later direct unattended-download request, a public-page preview connector and durable queue are implemented; see [Queue and Library Controls](15_CAPTURE_QUEUE_AND_LIBRARY_CONTROLS.md). Full carousel/private access and official Saved-feed sync remain unresolved.
+Keily requested media capture, another check for a feed of Instagram collections, and consideration of timing to avoid account restrictions. The storage/viewing phase attaches supplied files to one saved post, including mixed images/videos. Following the later direct unattended-download request, a public-page preview connector and durable queue are implemented; see [Queue and Library Controls](15_CAPTURE_QUEUE_AND_LIBRARY_CONTROLS.md). Full carousel/private access and official Saved-feed sync remain unresolved.
 
 Randomized delays are not proof of permission or protection from enforcement. Do not add timing, spoofing, proxy rotation or simulated human behavior to conceal collection. A supported API must follow its actual permissions and limits; a warning or restriction must halt work.
 
@@ -44,4 +44,4 @@ This is AI research and implementation guidance pending human review. It records
 
 ## Authorized Single-Post Browser Test
 
-Kevin clarified that the goal is browsing captured collections locally and then opening Instagram to manually remove saves. He authorized normal Instagram browser access and asked to test at least one saved link. One public saved post was opened in the in-app browser; its visible image, creator and caption were imported to that existing item. A sign-in prompt was observed; source browsing stopped and completeness remains visible-only/partial. No cookies were extracted, no private APIs were called and no Save/Unsave control was used. A repeatable browser handoff and full carousel/video traversal remain unfinished. The original requirement to stop at restrictions remains in force.
+Keily clarified that the goal is browsing captured collections locally and then opening Instagram to manually remove saves. Keily authorized normal Instagram browser access and asked to test at least one saved link. One public saved post was opened in the in-app browser; its visible image, creator and caption were imported to that existing item. A sign-in prompt was observed; source browsing stopped and completeness remains visible-only/partial. No cookies were extracted, no private APIs were called and no Save/Unsave control was used. A repeatable browser handoff and full carousel/video traversal remain unfinished. The original requirement to stop at restrictions remains in force.

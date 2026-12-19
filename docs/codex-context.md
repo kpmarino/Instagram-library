@@ -6,7 +6,7 @@ Instagram Library: personal saved-content archive built with TanStack Start, Rea
 
 ## Documentation Hub
 
-Local source: `/Users/KevinM/Projects/documentation-hub`, package `@asg-architects/documentation-hub` 0.1.4. Use its CLI as a one-off scaffold runner; it is not a runtime dependency.
+Local source: `~/Projects/documentation-hub`, package `@asg-architects/documentation-hub` 0.1.4. Use its CLI as a one-off scaffold runner; it is not a runtime dependency.
 
 ## Entry Points
 

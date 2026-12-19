@@ -1,13 +1,13 @@
 # Automatic Catalog Import Verification
 
 **Project:** Instagram Library
-**Owner:** Kevin
+**Owner:** Keily
 **Status:** Pending human review
 **Last Updated:** 2026-10-11
 
 ## Authorized Scope
 
-Kevin directly requested automatic all-collections import with first images as swatches, plus optional image/detail-gallery customization. Work continues in the separate `codex/color-workspace` worktree with sandboxing enabled and local commits. Instagram acquisition, credentials and the primary port 3000 database/runtime remain unchanged.
+Keily directly requested automatic all-collections import with first images as swatches, plus optional image/detail-gallery customization. Work continues in the separate `codex/color-workspace` worktree with sandboxing enabled and local commits. Instagram acquisition, credentials and the primary port 3000 database/runtime remain unchanged.
 
 ## Implementation and Evidence
 

@@ -1,13 +1,13 @@
 # Instagram Video Acquisition Review
 
 **Project:** Instagram Library
-**Owner:** Kevin
-**Status:** Proposal only; awaiting Kevin's review
+**Owner:** Keily
+**Status:** Proposal only; awaiting Keily's review
 **Last Updated:** 2026-10-11
 
 ## Request and Evidence
 
-Kevin reported that posts containing video are archived without video and explicitly requested analysis/options without implementation. The primary local archive had 29 image assets and zero video assets when inspected during his running capture test. This is a point-in-time count, not a completed test result.
+Keily reported that posts containing video are archived without video and explicitly requested analysis/options without implementation. The primary local archive had 29 image assets and zero video assets when inspected during Keily’s capture test. This is a point-in-time count, not a completed test result.
 
 The existing connector reads only public Open Graph og:video, og:video:secure_url and og:image values, validates their post/host identity and downloads exposed files sequentially. It does not enumerate carousel children, execute Instagram's player, inspect private JSON endpoints or assemble streaming segments. A public page with only og:image therefore produces a cover/preview image and partial status even when Instagram's interactive post includes video. This code limitation is confirmed; which delivery mechanism is used by a specific missing video has not been inspected or bypassed.
 
@@ -34,4 +34,4 @@ Meta's [official Instagram API material](https://www.postman.com/meta/instagram/
 
 ## Decision Needed Before Implementation
 
-Kevin should choose whether to start with a manual/creator-enabled video import flow, provide managed-account API details for further verification, or review a narrowly scoped browser handoff. No option above has been implemented as a new Instagram video acquisition mechanism. Full-post completeness must remain unconfirmed until the actual images/videos are checked.
+Keily should choose whether to start with a manual/creator-enabled video import flow, provide managed-account API details for further verification, or review a narrowly scoped browser handoff. No option above has been implemented as a new Instagram video acquisition mechanism. Full-post completeness must remain unconfirmed until the actual images/videos are checked.

@@ -2,7 +2,7 @@
 
 ## Request and Change
 
-Kevin observed that some Instagram video posts inject their static image only after playback finishes. The user-operated carousel helper now detects a visible video even without an image or labelled player, waits for a supported CDN cover before advancing, and retains the cover classification when the player disappears.
+Keily observed that some Instagram video posts inject their static image only after playback finishes. The user-operated carousel helper now detects a visible video even without an image or labelled player, waits for a supported CDN cover before advancing, and retains the cover classification when the player disappears.
 
 The wait is bounded to 48 rendered-DOM checks spaced 2.5 seconds apart (about two minutes). Already exposed images are used immediately. Stop, post changes, detected slide changes and restrictions abort capture. A timeout reports an incomplete traversal; forced refresh refuses attachment. There is no automatic playback, stream extraction, source retry, cropping or new database migration.
 

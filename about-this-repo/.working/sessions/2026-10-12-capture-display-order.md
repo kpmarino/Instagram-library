@@ -2,7 +2,7 @@
 
 ## Request
 
-Kevin requested capture in collection order at selection time, after the ongoing run finishes, and visible updates that show it is working.
+Keily requested capture in collection order at selection time, after the ongoing run finishes, and visible updates that show it is working.
 
 ## Implementation
 
@@ -20,6 +20,6 @@ At initial delivery, the live 106-item job remained active. Changes were prepare
 
 On October 12, 2026, at approximately 1:48 PM America/New_York, the follow-up verified that job `5480bb41-0435-4f47-a105-f16a7a791b4a` completed: all 106 items had captured status, none skipped, and no other job was active. The queue was unpaused with no stop reason.
 
-Verified both Vite processes belonged to this worktree, restarted only the port-3001 preview with the tested code, and stopped the temporary port-3002 preview. The capture worker was not restarted and no new captures were started. A separate browser tab confirmed the library, Kevin’s account, 106 items, and the collapsed summary showing 106/106 processed · completed. Browser warnings/errors were empty. The user’s existing tabs and selection were not modified. Screenshot: `/private/tmp/instagram-capture-order-activated.png`.
+Verified both Vite processes belonged to this worktree, restarted only the port-3001 preview with the tested code, and stopped the temporary port-3002 preview. The capture worker was not restarted and no new captures were started. A separate browser tab confirmed the library, Keily’s account, 106 items, and the collapsed summary showing 106/106 processed · completed. Browser warnings/errors were empty. The user’s existing tabs and selection were not modified. Screenshot: `/private/tmp/instagram-capture-order-activated.png`.
 
 Documentation and formatting checks passed after recording activation. The completion heartbeat is paused after delivery; implementation remains pending human review.

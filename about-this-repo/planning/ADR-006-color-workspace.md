@@ -1,13 +1,13 @@
 # ADR-006: Local Color Workspace and Governed AI Boundary
 
 **Project:** Instagram Library
-**Owner:** Kevin
+**Owner:** Keily
 **Status:** In Review
 **Last Updated:** 2026-10-11
 
 ## Context
 
-Kevin requested product-color import, image-region matching, library workflow controls and a provider-agnostic AI service. No provider credentials, model, prices or budget are configured. Instagram video acquisition requires a separate review.
+Keily requested product-color import, image-region matching, library workflow controls and a provider-agnostic AI service. No provider credentials, model, prices or budget are configured. Instagram video acquisition requires a separate review.
 
 ## Decision
 

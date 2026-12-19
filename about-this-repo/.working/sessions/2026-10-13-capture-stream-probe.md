@@ -2,13 +2,13 @@
 
 ## Target and Scope
 
-Kevin explicitly requested testing video.captureStream for saved object `7ad7a3fc-d306-44cf-81bc-e11e7faff278`, reel `DPo0g0lEeDM`, retaining tab recording as another method and observing traffic for possible detection. This is a one-post diagnostic, not permission for hidden API extraction, anti-detection workarounds or changing account/browser security settings.
+Keily explicitly requested testing video.captureStream for saved object `7ad7a3fc-d306-44cf-81bc-e11e7faff278`, reel `DPo0g0lEeDM`, retaining tab recording as another method and observing traffic for possible detection. This is a one-post diagnostic, not permission for hidden API extraction, anti-detection workarounds or changing account/browser security settings.
 
 ## Browser Results
 
 The currently loaded in-app browser video is 1080×1920, duration 22.266666 seconds, readyState 4 and blob-backed. Its captureStream property is undefined, so element-stream recording cannot execute in that browser build.
 
-Opened a new Chrome Beta tab for the same reel using Kevin’s existing signed-in browser session. No credentials were read or entered. DevTools initially showed Unable to play media and pre-existing ERR_BLOCKED_BY_CLIENT errors from browser-side blocking. No extensions or protections were disabled. After normal playback interaction, the visible target video had readyState 4, duration 22.266666 seconds and a 360×640 blob-backed rendition.
+Opened a new Chrome Beta tab for the same reel using Keily’s existing signed-in browser session. No credentials were read or entered. DevTools initially showed Unable to play media and pre-existing ERR_BLOCKED_BY_CLIENT errors from browser-side blocking. No extensions or protections were disabled. After normal playback interaction, the visible target video had readyState 4, duration 22.266666 seconds and a 360×640 blob-backed rendition.
 
 One explicitly authorized console probe invoked captureStream, returned live unmuted audio and video tracks, then stopped those captured tracks. A second bounded probe observed resource timing, played a five-second baseline, then recorded playback from the element for 22.8784 seconds using MediaRecorder (VP9/Opus WebM). It produced a 5720751-byte Blob and a temporary Download captureStream test recording link in that Chrome page. Captured tracks and the timing observer were stopped after the probe. It recorded the media stream rather than tab pixels; surrounding page/UI was not the recording source.
 
@@ -18,7 +18,7 @@ File export, independent playback validation and archive attachment remain outst
 
 Resource Timing observation collected host/path and initiator type only, omitting query strings, credentials, request/response headers and payloads. The five-second normal baseline contained zero observed resource entries. The 22.8784-second capture phase contained one `graph.instagram.com/logging_client_events` XMLHttpRequest entry. These windows differ in length; that comparison cannot establish causation.
 
-An equal-duration normal-playback baseline was proposed. Chrome was actively changed by the user, and native controls interrupted the next action twice. Asked Kevin to leave the test tab/DevTools untouched for approximately 30 seconds or stop here. The matching baseline is pending. No further probe was started after that interruption.
+An equal-duration normal-playback baseline was proposed. Chrome was actively changed by the user, and native controls interrupted the next action twice. Asked Keily to leave the test tab/DevTools untouched for approximately 30 seconds or stop here. The matching baseline is pending. No further probe was started after that interruption.
 
 ## Interpretation and Limits
 

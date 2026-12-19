@@ -2,7 +2,7 @@
 
 ## Brief and Reference
 
-Kevin requested an organized modal: author at top, Original post to the author’s right, one bounded description, explicitly labelled clickable hashtags, and capture/upload status in its own section. This scoped refactor uses the frontend-app-builder exception for a small UI fix within the established shadcn system; no raster concept or new visual theme is required. The user’s hierarchy is the implementation brief, not a claim of human approval of the resulting UI.
+Keily requested an organized modal: author at top, Original post to the author’s right, one bounded description, explicitly labelled clickable hashtags, and capture/upload status in its own section. This scoped refactor uses the frontend-app-builder exception for a small UI fix within the established shadcn system; no raster concept or new visual theme is required. The user’s hierarchy is the implementation brief, not a claim of human approval of the resulting UI.
 
 ## Design Critique
 

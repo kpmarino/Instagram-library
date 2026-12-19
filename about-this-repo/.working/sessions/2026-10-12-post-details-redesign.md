@@ -2,7 +2,7 @@
 
 ## Delivery
 
-Applied design-critique, design-system and frontend-app-builder to Kevin’s explicit modal brief. The existing-system UI-fix exception avoided an unnecessary raster concept; the written audit and user-specified hierarchy formed the reference. The modal now starts with labelled author and adjacent Original post, shows the source description once, labels interactive hashtags, keeps saved/collection metadata together, and presents media ahead of settings. Capture status, completeness and upload tools sit in a collapsed Capture & uploads section.
+Applied design-critique, design-system and frontend-app-builder to Keily’s explicit modal brief. The existing-system UI-fix exception avoided an unnecessary raster concept; the written audit and user-specified hierarchy formed the reference. The modal now starts with labelled author and adjacent Original post, shows the source description once, labels interactive hashtags, keeps saved/collection metadata together, and presents media ahead of settings. Capture status, completeness and upload tools sit in a collapsed Capture & uploads section.
 
 The description has a bounded independent scroller. Header/footer stay outside the modal-body scroller. Per-media controls retain existing workflow, alt text, visibility and color-matching behavior. Distinct custom titles remain visible; automatically derived caption titles are suppressed visually. Owner data and source captions are unchanged.
 

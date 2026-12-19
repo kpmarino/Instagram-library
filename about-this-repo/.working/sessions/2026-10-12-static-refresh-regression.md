@@ -2,7 +2,7 @@
 
 ## Regression and Correction
 
-Kevin identified that ordinary Refresh capture no longer initiated static image capture after it was redirected into the browser helper. Restored Refresh capture for individual/selected posts and post-details static refresh to the direct capture queue. Browser-assisted full carousel capture is a separately labelled optional action. Video recording remains separate.
+Keily identified that ordinary Refresh capture no longer initiated static image capture after it was redirected into the browser helper. Restored Refresh capture for individual/selected posts and post-details static refresh to the direct capture queue. Browser-assisted full carousel capture is a separately labelled optional action. Video recording remains separate.
 
 Migration 0018 persists forced refresh on jobs. Refresh includes complete posts and rewrites existing downloaded bytes under the same object key without requiring extension installation. Pending duplicate jobs are upgraded to forced mode; cooldowns, source restriction stops, asset metadata and explicit owner visibility are preserved. Public HTML may expose incomplete carousel media; no guarantee of all slides or publisher originals is made.
 

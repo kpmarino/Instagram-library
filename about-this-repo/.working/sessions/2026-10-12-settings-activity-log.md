@@ -2,7 +2,7 @@
 
 ## Request and Delivery
 
-Kevin requested that the activity log live under Settings. Added Settings → Activity log at `/settings?section=activity`, with a table of recent capture names, results, processed counts and queued times. Refresh activity reloads retained records. The queue panel now links to this page and displays only current progress; no history is deleted and no migration is required.
+Keily requested that the activity log live under Settings. Added Settings → Activity log at `/settings?section=activity`, with a table of recent capture names, results, processed counts and queued times. Refresh activity reloads retained records. The queue panel now links to this page and displays only current progress; no history is deleted and no migration is required.
 
 ## Verification
 

@@ -2,7 +2,7 @@
 
 ## Observed Failure
 
-The paused preview job `2c7c28f5-504d-4ecf-8151-e6034c5bf348` identifies saved item `f7f5fbde-9fa1-47fa-9252-88370913217e`, post `DR2ed67D0Ae` by titzonwheelz. Kevin reported that refresh stopped although the image was visible in page HTML.
+The paused preview job `2c7c28f5-504d-4ecf-8151-e6034c5bf348` identifies saved item `f7f5fbde-9fa1-47fa-9252-88370913217e`, post `DR2ed67D0Ae` by titzonwheelz. Keily reported that refresh stopped although the image was visible in page HTML.
 
 One diagnostic request with the existing connector headers returned HTTP 200, 889456 HTML characters, zero img elements and zero article elements. Its og:image and twitter:image point at an explicitly cropped variant: `c288.0.864.864a_dst-jpg_e35_s640x640_tt6`. No alternative uncropped file for that image was found in the initial response. The response is retained only as a private temporary diagnostic file, not committed.
 

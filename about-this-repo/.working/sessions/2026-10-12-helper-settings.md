@@ -2,7 +2,7 @@
 
 ## Delivered
 
-Kevin requested a Settings download with an explanation and usage instructions. Settings → Media capture now includes an Instagram browser helper section: purpose, ZIP download, Chrome/Edge installation, per-post pairing/capture/review, video-cover waiting, separate recording and updates. Existing per-item download remains available. No capture starts from Settings.
+Keily requested a Settings download with an explanation and usage instructions. Settings → Media capture now includes an Instagram browser helper section: purpose, ZIP download, Chrome/Edge installation, per-post pairing/capture/review, video-cover waiting, separate recording and updates. Existing per-item download remains available. No capture starts from Settings.
 
 ## Verification
 
