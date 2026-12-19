@@ -14,7 +14,7 @@
 | Command                           | Effect                                            |
 | --------------------------------- | ------------------------------------------------- |
 | `npm ci`                          | Install locked dependencies                       |
-| `npm run dev`                     | Loopback Vite server, port 3000                   |
+| `npm run dev`                     | Loopback Vite server and capture worker           |
 | `npm run build`                   | Build client and SSR artifacts                    |
 | `npm test`                        | Unit/HTTP/embedded PostgreSQL integration tests   |
 | `npm run typecheck`               | TypeScript validation                             |
@@ -42,7 +42,7 @@ The stable Compose project name keeps the database volume consistent across work
 
 ## Unattended Capture Worker
 
-Run `npm run capture:worker` from the same configured worktree as the app, after migrations and PostgreSQL/S3 startup. Keep the process running and computer awake. Duplicate workers exit; idle polling reads only local PostgreSQL. Queue state/cooldowns persist after restart. Restriction or storage failure pauses all work; inspect the stop reason and resolve the cause before manually resuming. See [Queue Reference](reference-capture-queue.md).
+After migrations and PostgreSQL/S3 startup, `npm run dev` starts the worker with the app. To start it separately, run `npm run capture:worker` from the same configured worktree. Keep the process running and computer awake. Duplicate workers exit; idle polling reads only local PostgreSQL. Queue state/cooldowns persist after restart. Restriction or storage failure pauses all work; inspect the stop reason and resolve the cause before manually resuming. See [Queue Reference](reference-capture-queue.md).
 
 ## Local Image Retry Diagnostics
 

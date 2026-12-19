@@ -12,6 +12,7 @@
 
 ### Changed
 
+- Local app startup launches the capture worker after the server starts listening.
 - Project documentation uses Keily as the owner’s preferred name.
 - Media sliders show videos first and preserve capture order within each media type.
 - Post details place saved metadata beside the media on wide screens and below it on smaller screens. Post edits and selected-file settings have explicit save actions.

@@ -30,7 +30,7 @@ If `colima start` reports Lima running under Rosetta, use `npm run runtime:start
 
 ## Unattended Capture Worker
 
-Run `npm run capture:worker` from the same configured worktree as the app, after migrations and PostgreSQL/S3 startup. Keep the process running and computer awake. Duplicate workers exit; idle polling reads only local PostgreSQL. Queue state/cooldowns persist after restart. Restriction or storage failure pauses all work; inspect the stop reason and resolve the cause before manually resuming. See [Queue Reference](../reference/reference-capture-queue.md).
+After migrations and PostgreSQL/S3 startup, `npm run dev` starts the worker with the app. To start it separately, run `npm run capture:worker` from the same configured worktree. Keep the process running and computer awake. Duplicate workers exit; idle polling reads only local PostgreSQL. Queue state/cooldowns persist after restart. Restriction or storage failure pauses all work; inspect the stop reason and resolve the cause before manually resuming. See [Queue Reference](../reference/reference-capture-queue.md).
 
 ## Capture gallery and post viewer screenshots
 

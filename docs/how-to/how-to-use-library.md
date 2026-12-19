@@ -81,7 +81,7 @@ Choose **Missing video** to find posts with video evidence and no active archive
 
 Choose the three dots beside a collection to rename, pin, quick add links, move its items or delete the group. Delete group only keeps posts and media in the library. Move items places all members in the chosen collection or Unfiled and leaves the source group empty. Quick add opens Bulk add with that collection selected.
 
-Run `npm run capture:worker` in another terminal with the same `.env` as the app. Keep it running and the computer awake. Select a collection (or All items/Unfiled), choose the collection pause (default 20 minutes), then Start capture. Import alone saves links without downloading. Each queued group is a snapshot; queue another run for links added afterward.
+`npm run dev` starts the worker with the app. Keep the app running and the computer awake. You can also start the worker separately with `npm run capture:worker` from the same worktree. Select a collection (or All items/Unfiled), choose the collection pause (default 20 minutes), then Start capture. Import alone saves links without downloading. Each queued group is a snapshot; queue another run for links added afterward.
 
 The worker captures one public post at a time, waits at least one minute between posts and 10–30 minutes after a collection finishes. Pause stops new work; an in-progress capture may finish. Cancel removes that queued job. If access or storage fails, review the displayed stop reason before choosing Resume. There is no automatic source retry.
 

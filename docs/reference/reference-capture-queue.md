@@ -2,7 +2,7 @@
 
 ## Scope and Completeness
 
-The owner explicitly starts unattended capture for All items, Unfiled or a named collection. URL ingestion alone performs no source requests. A separate `npm run capture:worker` process renders selected public Instagram post pages in an isolated Chrome context, then downloads their exposed metadata and media. It does not access logged-in accounts, private APIs or Saved feeds. It reads images and exact-post carousel data exposed after rendering, without guaranteeing complete carousel data. Each post remains one SavedItem. Public preview capture remains partial; inspect the original before deleting its Instagram save.
+The owner explicitly starts unattended capture for All items, Unfiled or a named collection. URL ingestion alone performs no source requests. The capture worker renders selected public Instagram post pages in an isolated Chrome context, then downloads their exposed metadata and media. It does not access logged-in accounts, private APIs or Saved feeds. It reads images and exact-post carousel data exposed after rendering, without guaranteeing complete carousel data. Each post remains one SavedItem. Public preview capture remains partial; inspect the original before deleting its Instagram save.
 
 The connector imports no account credentials, cookies or personal browser profile. Anonymous page cookies exist only in its temporary context and are discarded at close. It validates post identity, redirects and Instagram/CDN HTTPS hosts. It verifies Open Graph post identity, discovers image renditions in the rendered document, then downloads selected files sequentially with credentials omitted and the existing personal-archive user agent. A logical post operation can involve several HTTP requests. Post pacing supports fixed or random configured delays; it does not simulate human behavior. No proxy rotation or restriction bypass is implemented. Pauses limit activity; they cannot guarantee permission or prevent restrictions.
 
@@ -33,18 +33,16 @@ The UI queues, pauses, resumes and cancels. The worker claims/finishes posts. A 
 
 ## Operation and Resources
 
-Start PostgreSQL and private S3 storage, apply migrations, then run the app and worker in separate terminals from the same configured worktree:
+Start PostgreSQL and private S3 storage, apply migrations, then run the app from the configured worktree. `npm run dev` starts the worker after the server begins listening:
 
 ```bash
 npm run db:up
 npm run media:up
 npm run db:migrate
 npm run dev
-# In another terminal:
-npm run capture:worker
 ```
 
-The worker must remain running and the computer awake. This is a local process, with no operating-system service or cloud deployment configured. It uses the existing server-only database/S3 environment variables and requires Chrome, or another installed Playwright Chromium channel selected with `CAPTURE_BROWSER_CHANNEL`. An empty queue causes no Instagram requests.
+Keep the app running and the computer awake. To run the worker separately, use `npm run capture:worker` from the same worktree. This is a local process, with no operating-system service or cloud deployment configured. It uses the existing server-only database/S3 environment variables and requires Chrome, or another installed Playwright Chromium channel selected with `CAPTURE_BROWSER_CHANNEL`. An empty queue causes no Instagram requests.
 
 Each operation has a ten-minute source/storage deadline, including paced carousel navigation. HTML is bounded to 3 MiB; media to 64 MiB per file and 128 MiB total. At most 20 archived assets belong to an item. SHA-256 deduplicates bytes; private S3 keys are deterministic. Database/storage failure can leave unreferenced objects, as described in [Media Capture](reference-media-capture.md). Owner titles, notes, save dates and memberships survive capture; existing creator/caption are preserved. Object cleanup remains deferred.
 
