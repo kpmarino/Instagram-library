@@ -112,6 +112,7 @@ export function MediaDialog({
   const active = assets.find((asset) => asset.id === activeId) ?? assets[0]
   const poster = assets.find((asset) => asset.id === item.previewAssetId)
   const { heading, creator } = getPostHeading(item)
+  const quickViewLink = item.relatedLinks?.find((link) => link.showInQuickView)
 
   return (
     <Dialog
@@ -210,6 +211,22 @@ export function MediaDialog({
                 >
                   Original post{' '}
                   <ExternalLink aria-hidden="true" className="size-3.5" />
+                </a>
+              )}
+              {quickViewLink && (
+                <a
+                  href={quickViewLink.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-w-0 items-center gap-1.5 underline-offset-4 hover:underline"
+                >
+                  <span className="break-all">
+                    {quickViewLink.label || new URL(quickViewLink.url).hostname}
+                  </span>
+                  <ExternalLink
+                    aria-hidden="true"
+                    className="size-3.5 shrink-0"
+                  />
                 </a>
               )}
               {active && (

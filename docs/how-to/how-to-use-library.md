@@ -69,6 +69,14 @@ Use Filter by hashtag to match hashtags from captured captions. It combines with
 
 Browse each post’s media directly in its gallery card or choose **Details** for a larger viewer. Use the arrows, the left and right arrow keys when focused on the slider, or a horizontal swipe. The gallery expands to four cards per row at 1536 CSS pixels and five at 1792 CSS pixels. The viewer shows the caption, hashtags and notes alongside the media at wider viewport sizes and below it on smaller screens. Choose **Edit** to change post metadata or **Capture & uploads** to manage the selected file. These local collections are independent of Instagram Saved collections.
 
+In **Edit post**, use **Add link** under **Related links** for websites, stores, or social profiles. Enter a web URL and an optional label. Select **Show in Quick View** on one link to display it next to **Original post** in the Details viewer. Clear the selection or remove the selected link to hide it. Choose **Save changes** to apply your edits.
+
+## Retry incomplete captures
+
+Open a collection such as **Food** and choose **Incomplete posts** in the archive filter. Check individual cards or choose **Select all** to select every matching post in the collection, then choose **Queue redownload**.
+
+Choose **Missing video** to find posts with video evidence and no active archived video. Select the posts and choose **Queue video download**. The capture worker tries to save published video files and reports items that need attention in the Capture Queue. See [Video File Downloads](../reference/reference-video-downloads.md) for requirements and limits.
+
 ## Collection Menu and Unattended Downloads
 
 Choose the three dots beside a collection to rename, pin, quick add links, move its items or delete the group. Delete group only keeps posts and media in the library. Move items places all members in the chosen collection or Unfiled and leaves the source group empty. Quick add opens Bulk add with that collection selected.

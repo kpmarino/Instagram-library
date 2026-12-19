@@ -22,6 +22,10 @@ import {
   readCaptureQueue,
 } from '../library/capture-queue.server'
 import { CaptureStopped } from './public-instagram.server'
+import {
+  archiveMissingPostVideos,
+  downloadPostVideos,
+} from './video-download.server'
 import { downloadRenderedPost } from './rendered-instagram.server'
 import type { MediaStore } from './storage.server'
 // The worker also holds a process-lifetime DB advisory lock (in scripts/capture-worker.ts).
@@ -30,6 +34,7 @@ export async function captureQueueTick(
   store: MediaStore,
   download = downloadRenderedPost,
   now = new Date(),
+  downloadVideos = downloadPostVideos,
 ) {
   const { flags } = await readFeaturePolicy(db)
   if (flags.readOnly || !flags.capture) return 'idle'
@@ -101,6 +106,20 @@ export async function captureQueueTick(
         .select()
         .from(archivedAssets)
         .where(eq(archivedAssets.itemId, item.id))
+      if (job.videoOnly) {
+        const result = await archiveMissingPostVideos(
+          tx,
+          store,
+          item,
+          existing,
+          downloadVideos,
+        )
+        return {
+          skipped: 'skipped' in result,
+          stopReason: undefined,
+          issueCategory: undefined,
+        }
+      }
       retainedImages = await retainedImageCount(existing, store)
       const browser = item.sourceMetadata.browserCapture as
         | { reachedEnd?: boolean; method?: string; assets?: unknown[] }

@@ -1,4 +1,5 @@
 import { itemSortInput } from '../../domain/items/sorting'
+import { missingInstagramVideo } from './missing-videos.server'
 import { LibraryInputError } from './collections.server'
 import { desc, eq, or, ilike, sql, and, isNull, inArray } from 'drizzle-orm'
 import { z } from 'zod'
@@ -47,6 +48,7 @@ export async function listItems(
   sort = 'saved-desc',
   visibleIds?: string[],
   mediaType = 'all',
+  archiveFilter = 'all',
 ) {
   const order = libraryItemOrder(sort)
   const requestedIds = visibleIds
@@ -73,6 +75,17 @@ export async function listItems(
   const where = and(
     isNull(savedItems.deletedAt),
     archiveVisibility(),
+    archiveFilter === 'missing-video'
+      ? missingInstagramVideo()
+      : archiveFilter === 'incomplete'
+        ? and(
+            eq(savedItems.source, 'instagram'),
+            or(
+              sql`${savedItems.archiveStatus} <> 'archived'`,
+              missingInstagramVideo(),
+            ),
+          )
+        : undefined,
     requestedIds ? inArray(savedItems.id, requestedIds) : undefined,
     filter === 'favorites'
       ? eq(savedItems.favorite, true)
@@ -104,6 +117,7 @@ export async function listItems(
       canonicalUrl: savedItems.canonicalUrl,
       title: savedItems.title,
       notes: savedItems.notes,
+      relatedLinks: savedItems.relatedLinks,
       savedAt: savedItems.savedAt,
       updatedAt: savedItems.updatedAt,
       favorite: savedItems.favorite,

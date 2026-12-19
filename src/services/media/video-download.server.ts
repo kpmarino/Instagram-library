@@ -1,3 +1,8 @@
+import { createHash } from 'node:crypto'
+import { eq } from 'drizzle-orm'
+import type { getDb } from '../../db/client.server'
+import { archivedAssets, savedItems } from '../../db/schema'
+import type { MediaStore } from './storage.server'
 import { chromium } from 'playwright'
 import { mkdtemp, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -16,7 +21,7 @@ import {
   allowedRenderRequest,
   renderedPostSnapshot,
 } from './rendered-instagram.server'
-import { instagramPostId } from './public-instagram.server'
+import { CaptureStopped, instagramPostId } from './public-instagram.server'
 const run = promisify(execFile)
 
 export async function downloadPostVideos(url: string) {
@@ -43,8 +48,23 @@ export async function downloadPostVideos(url: string) {
         : route.continue()
     })
     const response = await page.goto(url, { waitUntil: 'load', timeout: 30000 })
-    if (!response?.ok())
-      throw new Error(`Post returned HTTP ${response?.status()}.`)
+    if (!response?.ok()) {
+      const status = response?.status()
+      if (status && [401, 403, 429].includes(status))
+        throw new CaptureStopped(
+          'Instagram restricted access to the post.',
+          'restriction',
+        )
+      if (status && [404, 410].includes(status))
+        throw new CaptureStopped(
+          'The Instagram post is no longer available.',
+          'source-deleted',
+        )
+      throw new CaptureStopped(
+        'The Instagram post could not be loaded.',
+        'source-unavailable',
+      )
+    }
     for (let attempt = 0; attempt < 30; attempt++) {
       links = postVideoLinks(
         await page.locator('script[type="application/json"]').allTextContents(),
@@ -56,7 +76,10 @@ export async function downloadPostVideos(url: string) {
     // Verify canonical identity and the existing access/deleted-source policy.
     renderedPostSnapshot(await page.content(), url, undefined, links.length > 0)
     if (!links.length)
-      throw new Error('No complete video file is exposed for this post.')
+      throw new CaptureStopped(
+        'No complete video file is exposed for this post.',
+        'video-needed',
+      )
   } finally {
     await browser.close()
   }
@@ -75,8 +98,14 @@ export async function downloadPostVideos(url: string) {
       })
       if (response.status !== 200 || response.headers.has('content-range')) {
         await response.body?.cancel()
-        throw new Error(
-          `Video returned HTTP ${response.status} or partial content.`,
+        if ([401, 403, 429].includes(response.status))
+          throw new CaptureStopped(
+            'Instagram restricted access to the video.',
+            'restriction',
+          )
+        throw new CaptureStopped(
+          'The published video file is unavailable or incomplete.',
+          'video-needed',
         )
       }
       const reader = response.body?.getReader()
@@ -141,5 +170,90 @@ export async function downloadPostVideos(url: string) {
     return files
   } finally {
     await rm(directory, { recursive: true, force: true })
+  }
+}
+
+type VideoTransaction = Parameters<
+  Parameters<ReturnType<typeof getDb>['transaction']>[0]
+>[0]
+
+export async function archiveMissingPostVideos(
+  tx: VideoTransaction,
+  store: MediaStore,
+  item: typeof savedItems.$inferSelect,
+  existing: (typeof archivedAssets.$inferSelect)[],
+  download = downloadPostVideos,
+) {
+  if (
+    existing.some(
+      (asset) => !asset.disabledAt && asset.mimeType.startsWith('video/'),
+    )
+  )
+    return { itemId: item.id, skipped: true } as const
+  const files = await download(item.originalUrl)
+
+  const hashes = new Set(existing.map((asset) => asset.sha256))
+  const newFiles = files.filter((file) => {
+    const hash = createHash('sha256').update(file.bytes).digest('hex')
+    if (hashes.has(hash)) return false
+    hashes.add(hash)
+    return true
+  })
+  if (!newFiles.length)
+    throw new CaptureStopped(
+      'The exposed video is already attached but disabled.',
+      'video-needed',
+    )
+  if (existing.length + newFiles.length > 20)
+    throw new CaptureStopped('Post exceeds 20 attached assets.', 'video-needed')
+  let position = Math.max(-1, ...existing.map((a) => a.position)) + 1
+  for (const file of newFiles) {
+    const hash = createHash('sha256').update(file.bytes).digest('hex')
+    const key = `items/${item.id}/${hash}`
+    await store.put(key, file.bytes, file.mime)
+    // Read back stored bytes before recording a successful attachment.
+    const stored = await store.get(store.bucket, key)
+    const bytes = Buffer.from(await new Response(stored.body).arrayBuffer())
+    if (createHash('sha256').update(bytes).digest('hex') !== hash)
+      throw new Error('Stored video checksum does not match.')
+    await tx.insert(archivedAssets).values({
+      itemId: item.id,
+      bucket: store.bucket,
+      objectKey: key,
+      originalUrl: file.url,
+      role: 'source-video',
+      mimeType: file.mime,
+      byteSize: file.bytes.length,
+      sha256: hash,
+      width: file.width,
+      height: file.height,
+      position: position++,
+    })
+  }
+  await tx
+    .update(savedItems)
+    .set({
+      archiveStatus: 'partial',
+      updatedAt: new Date(),
+      sourceMetadata: {
+        ...item.sourceMetadata,
+        videoDownload: {
+          method: 'public-post-video-file',
+          capturedAt: new Date().toISOString(),
+          slides: files.map((f) => ({
+            slide: f.slide,
+            duration: f.duration,
+            width: f.width,
+            height: f.height,
+          })),
+          completeness: 'exposed-video-files-only',
+        },
+      },
+    })
+    .where(eq(savedItems.id, item.id))
+  return {
+    itemId: item.id,
+    saved: newFiles.length,
+    bytes: newFiles.reduce((s, f) => s + f.bytes.length, 0),
   }
 }

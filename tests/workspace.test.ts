@@ -183,6 +183,50 @@ it('bulk annotations preserve source provenance, participate in tags/search and 
   expect((await listItems(database, '', 0, 'all', 'nails')).total).toBe(1)
   expect(normalizeTags('#Nails #nails')).toEqual(['nails'])
 })
+it('persists related links, enforces one Quick View link, and clears removed links', async () => {
+  const url = 'https://www.instagram.com/p/RELATED/'
+  const { item } = await saveItem(database, { url })
+  const saveLinks = (relatedLinks: unknown) =>
+    workspaceMutation(
+      database,
+      'items-bulk',
+      { ids: [item.id], kind: 'edit', patch: { relatedLinks } },
+      actor,
+    )
+  const readItem = async () => (await listItems(database, url, 0)).items[0]
+  const website = {
+    url: 'https://example.com/',
+    label: 'Website',
+    showInQuickView: false,
+  }
+  const store = {
+    url: 'https://example.com/shop',
+    label: 'Store',
+    showInQuickView: true,
+  }
+
+  expect((await readItem()).relatedLinks).toEqual([])
+  await saveLinks([website, store])
+  await saveItem(database, { url, title: 'Duplicate' })
+  expect(await readItem()).toMatchObject({
+    relatedLinks: [website, store],
+    canonicalUrl: url,
+  })
+
+  await expect(
+    saveLinks([{ ...website, showInQuickView: true }, store]),
+  ).rejects.toThrow('Choose at most one link')
+  await expect(
+    saveLinks([{ ...website, url: 'javascript:alert(1)' }]),
+  ).rejects.toThrow('Use a URL')
+  expect((await readItem()).relatedLinks).toEqual([website, store])
+
+  await saveLinks([website])
+  expect((await readItem()).relatedLinks).toEqual([website])
+  await saveLinks([])
+  expect((await readItem()).relatedLinks).toEqual([])
+  await db.delete(schema.savedItems).where(eq(schema.savedItems.id, item.id))
+})
 it('moves selected items atomically, pins them first and favorites collections', async () => {
   await workspaceMutation(
     database,
