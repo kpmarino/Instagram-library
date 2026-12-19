@@ -78,6 +78,8 @@ Administration exposes global feature settings for the current single-owner inst
 
 Activity history uses page scrolling. A run report occupies a full-width table row rather than a narrow column. Its summary and controls remain static above one scrollable issue body within the card. The body is capped at 60% of the dynamic viewport height and supports keyboard scrolling; the activity history adds no enclosing vertical scroll container. Images/Videos/Unknown filters use stored content classification, recorded video evidence and video-recovery requirements. Mixed posts appear in both image and video filters; uncertain posts remain Unknown. Select all applies only to shown unresolved issues. Changing type clears the selection, and Retry remains an explicit separate action. Individual checkboxes preserve report order; successful/resolved issues are not selected.
 
+Capture reports hide resolved issues initially and offer Show resolved for historical inspection. Attention counts reconcile later successful captures and retained media; completed entries cannot be selected for retry. Original captured/skipped run totals remain historical. See [issue reconciliation](reference-capture-queue.md#current-attention-versus-historical-issues).
+
 ## Initial Rendering and Refresh
 
 The root document links the complete application stylesheet in its head. Geist fonts are requested normally by that stylesheet, without speculative font preloads. Styling is available to the browser before application JavaScript hydrates; development uses that same explicit stylesheet path instead of a second synthetic stylesheet and its hydration handoff.

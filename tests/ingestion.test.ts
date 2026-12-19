@@ -67,3 +67,9 @@ it('keeps Instagram profiles, foreign hosts and nonstandard ports out of post ca
   ])
     expect(normalizeUrl(url).source).toBe('web')
 })
+
+it('normalizes plural Reels links to the existing singular canonical URL', () => {
+  expect(
+    normalizeUrl('https://www.instagram.com/reels/FOOD/').canonicalUrl,
+  ).toBe('https://www.instagram.com/reel/FOOD/')
+})

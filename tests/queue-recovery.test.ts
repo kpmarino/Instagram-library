@@ -806,3 +806,112 @@ it('reports a traversed mixed carousel as needing actual video and updates its c
     )[0].sourceMetadata.mediaClassification,
   ).toBe('mixed')
 })
+
+it('reconciles old attention against later captures and recordings without rewriting history', async () => {
+  const items = await objects(3)
+  const [old] = await db
+    .insert(schema.captureJobs)
+    .values({
+      scope: 'all',
+      name: 'Old failures',
+      status: 'completed',
+      createdAt: new Date('2020-01-01'),
+      finishedAt: new Date('2021-01-02'),
+    })
+    .returning()
+  const issue = {
+    category: 'missing-media',
+    reason: 'Old missing media',
+    recovery: 'images' as const,
+    recordedAt: '2021-01-01T00:00:00.000Z',
+  }
+  await db.insert(schema.captureJobItems).values(
+    items.map((item, index) => ({
+      jobId: old.id,
+      itemId: item.id,
+      position: index,
+      status: 'skipped',
+      issue:
+        index === 0
+          ? { ...issue, category: 'video-needed', recovery: 'video' as const }
+          : issue,
+    })),
+  )
+  const [later] = await db
+    .insert(schema.captureJobs)
+    .values({
+      scope: 'later',
+      name: 'Later success',
+      status: 'completed',
+      createdAt: new Date('2023-01-01'),
+      finishedAt: new Date('2023-01-02'),
+    })
+    .returning()
+  await db.insert(schema.captureJobItems).values(
+    items.slice(1).map((item, index) => ({
+      jobId: later.id,
+      itemId: item.id,
+      position: index,
+      status: 'captured',
+    })),
+  )
+  await db.insert(schema.archivedAssets).values(
+    items.map((item, index) => ({
+      itemId: item.id,
+      bucket: 'test',
+      objectKey: `reconcile-${item.id}`,
+      role: index === 0 ? 'recorded-playback' : 'source-image',
+      mimeType: index === 0 ? 'video/mp4' : 'image/jpeg',
+      byteSize: 100,
+      sha256: 'a'.repeat(64),
+      originalUrl:
+        index === 0
+          ? null
+          : `https://scontent-iad6-1.cdninstagram.com/photo.jpg${index === 2 ? '?stp=dst-jpg_s640x640' : ''}`,
+      createdAt: new Date('2022-01-01'),
+    })),
+  )
+  const result = await readCaptureQueue(database)
+  expect(result.history.find((job) => job.id === old.id)?.attention).toBe(1)
+  expect(
+    result.report.filter(
+      (row) => row.jobId === old.id && row.issue?.resolvedAt,
+    ),
+  ).toHaveLength(2)
+  const stored = await db
+    .select()
+    .from(schema.captureJobItems)
+    .where(eq(schema.captureJobItems.jobId, old.id))
+  expect(
+    stored.every((row) => row.status === 'skipped' && !row.issue?.resolvedAt),
+  ).toBe(true)
+  await expect(
+    mutateCaptureQueue(database, 'queue-retry', {
+      jobId: old.id,
+      ids: [items[0].id],
+    }),
+  ).rejects.toThrow('affected')
+  const plan = await imageRetryPlan(database, old.id)
+  expect(plan.items.map((row) => row.itemId)).toEqual([items[2].id])
+  const [newer] = await db
+    .insert(schema.captureJobs)
+    .values({
+      scope: 'newer',
+      name: 'New failure',
+      status: 'completed',
+      createdAt: new Date('2024-01-01'),
+    })
+    .returning()
+  await db.insert(schema.captureJobItems).values({
+    jobId: newer.id,
+    itemId: items[1].id,
+    position: 0,
+    status: 'skipped',
+    issue: { ...issue, recordedAt: '2024-01-01T00:00:00.000Z' },
+  })
+  expect(
+    (await readCaptureQueue(database)).history.find(
+      (job) => job.id === newer.id,
+    )?.attention,
+  ).toBe(1)
+})

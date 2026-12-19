@@ -1,3 +1,4 @@
+import { reconcileCaptureIssues } from './capture-resolution.server'
 import { requireFeature } from '../settings/features.server'
 import { and, asc, eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
@@ -21,9 +22,11 @@ export async function imageRetryPlan(
     throw new LibraryInputError(
       'Finish or cancel this run before retrying issues.',
     )
-  const items = await db
+  const recorded = await db
     .select({
       itemId: savedItems.id,
+      status: captureJobItems.status,
+      issue: captureJobItems.issue,
       title: savedItems.title,
       position: captureJobItems.position,
     })
@@ -41,5 +44,9 @@ export async function imageRetryPlan(
       ),
     )
     .orderBy(asc(captureJobItems.position))
+  const current = await reconcileCaptureIssues(db, recorded)
+  const items = current
+    .filter((row) => !row.issue?.resolvedAt)
+    .map(({ itemId, title, position }) => ({ itemId, title, position }))
   return { jobId, name: job.name, items }
 }

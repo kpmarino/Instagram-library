@@ -362,7 +362,7 @@ export async function handleMedia(
                   item.title || sourceInfo.caption.split('\n')[0].slice(0, 500),
                 contentType:
                   sourceInfo.method === 'recorded-playback' ||
-                  /\/(reel|tv)\//.test(sourceInfo.url) ||
+                  /\/(reels?|tv)\//.test(sourceInfo.url) ||
                   sourceInfo.assets?.some((a) => a.kind === 'video-cover')
                     ? 'video'
                     : entries.some((e) => e.mime.startsWith('video/'))

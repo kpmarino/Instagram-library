@@ -5,6 +5,7 @@ import {
   readRenderedCarousel,
   installPostDom,
   activePostMedia,
+  activatePostMedia,
 } from './rendered-carousel.server'
 import { setTimeout as delay } from 'node:timers/promises'
 import { CaptureStopped } from '../../domain/media/capture-issue'
@@ -47,6 +48,7 @@ export function renderedPostSnapshot(
   url: string,
   trace?: TraceRecorder,
   activeVideo = false,
+  details?: { caption?: string; creator?: string },
 ) {
   if (Buffer.byteLength(html) > MAX_HTML_BYTES)
     throw new CaptureStopped(
@@ -105,6 +107,16 @@ export function renderedPostSnapshot(
       'Waiting for rendered post media.',
       'missing-media',
     )
+  if (details?.caption?.trim()) {
+    post.caption = details.caption.trim().slice(0, 20000)
+    post.title = post.caption.split('\n')[0].slice(0, 500)
+    post.metadata = {
+      ...post.metadata,
+      captionSource: 'rendered-dom',
+    } as typeof post.metadata
+  }
+  if (details?.creator && /^[A-Za-z0-9._]{1,30}$/.test(details.creator))
+    post.creator = details.creator
   return post
 }
 
@@ -262,6 +274,7 @@ export async function renderInstagramPost(
     const deadline =
       Date.now() +
       Math.min(RENDER_TIMEOUT_MS, options.timeoutMs ?? RENDER_TIMEOUT_MS)
+    let activations = 0
     let previousMedia = ''
     let stableSince = 0
     while (true) {
@@ -279,6 +292,19 @@ export async function renderInstagramPost(
           'Instagram shows an access restriction.',
           'restriction',
         )
+      const videoCandidate =
+        active?.videoPresent ||
+        active?.videoControlPresent ||
+        /\/(reels?|tv)\//.test(url)
+      if (activations < 2 && videoCandidate && !active?.videoPlaying) {
+        const action = await activatePostMedia(page)
+        if (action) {
+          activations++
+          trace?.('media interaction', action, CODE, { attempt: activations })
+          await delay(captureTiming.pollMs, undefined, { signal })
+          continue
+        }
+      }
       try {
         // Do not fill diagnostics with every transient shell/candidate poll.
         const candidate = renderedPostSnapshot(
@@ -286,6 +312,7 @@ export async function renderInstagramPost(
           url,
           undefined,
           active?.videoPresent === true,
+          active,
         )
         const media = JSON.stringify([
           candidate.urls,
@@ -307,6 +334,7 @@ export async function renderInstagramPost(
             url,
             trace,
             active?.videoPresent === true,
+            active,
           )
           trace?.('render', 'ready', CODE, {
             urls: post.urls.length,

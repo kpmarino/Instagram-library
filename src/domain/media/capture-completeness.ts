@@ -55,7 +55,7 @@ export function captureCompleteness(
   const reasons: string[] = []
   const video =
     ['video', 'mixed'].includes(item.contentType ?? '') ||
-    /\/(reel|tv)\//.test(item.originalUrl) ||
+    /\/(reels?|tv)\//.test(item.originalUrl) ||
     ['video-only', 'video-or-mixed', 'mixed'].includes(
       String(metadata.mediaClassification),
     )

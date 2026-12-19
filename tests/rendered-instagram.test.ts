@@ -109,3 +109,37 @@ it('admits verified active video without a matching poster and permits a video-o
     ),
   ).toThrow(expect.objectContaining({ category: 'restriction' }))
 })
+
+it('accepts plural Reels redirects only for the same post identity', () => {
+  const reel = 'https://www.instagram.com/reel/FOOD/'
+  expect(
+    allowedRenderRequest('https://www.instagram.com/reels/FOOD/', reel, true),
+  ).toBe(true)
+  expect(
+    allowedRenderRequest('https://www.instagram.com/reels/OTHER/', reel, true),
+  ).toBe(false)
+})
+it('uses the complete rendered caption and creator after identity verification', () => {
+  const caption =
+    'Recipe\n\nIngredients:\n2 cups rice\n\nMethod:\nCook, then serve. #dinner'
+  const post = renderedPostSnapshot(
+    head + `<main><img src="${full}"></main>`,
+    url,
+    undefined,
+    false,
+    { caption, creator: 'chef' },
+  )
+  expect(post.caption).toBe(caption)
+  expect(post.title).toBe('Recipe')
+  expect(post.creator).toBe('chef')
+  expect(post.metadata).toMatchObject({ captionSource: 'rendered-dom' })
+  expect(() =>
+    renderedPostSnapshot(
+      '<meta property="og:url" content="https://www.instagram.com/p/OTHER/">',
+      url,
+      undefined,
+      true,
+      { caption },
+    ),
+  ).toThrow('identity')
+})

@@ -11,7 +11,7 @@ export function postId(value) {
   )
     throw Error('Open an Instagram post in the current tab.')
   const id = u.pathname.match(
-    /^\/(?:[A-Za-z0-9._]+\/)?(?:p|reel|tv)\/([A-Za-z0-9_-]+)\/?$/,
+    /^\/(?:[A-Za-z0-9._]+\/)?(?:p|reels?|tv)\/([A-Za-z0-9_-]+)\/?$/,
   )?.[1]
   if (!id)
     throw Error('Open a single Instagram post, not a feed or collection.')

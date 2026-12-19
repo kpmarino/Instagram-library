@@ -588,3 +588,61 @@ it('samples helper navigation pauses between six and ten seconds', () => {
   expect(navigationPauseMs(() => 0.999999)).toBe(10000)
   expect(navigationPauseMs(() => 1)).toBe(10000)
 })
+
+it('reveals the active video and then presses play without pausing existing playback', () => {
+  const f = renderedFixture()
+  const video = f.root.append(f.element('video'))
+  video.paused = true
+  video.ended = false
+  let revealed = false
+  video.click = vi.fn(() => {
+    revealed = true
+  })
+  const play = f.root.append(
+    f.element('div', { role: 'button', 'aria-label': 'Press to play' }),
+  )
+  play.click = vi.fn(() => {
+    video.paused = false
+  })
+  const query = f.root.querySelectorAll.bind(f.root)
+  f.root.querySelectorAll = (selector) =>
+    selector === '[aria-label="Press to play"], [aria-label="Play button icon"]'
+      ? [play]
+      : query(selector)
+  f.page.getComputedStyle = (el) => ({
+    display: 'block',
+    visibility: 'visible',
+    overflowX: 'visible',
+    overflowY: 'visible',
+    opacity: el === play && !revealed ? '0' : '1',
+  })
+  f.snapshot()
+  expect(f.page.personalLibraryCapture.activate()).toBe('reveal')
+  expect(video.click).toHaveBeenCalledOnce()
+  expect(f.page.personalLibraryCapture.activate()).toBe('play')
+  expect(play.click).toHaveBeenCalledOnce()
+  expect(f.page.personalLibraryCapture.activate()).toBeNull()
+  expect(play.click).toHaveBeenCalledOnce()
+})
+it('reads split caption paragraphs without including the author/time wrapper', () => {
+  const f = renderedFixture()
+  f.root.append(
+    f.element('img', {
+      src: 'https://scontent-iad6-1.cdninstagram.com/photo.jpg',
+    }),
+  )
+  const wrapper = f.root.append(f.element('span'))
+  wrapper.innerText = 'chef\n1w\nRecipe\n\nIngredients\nRice #food'
+  const caption = wrapper.append(f.element('span'))
+  caption.innerText = 'Recipe\n\nIngredients\nRice #food'
+  caption.append(f.element('br'))
+  const query = f.root.querySelectorAll.bind(f.root)
+  f.root.querySelectorAll = (selector) =>
+    selector === 'h1, [role="button"] [dir="auto"], span'
+      ? [wrapper, caption]
+      : query(selector)
+  expect(f.snapshot().caption).toBe(caption.innerText)
+})
+it('treats plural Reels routes as the same selected post', () => {
+  expect(postId('https://www.instagram.com/reels/CAROUSEL/')).toBe(postId(url))
+})

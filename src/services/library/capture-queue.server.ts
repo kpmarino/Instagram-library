@@ -1,3 +1,4 @@
+import { reconcileCaptureIssues } from './capture-resolution.server'
 import { requireFeature } from '../settings/features.server'
 import { captureIssue } from '../../domain/media/capture-issue'
 import { libraryItemOrder } from './items.server'
@@ -59,7 +60,6 @@ export async function readCaptureQueue(db: Db) {
     total: sql<number>`(select count(*)::int from capture_job_items where job_id = capture_jobs.id)`,
     captured: sql<number>`(select count(*)::int from capture_job_items where job_id = capture_jobs.id and status = 'captured')`,
     skipped: sql<number>`(select count(*)::int from capture_job_items where job_id = capture_jobs.id and status = 'skipped')`,
-    attention: sql<number>`(select count(*)::int from capture_job_items where job_id = capture_jobs.id and issue is not null and status <> 'captured')`,
     pending: sql<number>`(select count(*)::int from capture_job_items where job_id = capture_jobs.id and status in ('queued','awaiting_capture') and issue is null)`,
     done: sql<number>`(select count(*)::int from capture_job_items where job_id = capture_jobs.id and status in ('captured','skipped'))`,
   }
@@ -96,7 +96,7 @@ export async function readCaptureQueue(db: Db) {
       ),
     )
     .limit(1)
-  const report = await db
+  const recorded = await db
     .select({
       jobId: captureJobItems.jobId,
       itemId: captureJobItems.itemId,
@@ -121,6 +121,15 @@ export async function readCaptureQueue(db: Db) {
       ),
     )
     .orderBy(captureJobItems.position)
+  const report = await reconcileCaptureIssues(db, recorded)
+  const attention = new Map<string, number>()
+  for (const row of report)
+    if (row.issue && !row.issue.resolvedAt && row.status !== 'captured')
+      attention.set(row.jobId, (attention.get(row.jobId) ?? 0) + 1)
+  const withAttention = <T extends { id: string }>(job: T) => ({
+    ...job,
+    attention: attention.get(job.id) ?? 0,
+  })
   return {
     report,
     cooldownMinutes,
@@ -131,8 +140,8 @@ export async function readCaptureQueue(db: Db) {
       nextCollectionAt: null,
       nextPostAt: null,
     },
-    jobs,
-    history,
+    jobs: jobs.map(withAttention),
+    history: history.map(withAttention),
     current: current ?? null,
     serverTime: new Date().toISOString(),
     mode: 'unattended-public' as const,
@@ -169,7 +178,7 @@ export async function mutateCaptureQueue(
       throw new LibraryInputError(
         'Finish or cancel this run before retrying issues.',
       )
-    const issues = await db
+    const recordedIssues = await db
       .select()
       .from(captureJobItems)
       .where(
@@ -179,9 +188,12 @@ export async function mutateCaptureQueue(
         ),
       )
       .orderBy(captureJobItems.position)
+    const issues = await reconcileCaptureIssues(db, recordedIssues)
     if (
       issues.length !== new Set(ids).size ||
-      issues.some((i) => !i.issue || i.status === 'captured')
+      issues.some(
+        (i) => !i.issue || i.issue.resolvedAt || i.status === 'captured',
+      )
     )
       throw new LibraryInputError('Select affected objects from this report.')
     return mutateCaptureQueue(

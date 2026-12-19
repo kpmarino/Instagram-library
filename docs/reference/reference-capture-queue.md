@@ -188,3 +188,15 @@ Traversal records `carouselWalk.videoSlides` and `imageSlides` separately from d
 `source_metadata.retrieval` records `objectType` (image, carousel, video, mixed or unknown), `imageMethod`, `videoMethod`, optional-cover method, observed slide positions, carousel traversal and completion. The video method is user-initiated recording; this does not start automatic playback recording. A video-only object may legitimately have no downloadable image; its type/metadata are saved and its outstanding issue requests video recording. Available cover links may still be downloaded. The stored `content_type` remains image/video/mixed; an image carousel is distinguished by the retrieval plan and carousel metadata. Current active-media classification replaces stale image-only metadata.
 
 These changes affect subsequent retrievals. Loading the update does not rewrite historical reports, start a new run or change pause/pacing state.
+
+## Current Attention versus Historical Issues
+
+Report reads reconcile old issues against active, nonempty media records and later successful captures. Image recovery requires an uncropped source-image reference; video recovery requires an actual video asset. A later video upload also resolves an older video issue. Cropped previews and covers do not satisfy video recovery. This uses retained asset metadata/provenance, not a fresh physical storage audit on every report request.
+
+Derived resolution affects attention counts and retry eligibility, including image-repair selection. Original run outcomes and recorded issue evidence remain unchanged. An issue newer than the completion evidence remains actionable. Explicitly recorded resolutions remain authoritative.
+
+## Playback Controls and Rendered Captions
+
+The rendered worker supports both `/reel/` and `/reels/` post routes, retaining the singular canonical URL. After verifying post identity and access state, it can activate the selected media up to twice: reveal the player, then press its visible play control. An already playing video is left playing. Existing navigation and queue pacing remain in force.
+
+Captions are read from visible semantic elements in the selected post, preserving line breaks and nested hashtag text. This avoids depending on generated CSS class names. Signed CDN links, including regional `cdninstagram.com` hosts, retain their original query strings. Blob-backed playback remains a user-initiated recording requirement; this does not reconstruct segmented video or count a cover as a saved video.

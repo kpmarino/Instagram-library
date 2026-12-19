@@ -124,3 +124,7 @@ Directly requested and implemented in queue-recovery: the spawned worker browser
 ## Larger Bulk Link Imports — December 18
 
 Implemented locally for review: Bulk add accepts up to 10,000 entries / 2,000,000 characters and queues sequential requests of at most 100 valid links, with smaller blocks for long URLs. Progress, combined original-line reports, bounded result pages and in-dialog resume from the interrupted block are implemented. The existing per-request API limits and duplicate preservation remain in force. This is an open-dialog import queue; durable background media capture remains a separate feature. See the [bulk contract](../../docs/reference/reference-browser-library.md#bulk-capture). Human review remains pending.
+
+## Activity Reconciliation and Food Capture — December 18
+
+Implemented locally for review at the owner's request: historical issues are reconciled against later completion/media evidence without rewriting original outcomes, and resolved issues are excluded from retry. Rendered acquisition recognizes plural Reel URLs, bounded two-stage playback controls and split recipe captions. Food was found to have 196 unattempted posts and was queued with existing pacing. Covers remain distinct from video recordings. See the [queue contract](../../docs/reference/reference-capture-queue.md#current-attention-versus-historical-issues). Human review remains pending.

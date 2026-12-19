@@ -36,12 +36,15 @@ export function CaptureReport({
   finished: boolean
 }) {
   const affected = rows.filter((r) => r.jobId === jobId && r.issue)
-  const unresolved = affected.filter((row) => row.status !== 'captured')
+  const unresolved = affected.filter(
+    (row) => row.status !== 'captured' && !row.issue?.resolvedAt,
+  )
+  const [showResolved, setShowResolved] = useState(false)
   const [selected, setSelected] = useState<string[]>([]),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState(''),
     [filter, setFilter] = useState<ReportMediaFilter>('all')
-  const shown = filterReportRows(affected, filter)
+  const shown = filterReportRows(showResolved ? affected : unresolved, filter)
   const eligibleIds = reportRetryIds(shown)
   const selectedIds = selected.filter((id) => eligibleIds.includes(id))
   const allSelected =
@@ -74,6 +77,8 @@ export function CaptureReport({
     >
       <summary className="cursor-pointer bg-background px-3 py-2 text-sm leading-5 font-medium">
         Run report · {unresolved.length} need attention
+        {affected.length > unresolved.length &&
+          ` · ${affected.length - unresolved.length} resolved`}
       </summary>
       <div className="flex flex-col">
         <div
@@ -98,6 +103,15 @@ export function CaptureReport({
               <NativeSelectOption value="unknown">Unknown</NativeSelectOption>
             </NativeSelect>
           </label>
+          {affected.length > unresolved.length && (
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox
+                checked={showResolved}
+                onCheckedChange={(checked) => setShowResolved(!!checked)}
+              />
+              Show resolved
+            </label>
+          )}
           {finished && (
             <>
               <label className="flex cursor-pointer items-center gap-2 py-2 text-sm">
@@ -181,7 +195,10 @@ export function CaptureReport({
                   <div className="min-w-0">
                     <p className="break-all font-mono text-xs">{row.itemId}</p>
                     <p className="text-xs text-muted-foreground">
-                      {reportMediaType(row)} · {row.status} ·{' '}
+                      {row.issue?.resolvedAt || row.status === 'captured'
+                        ? 'Resolved since this run'
+                        : 'Needs attention'}{' '}
+                      · {reportMediaType(row)} · {row.status} ·{' '}
                       {row.issue!.category}
                     </p>
                   </div>
@@ -200,9 +217,11 @@ export function CaptureReport({
                     href={`/?recover=${row.itemId}`}
                     className="underline underline-offset-4"
                   >
-                    {row.issue!.recovery === 'video'
-                      ? 'Record video'
-                      : 'Capture & uploads'}
+                    {row.issue?.resolvedAt || row.status === 'captured'
+                      ? 'View captures'
+                      : row.issue!.recovery === 'video'
+                        ? 'Record video'
+                        : 'Capture & uploads'}
                   </a>
                 </div>
               </li>
@@ -210,7 +229,8 @@ export function CaptureReport({
           </ul>
           {!shown.length && affected.length > 0 && (
             <p className="px-3 pb-3 text-sm">
-              No issues match this media type.
+              No unresolved issues match. Enable Show resolved to inspect
+              completed issues.
             </p>
           )}
           {!affected.length && (

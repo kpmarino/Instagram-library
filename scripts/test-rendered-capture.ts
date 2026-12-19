@@ -19,6 +19,7 @@ async function render(
   timeoutMs = 2000,
   signal = AbortSignal.timeout(30000),
   realPacing = false,
+  selectedUrl = postUrl,
 ) {
   let closed = false
   const requests: string[] = []
@@ -34,7 +35,7 @@ async function render(
     const context = await browser.newContext()
     await context.route('**/*', async (route) => {
       requests.push(route.request().url())
-      if (route.request().url() === postUrl)
+      if (route.request().url() === selectedUrl)
         return route.fulfill({
           status,
           contentType: 'text/html',
@@ -57,7 +58,7 @@ async function render(
   }
   try {
     return {
-      post: await renderInstagramPost(postUrl, signal, undefined, {
+      post: await renderInstagramPost(selectedUrl, signal, undefined, {
         launch,
         timeoutMs,
         stepTimeoutMs: 2000,
@@ -277,4 +278,31 @@ assert.equal(unrelatedVideo.post.contentType, 'image')
 assert.deepEqual(unrelatedVideo.post.metadata.carouselWalk.videoSlides, [])
 console.log(
   `${scenarios} total browser scenarios passed, including posterless video, video-only retrieval, video-first traversal and unrelated-video exclusion.`,
+)
+
+const reelUrl = 'https://www.instagram.com/reels/TWOSTEP/'
+const staged = await render(
+  `<meta property="og:url" content="${reelUrl}"><meta property="og:image" content="${full}"><main><article><div aria-label="Video player"><img id="cover" src="${full}"></div><span>Recipe<br><br>Ingredients<br>Rice and beans<br><br>Method<br>Cook and serve.</span></article></main><script>
+  document.querySelector('#cover').onclick = () => {
+    const video = document.createElement('video');
+    let playing = false;
+    Object.defineProperty(video, 'paused', {get: () => !playing});
+    const play = document.createElement('div');
+    play.setAttribute('role','button'); play.setAttribute('aria-label','Press to play');
+    play.onclick = () => { playing = true; document.querySelector('#cover').remove(); play.remove(); };
+    document.querySelector('[aria-label="Video player"]').append(video, play);
+  };</script>`,
+  200,
+  10000,
+  AbortSignal.timeout(30000),
+  false,
+  reelUrl,
+)
+assert.equal(staged.post.contentType, 'video')
+assert(staged.post.caption.startsWith('Recipe'))
+assert(staged.post.caption.includes('Rice and beans'))
+assert(staged.post.caption.includes('Cook and serve.'))
+assert.equal(staged.post.metadata.retrieval.objectType, 'video')
+console.log(
+  `${scenarios} browser scenarios passed, including two-stage playback activation and split DOM captions.`,
 )

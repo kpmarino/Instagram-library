@@ -154,10 +154,12 @@ $('capture').onclick = async () => {
     result.sourceInfo = {
       url: pair.postUrl,
       creator:
+        last.creator ||
         new URL(last.sourceUrl).pathname.match(
-          /^\/([A-Za-z0-9._]+)\/(?:p|reel|tv)\//,
-        )?.[1] || wrapped?.[1],
-      caption: wrapped?.[3] || titled?.[2] || last.description,
+          /^\/([A-Za-z0-9._]+)\/(?:p|reels?|tv)\//,
+        )?.[1] ||
+        wrapped?.[1],
+      caption: last.caption || wrapped?.[3] || titled?.[2] || last.description,
       capturedAt: new Date().toISOString(),
       method: 'browser-cdn',
       forceRefresh: pair.forceRefresh === true,

@@ -65,7 +65,7 @@ function postId(value: string) {
   )
     throw new Error('Use an Instagram post URL.')
   const match = url.pathname.match(
-    /^\/(?:[A-Za-z0-9._]+\/)?(?:p|reel|tv)\/([A-Za-z0-9_-]+)\/?$/,
+    /^\/(?:[A-Za-z0-9._]+\/)?(?:p|reels?|tv)\/([A-Za-z0-9_-]+)\/?$/,
   )
   if (!match) throw new Error('Use an Instagram post URL.')
   return match[1]

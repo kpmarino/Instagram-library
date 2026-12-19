@@ -144,7 +144,7 @@ export async function captureQueueTick(
       ) {
         const videoMissing =
           (['video', 'mixed'].includes(item.contentType ?? '') ||
-            /\/(reel|tv)\//.test(item.originalUrl) ||
+            /\/(reels?|tv)\//.test(item.originalUrl) ||
             ['video-only', 'video-or-mixed', 'mixed'].includes(
               String(item.sourceMetadata.mediaClassification),
             )) &&
@@ -425,7 +425,7 @@ export async function captureQueueTick(
     }
     if (
       issue.category === 'missing-media' &&
-      /\/(reel|tv)\//.test(current.canonicalUrl)
+      /\/(reels?|tv)\//.test(current.canonicalUrl)
     )
       issue.recovery = 'video'
     const blocking = stopsQueue(issue.category)

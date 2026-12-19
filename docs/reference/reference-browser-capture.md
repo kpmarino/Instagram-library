@@ -49,3 +49,7 @@ This logic is separate from the public-HTML worker, which does not run timers fo
 ## Navigation Pacing — Helper 0.1.6
 
 The packaged helper now waits a fresh random 6–10 seconds after each Next/Previous click. Its existing 2.5-second file-download gap and 20-second video-cover checks remain unchanged; no explicit helper wait is below one second. Permissions and one-post pairing are unchanged. Download/extract the updated helper and reload the unpacked extension to use it; rebuilding the ZIP does not update an already loaded extension. Normal queue capture uses its own spawned browser and does not require this helper reload.
+
+## Shared DOM Reader — Helper 0.1.7
+
+The shared post reader recognizes plural `/reels/` URLs and exposes scoped, line-preserving rendered captions. The queue worker uses the shared reader's bounded reveal/play activation described in the [queue contract](reference-capture-queue.md#playback-controls-and-rendered-captions). The extension's capture/recording actions remain user-operated; updating the package does not install or reload the extension.

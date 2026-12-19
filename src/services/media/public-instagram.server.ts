@@ -26,7 +26,7 @@ export function instagramPostId(value: string) {
       'Only public Instagram post URLs are supported by this connector.',
     )
   const id = u.pathname.match(
-    /^\/(?:[A-Za-z0-9._]+\/)?(?:p|reel|tv)\/([A-Za-z0-9_-]+)\/?$/,
+    /^\/(?:[A-Za-z0-9._]+\/)?(?:p|reels?|tv)\/([A-Za-z0-9_-]+)\/?$/,
   )?.[1]
   if (!id) throw new CaptureStopped('Use an Instagram post URL.')
   return id
@@ -156,12 +156,12 @@ export function parsePublicPost(
   )
   const titled = pageTitle.match(/^(.+?) on Instagram: "([\s\S]*)"$/)
   const fromUrl = (value: string) =>
-    new URL(value).pathname.match(/^\/([A-Za-z0-9._]+)\/(?:p|reel|tv)\//)?.[1]
+    new URL(value).pathname.match(/^\/([A-Za-z0-9._]+)\/(?:p|reels?|tv)\//)?.[1]
   const creator = fromUrl(meta('og:url')) ?? fromUrl(url) ?? wrapped?.[1]
   const caption = wrapped?.[3] ?? titled?.[2] ?? description
   const title = caption.split('\n')[0].slice(0, 500) || undefined
   const contentType =
-    /\/(reel|tv)\//.test(meta('og:url')) ||
+    /\/(reels?|tv)\//.test(meta('og:url')) ||
     meta('og:video') ||
     meta('og:video:secure_url')
       ? 'video'

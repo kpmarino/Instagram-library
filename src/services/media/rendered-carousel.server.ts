@@ -13,6 +13,10 @@ import { parsePublicPost } from './public-instagram.server'
 type DomSnapshot = {
   postUrl: string
   restriction: boolean
+  caption?: string
+  creator?: string
+  videoControlPresent?: boolean
+  videoPlaying?: boolean
   signature: string
   slideKey: number | null
   hasNext: boolean
@@ -28,6 +32,7 @@ type DomSnapshot = {
 }
 type DomApi = {
   snapshot: () => DomSnapshot
+  activate: () => string | null
   step: (direction: 'next' | 'previous') => void
 }
 const identity = (value: string) => {
@@ -56,6 +61,18 @@ export async function activePostMedia(page: Page) {
     )
   } catch {
     return undefined
+  }
+}
+
+export async function activatePostMedia(page: Page) {
+  try {
+    return await page.evaluate(() =>
+      (
+        globalThis as unknown as { personalLibraryCapture: DomApi }
+      ).personalLibraryCapture.activate(),
+    )
+  } catch {
+    return null
   }
 }
 
@@ -267,7 +284,7 @@ export async function readRenderedCarousel(
           checkState()
         },
       },
-      post.metadata.carouselSlideCount ?? (/\/(reel|tv)\//.test(url) ? 1 : 0),
+      post.metadata.carouselSlideCount ?? (/\/(reels?|tv)\//.test(url) ? 1 : 0),
     )
   } catch (error) {
     if (
@@ -292,7 +309,7 @@ export async function readRenderedCarousel(
     }
   }
   const assets = collected.assets
-  const reel = /\/(reel|tv)\//.test(url)
+  const reel = /\/(reels?|tv)\//.test(url)
   const hasVideo =
     collected.videoSlides.length > 0 || reel || post.contentType === 'video'
   const hasImage =

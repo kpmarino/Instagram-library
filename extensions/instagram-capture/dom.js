@@ -126,6 +126,100 @@
     }
     return true
   }
+  function details(root) {
+    // Captions may be split by BRs and hashtag links. Stay inside the selected
+    // post, never flatten the feed or the comments into the saved description.
+    let scope = root
+    for (
+      let depth = 0;
+      scope && depth < 16;
+      depth++, scope = scope.parentElement
+    ) {
+      if (scope.querySelectorAll('[aria-label="Video player"]').length > 1)
+        break
+      const candidates = [
+        ...scope.querySelectorAll('h1, [role="button"] [dir="auto"], span'),
+      ]
+      const readable = candidates.filter(
+        (el) => visible(el) && !el.querySelector?.('video,img'),
+      )
+      const caption =
+        readable.find((el) => el.tagName === 'H1') ||
+        readable.find(
+          (el) =>
+            el.getAttribute('dir') === 'auto' &&
+            el.closest?.('[role="button"]') &&
+            (el.innerText || '').trim().length > 30,
+        ) ||
+        readable.find(
+          (el) =>
+            el.tagName === 'SPAN' &&
+            el.querySelector?.('br') &&
+            ![...el.querySelectorAll('span')].some((child) =>
+              child.querySelector?.('br'),
+            ),
+        )
+      if (caption) {
+        const creator = [...scope.querySelectorAll('a[href]')]
+          .map((el) => {
+            try {
+              return new URL(
+                el.getAttribute('href'),
+                location.href,
+              ).pathname.match(/^\/([A-Za-z0-9._]+)\/(?:reels\/)?$/)?.[1]
+            } catch {
+              return undefined
+            }
+          })
+          .find(
+            (name) =>
+              name &&
+              !['explore', 'accounts', 'reels', 'stories'].includes(name),
+          )
+        return {
+          caption: (caption.innerText || caption.textContent || '')
+            .trim()
+            .slice(0, 20000),
+          creator,
+        }
+      }
+      if (scope.tagName === 'MAIN' || scope.tagName === 'BODY') break
+    }
+    return {}
+  }
+  function activate() {
+    const root = context()
+    const video = [...root.querySelectorAll('video')].find((el) =>
+      active(el, root),
+    )
+    if (video && !video.paused && !video.ended) return null
+    const play = [
+      ...root.querySelectorAll(
+        '[aria-label="Press to play"], [aria-label="Play button icon"]',
+      ),
+    ]
+      .map((el) => el.closest('button,[role="button"]') || el)
+      .find(
+        (el) => visible(el) && Number(getComputedStyle(el).opacity || 1) > 0,
+      )
+    if (play) {
+      play.click()
+      return 'play'
+    }
+    const media =
+      video ||
+      [...root.querySelectorAll('img')].find(
+        (el) =>
+          active(el, root) &&
+          el.getBoundingClientRect().width > 180 &&
+          !el.closest('a'),
+      )
+    if (media) {
+      media.click()
+      return 'reveal'
+    }
+    return null
+  }
   function snapshot() {
     const root = context()
     const sizeable = (el) =>
@@ -206,6 +300,11 @@
       postUrl: location.href,
       restriction,
       videoPresent: !!video,
+      videoControlPresent: [
+        ...target.querySelectorAll(
+          '[aria-label="Press to play"], [aria-label="Play button icon"]',
+        ),
+      ].some(visible),
       videoPlaying:
         !!videoElement && !videoElement.paused && !videoElement.ended,
       videoDuration: Number.isFinite(videoElement?.duration)
@@ -239,6 +338,7 @@
         image?.getAttribute('srcset'),
         poster,
       ].join('|'),
+      ...details(root),
       description: meta('og:description'),
       title: meta('og:title'),
       sourceUrl: meta('og:url') || location.href,
@@ -246,6 +346,7 @@
   }
   globalThis.personalLibraryCapture = {
     snapshot,
+    activate,
     step(direction) {
       const control = navigation(context(), direction)
       if (!control)
