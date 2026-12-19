@@ -32,7 +32,8 @@
     "capture:retry-images": "node --env-file-if-exists=.env --import tsx scripts/retry-capture-images.ts",
     "test:render": "node --import tsx scripts/test-rendered-capture.ts",
     "test:recording": "node --import tsx scripts/test-playback-recording.ts",
-    "capture:audit": "node --env-file-if-exists=.env --import tsx scripts/audit-captures.ts"
+    "capture:audit": "node --env-file-if-exists=.env --import tsx scripts/audit-captures.ts",
+    "capture:videos": "node --env-file-if-exists=.env --import tsx scripts/download-videos.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1149.0",

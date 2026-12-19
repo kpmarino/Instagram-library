@@ -132,3 +132,7 @@ Implemented locally for review at the owner's request: historical issues are rec
 ## Automatic Playback Recording — December 19
 
 Implemented locally at the owner's explicit request for automation: queued video slides can be replayed from the beginning, recorded through the selected media element and stored automatically with recorded-playback provenance. Existing covers no longer suppress a missing-video attempt. Awaited carousel visits, source/access checks, byte/time limits and explicit fallback issues preserve partial results. The manual tab recorder remains available. This supersedes earlier manual-only video statements for the worker; see the [queue contract](../../docs/reference/reference-capture-queue.md#automatic-playback-recording) and [scope decision](23_BROWSER_CAPTURE_AND_RECORDING.md#december-19-automatic-playback-recording-request). Human review remains pending.
+
+## December 1 Video File Downloads
+
+Implemented in the isolated video-downloads worktree in response to Keily's direct request: a local batch command downloads exact-post published CDN video files for video/mixed items without active saved videos, validates playable tracks and stored checksums, and preserves owner metadata. This does not change the ordinary image worker. Live results and review state are recorded separately. See [video downloads](../../docs/reference/reference-video-downloads.md).
