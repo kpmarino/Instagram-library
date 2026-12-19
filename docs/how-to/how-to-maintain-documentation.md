@@ -20,7 +20,7 @@ If the private package registry is already configured, `npx @asg-architects/docu
 
 ## Update Documents
 
-Change planning when intent changes; change technical reference when behavior changes. Use the planning index for requirements/ADRs and the technical index for operational docs. Update capability states only with implementation evidence.
+Change planning when intent changes; change technical reference when behavior changes. Use the planning index for requirements/ADRs and the technical index for operational docs. Update capability states only with implementation evidence. Record user-facing changes under Unreleased in the [changelog](../../CHANGELOG.md).
 
 Re-run scaffold init without `--force` to preserve tailored content. Do not force-overwrite this project's Mac paths, review policy or populated planning files.
 
@@ -36,4 +36,4 @@ Lint includes dot directories containing agent rules. Link checks validate local
 
 ## Commit
 
-Use a local `docs:` commit with accurate source/review metadata. Keep sandboxing enabled; Git operations may require scoped permission. GitHub setup and PRs remain deferred by the user.
+Use a local `docs:` commit with accurate source/review metadata. Keep sandboxing enabled; Git operations may require scoped permission. Sync changes to GitHub when requested.

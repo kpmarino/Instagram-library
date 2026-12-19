@@ -124,3 +124,7 @@ Directly requested and implemented in queue-recovery: the spawned worker browser
 ## December 1 Video File Downloads
 
 Implemented in the isolated video-downloads worktree in response to Keily's direct request: a local batch command downloads exact-post published CDN video files for video/mixed items without active saved videos, validates playable tracks and stored checksums, and preserves owner metadata. This does not change the ordinary image worker. Live results and review state are recorded separately. See [video downloads](../../docs/reference/reference-video-downloads.md).
+
+## Gallery and Post Details
+
+Implemented video-first media sliders in gallery cards and post details, with explicit post editing and selected-file settings. The gallery displays up to five columns on wide screens. Unknown library URLs show a missing-page screen with a return link. See the [post details reference](../../docs/reference/reference-post-details.md).

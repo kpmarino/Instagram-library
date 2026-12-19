@@ -2,10 +2,9 @@
 
 ## Start and Sign In
 
-From the UI implementation worktree:
+From the repository checkout:
 
 ```bash
-cd /Users/KevinM/Projects/instagram-library/.worktrees/capture-queue
 npm ci
 npm run local:setup
 npm run auth:setup
@@ -20,7 +19,7 @@ If Colima is stopped, start your native runtime first; see [Local Development Ru
 
 ## Browse Your Library
 
-The home page is your Library. Choose Library in the header to return to the newest saved links and clear any search or pagination. Open a saved URL to view the original source in a separate tab. Choose Details beside a saved link to view attached files or add images/videos you already have.
+The home page is your Library. Choose Library in the header to return to the newest saved links and clear any search or pagination. Open a saved URL to view the original source in a separate tab. Choose **Details** beside a saved link to view attached files or add images and videos you already have. If a library URL no longer resolves, choose **Back to the library** on the missing-page screen.
 
 ## Capture and Annotate
 
@@ -50,7 +49,7 @@ AI extraction takes place in your own external tool. The app does not access tha
 
 ## Attach and View Media
 
-Run `npm run media:setup` and `npm run media:up` in the media implementation worktree, then restart the dev server. Choose Details beside a saved post, expand **Capture & uploads**, select its images and videos, and adjust the upload order with Up/Down. Choose Attach media. New files append to that same post; duplicate bytes are kept once.
+Run `npm run media:setup` and `npm run media:up` from the repository checkout, then restart the dev server. Choose Details beside a saved post, expand **Capture & uploads**, select its images and videos, and adjust the upload order with Up/Down. Choose Attach media. New files append to that same post; duplicate bytes are kept once.
 
 Enter the total number of files only if you checked the entire original post. Without this confirmation the archive remains partial. The media slider displays videos first, then images in capture order. Videos have playback controls. Close the viewer with the close button or Escape. This flow makes no Instagram requests; it requires files you supply. See [Media Reference](../reference/reference-media-capture.md) for supported formats and limits.
 
@@ -68,7 +67,7 @@ During Bulk add, select an existing collection or enter a New collection name an
 
 Use Filter by hashtag to match hashtags from captured captions. It combines with the selected collection and search. A link with no captured caption will not have source hashtags yet. Hashtags do not assign a collection automatically.
 
-Browse each post’s media directly in its gallery card or choose **Details** for a larger viewer. Use the arrows, the left and right arrow keys when focused on the slider, or a horizontal swipe. The viewer shows the caption, hashtags and notes alongside the media on desktop and below it on smaller screens. Choose **Edit** to change post metadata or **Capture & uploads** to manage the selected file. These local collections are independent of Instagram Saved collections.
+Browse each post’s media directly in its gallery card or choose **Details** for a larger viewer. Use the arrows, the left and right arrow keys when focused on the slider, or a horizontal swipe. The gallery expands to four cards per row at 1536 CSS pixels and five at 1792 CSS pixels. The viewer shows the caption, hashtags and notes alongside the media at wider viewport sizes and below it on smaller screens. Choose **Edit** to change post metadata or **Capture & uploads** to manage the selected file. These local collections are independent of Instagram Saved collections.
 
 ## Collection Menu and Unattended Downloads
 
