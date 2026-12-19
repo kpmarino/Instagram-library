@@ -1,5 +1,11 @@
 # Capture Instagram Images and Record Playback Locally
 
+## Capture Media Automatically
+
+Open a saved post's details in [the local library](http://127.0.0.1:3000/), then choose **Capture & uploads → Capture from Instagram → Refresh media**. The existing queue worker validates retained full images and, when a video is missing, attempts to play and record the selected video automatically. Collection captures use the same path. Playback takes real time; progress and any remaining issues appear in the capture queue. No screen-sharing picker or browser extension is required for this worker recording.
+
+Supported recordings are saved as recorded playback with available audio tracks, rather than original downloads. The existing byte and operation limits apply. If the player cannot be recorded or finish within those limits, use the manual steps below. See the [queue contract](../reference/reference-capture-queue.md#automatic-playback-recording).
+
 ## Capture a Full Carousel
 
 1. Open the saved post's details in [the local library](http://127.0.0.1:3001/), then expand **Capture & uploads → Image capture and video recording**.
@@ -14,10 +20,10 @@ If a video is playing, its static cover is absent, or an unfinished video has no
 
 Video slides contribute static covers, not their video originals. The archive remains partial until you review completeness. Older source previews are hidden automatically when full CDN images arrive; their stored bytes and metadata remain recoverable.
 
-## Record a Video
+## Record a Video Manually
 
 1. Open the local library in Chrome or Edge and sign in. Open the Instagram post in another tab in that browser.
-2. In the saved item's **Capture & uploads → Image capture and video recording** section, choose **Start recording**.
+2. In the saved item's **Capture & uploads → Capture from Instagram → Manual video recording** section, choose **Start recording**.
 3. Use the browser's picker to select the Instagram tab and enable tab audio if desired. Then choose the browser’s **Share** button to grant recording access to that tab. This browser-owned label cannot be changed by the app; it does not publish the recording. Screen/window selections are rejected. The app does not request your microphone or camera.
 4. Play the post normally in Instagram. Stop recording in the library or stop sharing in the browser.
 5. Review the video, confirm that it shows the selected post and choose **Attach recording**, or discard it.

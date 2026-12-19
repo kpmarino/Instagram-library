@@ -3,7 +3,7 @@
 **Project:** Instagram Library
 **Owner:** Kevin
 **Status:** Implemented; code review pending
-**Last Updated:** 2026-10-11
+**Last Updated:** 2026-12-19
 
 ## Direct Authorization and Requirements
 
@@ -48,3 +48,9 @@ The owner explicitly clarified that the worker should read the rendered Instagra
 ## October 16 Automatic Carousel Request
 
 The owner subsequently requested that the spawned browser navigate carousels and retrieve their images, then requested 6–10 seconds between navigation actions and no other worker wait below 1,000 milliseconds. This authorizes bounded Next/Previous interaction within each queued post, with source restriction stops preserved. The implementation reuses active-frame helper detection, confirms slide transitions and end state, retains partial media, and keeps actual video recording separate. It does not authorize resuming an HTTP 429 stop, importing account cookies, crawling related posts or replaying private APIs. See the [implemented queue contract](../../docs/reference/reference-capture-queue.md#automatic-carousel-navigation-and-pacing).
+
+## December 19 Automatic Playback Recording Request
+
+The owner asked why the agent could not initiate recording, then explicitly requested: “update the code for this so it can be automated.” This expands queued acquisition to automatic recording of the selected rendered video element, replaying from its beginning and attaching successful recordings through the existing worker storage path. It supersedes the earlier manual-only video boundary for queued posts. The browser's native media-element capture stream is used when available; desktop/tab sharing permission is not requested or bypassed. The existing manual permission-based recorder remains a fallback.
+
+Recording remains scoped to queued posts, with existing isolated browsers, sandboxing, identity/access checks, pacing, file and operation limits. Blob/manifest reconstruction, private API replay, account profile import, related-feed crawling and restriction bypass remain outside scope. Successful files retain recorded-playback provenance and partial archive completeness. See [automatic recording](../../docs/reference/reference-capture-queue.md#automatic-playback-recording). Human code review remains pending.

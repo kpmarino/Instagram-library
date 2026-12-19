@@ -137,25 +137,24 @@ export async function captureQueueTick(
         ).length,
         completeBrowser ? (browser?.assets?.length ?? 0) : 0,
       )
+      const retainedVideoMissing =
+        (['video', 'mixed'].includes(item.contentType ?? '') ||
+          /\/(reels?|tv)\//.test(item.originalUrl) ||
+          ['video-only', 'video-or-mixed', 'mixed'].includes(
+            String(item.sourceMetadata.mediaClassification),
+          )) &&
+        !existing.some(
+          (asset) => !asset.disabledAt && asset.mimeType.startsWith('video/'),
+        )
       if (
         retainedImages &&
         retainedImages === expectedImages &&
-        !missingSlides
+        !missingSlides &&
+        !retainedVideoMissing
       ) {
-        const videoMissing =
-          (['video', 'mixed'].includes(item.contentType ?? '') ||
-            /\/(reels?|tv)\//.test(item.originalUrl) ||
-            ['video-only', 'video-or-mixed', 'mixed'].includes(
-              String(item.sourceMetadata.mediaClassification),
-            )) &&
-          !existing.some(
-            (a) => !a.disabledAt && a.mimeType.startsWith('video/'),
-          )
         return {
           skipped: false,
-          stopReason: videoMissing
-            ? 'Uncropped images already saved; actual video still needs user-initiated recording.'
-            : undefined,
+          stopReason: undefined,
           issueCategory: 'video-needed' as const,
         }
       }
@@ -293,7 +292,7 @@ export async function captureQueueTick(
           objectKey: key,
           originalUrl: file.originalUrl,
           role: file.mime.startsWith('video/')
-            ? 'original'
+            ? (file.role ?? 'original')
             : source.metadata.imageSelection === 'rendered-cdn'
               ? 'source-image'
               : 'preview',
@@ -363,7 +362,7 @@ export async function captureQueueTick(
         !existing.some((a) => !a.disabledAt && a.mimeType.startsWith('video/'))
       if (!stopReason && videoMissing)
         stopReason =
-          'Video detected; actual video still needs user-initiated recording.'
+          'Automatic playback recording was unavailable or incomplete. Use Record video for this post.'
       if (!stopReason && source.metadata.carouselNeedsBrowser)
         stopReason =
           'Exposed images saved; remaining carousel slides need browser review.'

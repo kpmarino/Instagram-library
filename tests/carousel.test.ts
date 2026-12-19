@@ -166,3 +166,35 @@ it('recognises video-only retrieval without requiring any cover image', async ()
     assets: [],
   })
 })
+
+it('awaits playback before navigating and uses controls revealed at its end', async () => {
+  const first = {
+    ...slides(1)[0],
+    videoPresent: true,
+    videoEnded: false,
+    hasNext: false,
+  }
+  const second = { ...slides(2)[1] }
+  let recorded = false
+  const a = {
+    snapshot: vi.fn(async (previous?: CarouselSlide) =>
+      previous ? second : first,
+    ),
+    step: vi.fn(async () => {
+      expect(recorded).toBe(true)
+    }),
+    check: vi.fn(),
+    visit: vi.fn(async (slide: CarouselSlide, position: number) => {
+      if (!position) {
+        await Promise.resolve()
+        recorded = true
+        return { ...slide, hasNext: true, videoEnded: true }
+      }
+    }),
+  }
+  const result = await walkCarousel(a)
+  expect(result.reachedEnd).toBe(true)
+  expect(result.videoSlides).toEqual([0])
+  expect(result.imageSlides).toEqual([1])
+  expect(a.step).toHaveBeenCalledOnce()
+})

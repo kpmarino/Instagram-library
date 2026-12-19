@@ -338,13 +338,20 @@ export async function downloadPublicPost(
 // Both HTTP fixtures and the rendered worker share the exact same signed-URL,
 // byte-limit and sequential download policy.
 export async function downloadPostMedia(
-  post: ReturnType<typeof parsePublicPost>,
+  post: ReturnType<typeof parsePublicPost> & {
+    recordedFiles?: import('./record-playback.server').RecordedFile[]
+  },
   fetcher: typeof fetch = fetch,
   signal = AbortSignal.timeout(90000),
   trace?: TraceRecorder,
 ) {
-  const files = []
-  let total = 0
+  const files: {
+    bytes: Buffer
+    mime: string
+    originalUrl: string
+    role?: 'recorded-playback'
+  }[] = [...(post.recordedFiles ?? [])]
+  let total = files.reduce((sum, file) => sum + file.bytes.length, 0)
   // One post operation, with sequential media requests and no discovery/crawling.
   let stopReason: string | undefined = post.metadata.missingImages
     ? 'Some post images expose only cropped or sized variants. Retry or review browser capture.'

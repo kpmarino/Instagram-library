@@ -17,7 +17,10 @@ export type CarouselAdapter = {
   snapshot: (previous?: CarouselSlide) => Promise<CarouselSlide>
   step: (direction: 'next' | 'previous') => Promise<void>
   check: () => void
-  visit?: (slide: CarouselSlide, position: number) => void
+  visit?: (
+    slide: CarouselSlide,
+    position: number,
+  ) => void | Promise<CarouselSlide | void>
 }
 export async function walkCarousel(
   adapter: CarouselAdapter,
@@ -62,7 +65,8 @@ export async function walkCarousel(
     }
     seenSlides.add(current.key)
     visitedSlides++
-    adapter.visit?.(current, slide)
+    const visited = await adapter.visit?.(current, slide)
+    if (visited) current = visited
     if (current.videoPresent) videoSlides.push(slide)
     else if (current.asset) imageSlides.push(slide)
     const usable =

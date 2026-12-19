@@ -9,6 +9,8 @@ import { walkCarousel, type CarouselSlide } from '../../domain/media/carousel'
 import { isUncroppedInstagramMediaUrl } from '../../domain/media/source-info'
 import type { TraceRecorder } from '../../domain/media/capture-trace'
 import { parsePublicPost } from './public-instagram.server'
+import { recordPlayback, type RecordedFile } from './record-playback.server'
+import { MAX_CAPTURE_BYTES, MAX_FILE_BYTES } from '../../domain/media/files'
 
 type DomSnapshot = {
   postUrl: string
@@ -84,6 +86,7 @@ export async function readRenderedCarousel(
   check: () => void,
   trace?: TraceRecorder,
   options: {
+    recordVideos?: boolean
     stepTimeoutMs?: number
     walkTimeoutMs?: number
     navigationPause?: (
@@ -99,6 +102,13 @@ export async function readRenderedCarousel(
       captureTiming.walkTimeoutMs,
       options.walkTimeoutMs ?? captureTiming.walkTimeoutMs,
     )
+  const recordedFiles: RecordedFile[] = []
+  const recordings: {
+    slide: number
+    duration?: number
+    audio?: boolean
+    reason?: string
+  }[] = []
   const known = new Map(
     post.urls
       .filter(isUncroppedInstagramMediaUrl)
@@ -243,8 +253,47 @@ export async function readRenderedCarousel(
           const slide = await snapshot(previous)
           return slide
         },
-        visit: (slide) => {
+        visit: async (slide, position) => {
           captured.push(slide)
+          if (!options.recordVideos || !slide.videoPresent) return
+          checkState()
+          const result = await recordPlayback(
+            page,
+            url,
+            signal,
+            async () => {
+              checkState()
+              const active = await activePostMedia(page)
+              if (active?.restriction)
+                throw new CaptureStopped(
+                  'Instagram shows an access restriction during recording.',
+                  'restriction',
+                )
+            },
+            deadline,
+            trace,
+            Math.min(
+              MAX_FILE_BYTES,
+              MAX_CAPTURE_BYTES -
+                recordedFiles.reduce((sum, file) => sum + file.bytes.length, 0),
+            ),
+          )
+          recordings.push({
+            slide: position,
+            duration: result.duration,
+            audio: result.audio,
+            reason: result.reason,
+          })
+          if (result.file) recordedFiles.push(result.file)
+          // Playback may reveal terminal controls. Re-read without advancing.
+          const raw = await activePostMedia(page)
+          if (raw)
+            return {
+              ...slide,
+              videoEnded: raw.videoEnded,
+              hasNext: raw.hasNext,
+              hasPrevious: raw.hasPrevious,
+            }
         },
         check: checkState,
         step: async (direction) => {
@@ -362,6 +411,8 @@ export async function readRenderedCarousel(
   })
   return {
     ...post,
+    recordedFiles,
+    recordingIssue: recordings.find((recording) => recording.reason)?.reason,
     urls,
     contentType: hasVideo ? (hasImage ? 'mixed' : 'video') : post.contentType,
     metadata: {
@@ -370,6 +421,16 @@ export async function readRenderedCarousel(
       carouselNeedsBrowser: !collected.reachedEnd,
       carouselWalk: collected,
       retrieval,
+      ...(options.recordVideos && recordings.length
+        ? {
+            playbackRecording: {
+              method: 'recorded-playback',
+              automatic: true,
+              complete: recordings.every((recording) => !recording.reason),
+              recordings,
+            },
+          }
+        : {}),
       mediaClassification: hasVideo
         ? hasImage
           ? 'mixed'

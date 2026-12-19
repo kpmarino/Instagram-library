@@ -31,6 +31,7 @@
     "prebuild": "npm run browser:package",
     "capture:retry-images": "node --env-file-if-exists=.env --import tsx scripts/retry-capture-images.ts",
     "test:render": "node --import tsx scripts/test-rendered-capture.ts",
+    "test:recording": "node --import tsx scripts/test-playback-recording.ts",
     "capture:audit": "node --env-file-if-exists=.env --import tsx scripts/audit-captures.ts"
   },
   "dependencies": {

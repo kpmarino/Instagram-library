@@ -227,7 +227,13 @@ export function MediaDialog({
                     <dt className="text-muted-foreground">Post type</dt>
                     <dd className="mt-1">
                       {item.mediaClassification === 'video-only'
-                        ? 'Video-only · requires a saved video file'
+                        ? assets.some(
+                            (asset) =>
+                              !asset.disabledAt &&
+                              asset.mimeType.startsWith('video/'),
+                          )
+                          ? 'Video-only · saved video available'
+                          : 'Video-only · video not saved yet'
                         : item.mediaClassification === 'mixed'
                           ? 'Mixed images and video'
                           : item.contentType === 'video'

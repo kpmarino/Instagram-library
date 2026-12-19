@@ -190,14 +190,14 @@ export function RecordPost({
       aria-label="Record Instagram playback"
       className="flex flex-col gap-3"
     >
-      <h3 className="font-medium">Record video playback</h3>
+      <h3 className="font-medium">Manual video recording</h3>
       <p className="text-sm text-muted-foreground">
-        Open this post in Instagram. Choose its browser tab and enable tab audio
-        in the browser picker, click Share to start recording, play the video,
-        then stop and review. The Share button grants this app access to the
-        selected tab; it does not publish or send the video to anyone. Recording
-        re-encodes playback and may include player controls. Up to 10 minutes or
-        64 MiB.
+        Use this if automatic capture cannot record the video. Open the post in
+        Instagram. Choose its browser tab and enable tab audio in the browser
+        picker, click Share to start recording, play the video, then stop and
+        review. The Share button grants this app access to the selected tab; it
+        does not publish or send the video to anyone. Recording re-encodes
+        playback and may include player controls. Up to 10 minutes or 64 MiB.
       </p>
       {error && (
         <Alert variant="destructive">

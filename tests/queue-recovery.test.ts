@@ -599,11 +599,14 @@ it('does not treat retained covers as captured videos', async () => {
     .set({ contentType: 'video' })
     .where(eq(schema.savedItems.id, item.id))
   await queue([item.id])
-  const download = vi.fn(success)
+  const download = vi.fn(async (...args: Parameters<typeof success>) => ({
+    ...(await success(...args)),
+    contentType: 'video',
+  }))
   expect(await captureQueueTick(database, store, download, future)).toBe(
     'skipped',
   )
-  expect(download).not.toHaveBeenCalled()
+  expect(download).toHaveBeenCalledOnce()
   expect((await readCaptureQueue(database)).report[0].issue).toMatchObject({
     category: 'video-needed',
   })
@@ -914,4 +917,46 @@ it('reconciles old attention against later captures and recordings without rewri
       (job) => job.id === newer.id,
     )?.attention,
   ).toBe(1)
+})
+
+it('records video after reusing a cover and saves playback provenance without replacing owner metadata', async () => {
+  const [item] = await objects(1)
+  await retained(item.id)
+  await db
+    .update(schema.savedItems)
+    .set({ contentType: 'video' })
+    .where(eq(schema.savedItems.id, item.id))
+  const job = await queue([item.id])
+  const download = vi.fn(async (...args: Parameters<typeof success>) => ({
+    ...(await success(...args)),
+    contentType: 'video',
+    files: [
+      {
+        bytes: Buffer.from('recorded-video-bytes'),
+        mime: 'video/webm',
+        originalUrl: item.originalUrl,
+        role: 'recorded-playback' as const,
+      },
+    ],
+  }))
+  expect(await captureQueueTick(database, store, download, future)).toBe(
+    'captured',
+  )
+  expect(download).toHaveBeenCalledOnce()
+  const assets = await db
+    .select()
+    .from(schema.archivedAssets)
+    .where(eq(schema.archivedAssets.itemId, item.id))
+  expect(assets).toHaveLength(2)
+  expect(assets.find((asset) => asset.mimeType === 'video/webm')).toMatchObject(
+    { role: 'recorded-playback', originalUrl: item.originalUrl },
+  )
+  const saved = await db
+    .select()
+    .from(schema.savedItems)
+    .where(eq(schema.savedItems.id, item.id))
+  expect(saved[0]).toMatchObject({ title: 'Owner title', notes: 'Owner notes' })
+  expect(
+    (await readCaptureQueue(database)).jobs.find((row) => row.id === job.id),
+  ).toMatchObject({ captured: 1, attention: 0 })
 })

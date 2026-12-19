@@ -125,6 +125,7 @@ export async function renderInstagramPost(
   signal: AbortSignal,
   trace?: TraceRecorder,
   options: {
+    recordVideos?: boolean
     launch?: () => Promise<Browser>
     timeoutMs?: number
     stepTimeoutMs?: number
@@ -192,7 +193,8 @@ export async function renderInstagramPost(
       if (
         !allowedRenderRequest(request.url(), url, false) ||
         (request.isNavigationRequest() && !mainNavigation) ||
-        ['media', 'font'].includes(request.resourceType())
+        request.resourceType() === 'font' ||
+        (request.resourceType() === 'media' && !options.recordVideos)
       )
         return route.abort()
       return route.fallback()
@@ -410,10 +412,18 @@ export async function downloadRenderedPost(
   fetcher: typeof fetch = fetch,
   signal = AbortSignal.timeout(captureTiming.operationTimeoutMs),
   trace?: TraceRecorder,
-) {
-  const post = await renderInstagramPost(url, signal, trace)
+): Promise<Awaited<ReturnType<typeof downloadPostMedia>>> {
+  const post = await renderInstagramPost(url, signal, trace, {
+    recordVideos: true,
+  })
   try {
     const source = await downloadPostMedia(post, fetcher, signal, trace)
+    if (post.recordingIssue && !source.stopReason)
+      return {
+        ...source,
+        stopReason: post.recordingIssue,
+        issueCategory: 'video-needed',
+      }
     if (!source.stopReason && !post.metadata.carouselWalk.reachedEnd)
       return {
         ...source,

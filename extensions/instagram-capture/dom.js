@@ -1,5 +1,6 @@
 // Runs only in the invoked tab's isolated extension world. No page scripts or private state are read.
 ;(() => {
+  let selectedVideo = null
   const visible = (el) => {
     const r = el.getBoundingClientRect()
     const css = getComputedStyle(el)
@@ -221,6 +222,7 @@
     return null
   }
   function snapshot() {
+    selectedVideo = null
     const root = context()
     const sizeable = (el) =>
       el.naturalWidth > 180 || el.getBoundingClientRect().width > 180
@@ -284,6 +286,7 @@
         (el) => el.tagName === 'IMG' && sizeable(el),
       ) || images[0]
     const video = videoElement
+    selectedVideo = videoElement || null
     const poster = videoElement?.getAttribute('poster')
     const meta = (key) =>
       document
@@ -346,6 +349,10 @@
   }
   globalThis.personalLibraryCapture = {
     snapshot,
+    video() {
+      snapshot()
+      return selectedVideo
+    },
     activate,
     step(direction) {
       const control = navigation(context(), direction)

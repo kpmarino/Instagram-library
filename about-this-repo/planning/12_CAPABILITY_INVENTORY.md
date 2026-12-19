@@ -3,7 +3,7 @@
 **Project:** Instagram Library
 **Owner:** Keily
 **Status:** Draft
-**Last Updated:** 2026-10-14
+**Last Updated:** 2026-12-19
 
 ## Purpose
 
@@ -128,3 +128,7 @@ Implemented locally for review: Bulk add accepts up to 10,000 entries / 2,000,00
 ## Activity Reconciliation and Food Capture — December 18
 
 Implemented locally for review at the owner's request: historical issues are reconciled against later completion/media evidence without rewriting original outcomes, and resolved issues are excluded from retry. Rendered acquisition recognizes plural Reel URLs, bounded two-stage playback controls and split recipe captions. Food was found to have 196 unattempted posts and was queued with existing pacing. Covers remain distinct from video recordings. See the [queue contract](../../docs/reference/reference-capture-queue.md#current-attention-versus-historical-issues). Human review remains pending.
+
+## Automatic Playback Recording — December 19
+
+Implemented locally at the owner's explicit request for automation: queued video slides can be replayed from the beginning, recorded through the selected media element and stored automatically with recorded-playback provenance. Existing covers no longer suppress a missing-video attempt. Awaited carousel visits, source/access checks, byte/time limits and explicit fallback issues preserve partial results. The manual tab recorder remains available. This supersedes earlier manual-only video statements for the worker; see the [queue contract](../../docs/reference/reference-capture-queue.md#automatic-playback-recording) and [scope decision](23_BROWSER_CAPTURE_AND_RECORDING.md#december-19-automatic-playback-recording-request). Human review remains pending.

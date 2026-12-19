@@ -24,12 +24,12 @@ export function BrowserCapture({
     >
       {!fullRefreshOnly && (
         <>
-          <h3 className="font-medium">Normal image refresh</h3>
+          <h3 className="font-medium">Automatic media capture</h3>
           <p className="text-sm text-muted-foreground">
-            Validates previously saved full images first, then loads the post in
-            an isolated browser when needed and waits for uncropped image links,
-            including video covers, then navigates the carousel with paced
-            clicks. Incomplete captures can still be reviewed with the helper.
+            Reuses saved full images and opens the post when media is missing.
+            The queue follows carousel slides and records supported videos from
+            beginning to end automatically. Playback takes real time. If a
+            recording cannot finish, use manual recording below.
           </p>
           <FieldLabel>
             <Checkbox
@@ -58,7 +58,7 @@ export function BrowserCapture({
                 setPacingEnabled(true)
                 window.dispatchEvent(new Event('library-capture-queued'))
                 setNotice(
-                  'Images and video covers are queued for refresh. Previously saved full images will be validated first; other posts will be rendered before downloading. The queue shows pacing and pause status; use the helper for missing slides.',
+                  'Media capture is queued. Saved full images are validated first; missing videos use automatic playback recording when supported. Follow progress and any remaining issues in the capture queue.',
                 )
               } catch (e) {
                 setNotice((e as Error).message)
@@ -67,7 +67,7 @@ export function BrowserCapture({
               }
             }}
           >
-            Refresh images
+            Refresh media
           </Button>
           <Separator />
         </>
@@ -76,8 +76,8 @@ export function BrowserCapture({
       <p className="text-sm text-muted-foreground">
         Use this when normal refresh misses a loaded image or later slides. The
         helper reads the rendered post, follows Next and Go back, and downloads
-        exposed CDN images. It captures still images and video covers only; use
-        Record video playback below for video files.
+        exposed CDN images. This helper captures still images and video covers.
+        Use manual recording below if automatic video capture cannot finish.
       </p>
       <a
         className="self-start text-sm underline underline-offset-4"
