@@ -1,0 +1,9 @@
+# Single Instagram Post Test — 2026-10-09
+
+Kevin explicitly authorized opening Instagram to capture information and requested a test of one saved link. Opened `https://www.instagram.com/swaggy_nailbox/p/DdpyCRfAWhg/` in the normal in-app browser. The displayed photo, creator and caption were available without entering credentials. Used the browser's media-download operation for that exact displayed image; no comment/profile links, private APIs, hidden page state, carousel traversal or Save/Unsave controls were used. A sign-in prompt was shown, so source browsing stopped. The download tool unexpectedly stalled for about 154 minutes; no automated retries were issued. This is a material reliability limit for this agent-assisted path.
+
+Imported one JPEG to the existing saved item and retained it intentionally as Kevin's requested real test capture. Added validated browser-selected source metadata, source caption/creator search, private previews and an original-source link in the viewer. Owner title/notes and saved date were preserved. The capture is partial, not a verified complete carousel. Browser confirmed the archived image loaded at 2160 × 2880. No Instagram save was removed.
+
+Validation: 42 tests passed, typecheck and build passed. Documentation and format checks passed. A regression test covers qualified preview lookup; Drizzle's unqualified column rendering initially made the correlated subquery return no image. Explicit outer-table qualification fixed it. A dev-server restart was needed for the updated server query.
+
+Screenshot: `/private/tmp/instagram-first-real-capture.jpg`. The local server runs from `.worktrees/instagram-post-test` on port 3000. Existing schema supports the metadata; no migration was needed. This is an agent-assisted single-post test; an automatic capture button, browser extension/handoff and complete carousel/video acquisition are still unimplemented. Human review remains pending.

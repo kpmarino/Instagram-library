@@ -266,3 +266,163 @@ it('throttles repeated login attempts', async () => {
     response = await handle(request({ action: 'login', password: 'wrong' }))
   expect(response?.status).toBe(429)
 })
+
+it('sorts all eight modes using displayed author, missing authors last and pinned items first', async () => {
+  const { listItems } = await import('../src/services/library/items.server')
+  const fixture = [
+    {
+      title: 'Zulu',
+      creator: 'z',
+      metadataOverrides: { creator: '@a' },
+      savedAt: new Date('2026-01-03'),
+      updatedAt: new Date('2026-01-01'),
+    },
+    {
+      title: 'Alpha',
+      creator: 'B',
+      metadataOverrides: {},
+      savedAt: new Date('2026-01-01'),
+      updatedAt: new Date('2026-01-03'),
+    },
+    {
+      title: 'Middle',
+      creator: null,
+      metadataOverrides: {},
+      savedAt: new Date('2026-01-02'),
+      updatedAt: new Date('2026-01-02'),
+    },
+  ]
+  const inserted = await db
+    .insert(schema.savedItems)
+    .values(
+      fixture.map((item, index) => ({
+        ...item,
+        source: 'instagram',
+        notes: 'sort-case-verify',
+        originalUrl: `https://www.instagram.com/p/SORT${index}/`,
+        canonicalUrl: `https://www.instagram.com/p/SORT${index}/`,
+      })),
+    )
+    .returning()
+  const expected = {
+    'saved-desc': ['Zulu', 'Middle', 'Alpha'],
+    'saved-asc': ['Alpha', 'Middle', 'Zulu'],
+    'updated-desc': ['Alpha', 'Middle', 'Zulu'],
+    'updated-asc': ['Zulu', 'Middle', 'Alpha'],
+    'title-asc': ['Alpha', 'Middle', 'Zulu'],
+    'title-desc': ['Zulu', 'Middle', 'Alpha'],
+    'author-asc': ['Zulu', 'Alpha', 'Middle'],
+    'author-desc': ['Alpha', 'Zulu', 'Middle'],
+  }
+  for (const [sort, names] of Object.entries(expected)) {
+    const result = await listItems(
+      database(),
+      'sort-case-verify',
+      0,
+      'all',
+      '',
+      'all',
+      false,
+      'exact',
+      sort,
+    )
+    expect(result.items.map((x) => x.title)).toEqual(names)
+  }
+  await db
+    .update(schema.savedItems)
+    .set({ pinned: true })
+    .where(eq(schema.savedItems.id, inserted[0].id))
+  const pinned = await listItems(
+    database(),
+    'sort-case-verify',
+    0,
+    'all',
+    '',
+    'all',
+    false,
+    'exact',
+    'title-asc',
+  )
+  expect(pinned.items.map((x) => x.title)).toEqual(['Zulu', 'Alpha', 'Middle'])
+  const [updated] = await db
+    .select()
+    .from(schema.savedItems)
+    .where(eq(schema.savedItems.id, inserted[0].id))
+  expect(updated.savedAt).toEqual(fixture[0].savedAt)
+  expect(updated.updatedAt.getTime()).toBeGreaterThan(
+    fixture[0].updatedAt.getTime(),
+  )
+  const archives = await db
+    .insert(schema.archivedAssets)
+    .values(
+      [
+        {
+          objectKey: 'sort-timestamp-fixture',
+          mimeType: 'image/jpeg',
+          position: 1,
+          altText: 'Shelf',
+        },
+        {
+          objectKey: 'sort-video-fixture',
+          mimeType: 'video/mp4',
+          position: 2,
+          altText: null,
+        },
+        {
+          objectKey: 'sort-hidden-fixture',
+          mimeType: 'image/png',
+          position: 3,
+          altText: null,
+          disabledAt: new Date(),
+        },
+      ].map((asset, index) => ({
+        itemId: inserted[1].id,
+        bucket: 'fixture',
+        byteSize: 10,
+        sha256: String(index).repeat(64),
+        role: 'original',
+        ...asset,
+      })),
+    )
+    .returning({ id: schema.archivedAssets.id })
+  const results = await listItems(database(), 'sort-case-verify', 0)
+  const galleryItem = results.items.find((item) => item.id === inserted[1].id)
+  expect(galleryItem?.mediaSlides).toEqual([
+    { id: archives[0].id, mimeType: 'image/jpeg', altText: 'Shelf' },
+    { id: archives[1].id, mimeType: 'video/mp4', altText: null },
+  ])
+  const [assetUpdated] = await db
+    .select()
+    .from(schema.savedItems)
+    .where(eq(schema.savedItems.id, inserted[1].id))
+  expect(assetUpdated.updatedAt.getTime()).toBeGreaterThan(
+    fixture[1].updatedAt.getTime(),
+  )
+  const [folder] = await db
+    .insert(schema.collections)
+    .values({ name: 'Sort timestamp fixture' })
+    .returning()
+  await db
+    .insert(schema.itemCollections)
+    .values({ itemId: inserted[2].id, collectionId: folder.id })
+  const [membershipUpdated] = await db
+    .select()
+    .from(schema.savedItems)
+    .where(eq(schema.savedItems.id, inserted[2].id))
+  expect(membershipUpdated.updatedAt.getTime()).toBeGreaterThan(
+    fixture[2].updatedAt.getTime(),
+  )
+  await expect(
+    listItems(
+      database(),
+      'sort-case-verify',
+      0,
+      'all',
+      '',
+      'all',
+      false,
+      'exact',
+      'bad-sort',
+    ),
+  ).rejects.toThrow()
+})

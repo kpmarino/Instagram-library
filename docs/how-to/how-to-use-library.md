@@ -2,10 +2,9 @@
 
 ## Start and Sign In
 
-From the UI implementation worktree:
+From the repository checkout:
 
 ```bash
-cd /Users/KevinM/Projects/instagram-library/.worktrees/bulk-links
 npm ci
 npm run local:setup
 npm run auth:setup
@@ -18,11 +17,15 @@ Open `http://127.0.0.1:3000/`. Read the private password locally with `cat .loca
 
 If Colima is stopped, start your native runtime first; see [Local Development Runbook](../runbooks/runbook-local-development.md). The database volume is shared across worktrees through the stable Compose project name.
 
+## Browse Your Library
+
+The home page is your Library. Choose Library in the header to return to the newest saved links and clear any search or pagination. Open a saved URL to view the original source in a separate tab. Choose **Details** beside a saved link to view attached files or add images and videos you already have. If a library URL no longer resolves, choose **Back to the library** on the missing-page screen.
+
 ## Capture and Annotate
 
-Choose Add link. Enter an HTTP(S) URL, an optional title and notes, then Save link. Duplicate captures show a notice and keep your existing title and notes. Choose Edit to update them explicitly. Search matches title, notes or canonical URL; Previous/Next browse additional pages.
+Choose Add link. Enter an HTTP(S) URL, an optional title and notes, then Save link. Duplicate captures show a notice and keep your existing title and notes. Choose Edit to update them explicitly. Search matches title, notes or canonical URL; Numbered pages show your current page and total, with ellipses for longer ranges. Choose Infinite scrolling in Browse mode to append cards as you scroll, or use Load more.
 
-Captured URLs are links only. Media retrieval is not implemented.
+Captured URLs do not automatically fetch media. The Details action attaches local files; choose Start capture to separately queue public Instagram previews.
 
 ## Reset Local Login
 
@@ -40,6 +43,38 @@ Choose Bulk add. Paste one URL per line, then Import links. The app accepts plai
 
 A batch can contain up to 100 nonblank entries and 20,000 characters, within the endpoint's 32 KiB UTF-8 JSON body limit. Blank lines are ignored. The preview shows valid and invalid counts. Each result is labelled Saved, Already saved, Invalid or Failed with its original line number. Existing titles and notes are kept.
 
-Choose Edit list to correct invalid lines. Retry failed links prepares a list containing only failed URLs; choose Import links to submit it. Each URL saves independently, so earlier successful entries remain saved if a later one fails. Repeating a batch after an interruption is safe: duplicates preserve existing data.
+Choose View library after import to close the results and browse your saved links. Choose Edit list to correct invalid lines. Retry failed links prepares a list containing only failed URLs; choose Import links to submit it. Each URL saves independently, so earlier successful entries remain saved if a later one fails. Repeating a batch after an interruption is safe: duplicates preserve existing data.
 
 AI extraction takes place in your own external tool. The app does not access that AI, fetch source pages or download media.
+
+## Attach and View Media
+
+Run `npm run media:setup` and `npm run media:up` from the repository checkout, then restart the dev server. Choose Details beside a saved post, expand **Capture & uploads**, select its images and videos, and adjust the upload order with Up/Down. Choose Attach media. New files append to that same post; duplicate bytes are kept once.
+
+Enter the total number of files only if you checked the entire original post. Without this confirmation the archive remains partial. The media slider displays videos first, then images in capture order. Videos have playback controls. Close the viewer with the close button or Escape. This flow makes no Instagram requests; it requires files you supply. See [Media Reference](../reference/reference-media-capture.md) for supported formats and limits.
+
+## View the Tested Instagram Capture
+
+The saved `swaggy_nailbox` post with ID `DdpyCRfAWhg` has archived preview images and its observed creator/caption. Search that post ID or creator and choose Details. The preview and image are served from local archive storage. Choose Open original on Instagram to inspect the post or manually remove its save there; the library does not unsave posts. This capture is partial, so check the full original post before relying on it as a complete backup.
+
+## Organize Collections and Filter Hashtags
+
+Choose New collection, enter a name such as Nails, and choose Create, then Done. Select its name in the collection navigation to browse it. All items shows your complete library; Unfiled shows posts without a collection.
+
+Choose Move on a card, select a collection and confirm Move. You can also create a destination in that dialog. Choose Unfiled to remove its collection placement. Move keeps the post's media, source information, notes and saved date together.
+
+During Bulk add, select an existing collection or enter a New collection name and choose Create before importing. The new collection is automatically selected. New links are filed there. Already-saved links retain their previous collection placement; use Move if you want to change it explicitly. Creating a collection saves it immediately, even if you cancel the batch.
+
+Use Filter by hashtag to match hashtags from captured captions. It combines with the selected collection and search. A link with no captured caption will not have source hashtags yet. Hashtags do not assign a collection automatically.
+
+Browse each post’s media directly in its gallery card or choose **Details** for a larger viewer. Use the arrows, the left and right arrow keys when focused on the slider, or a horizontal swipe. The gallery expands to four cards per row at 1536 CSS pixels and five at 1792 CSS pixels. The viewer shows the caption, hashtags and notes alongside the media at wider viewport sizes and below it on smaller screens. Choose **Edit** to change post metadata or **Capture & uploads** to manage the selected file. These local collections are independent of Instagram Saved collections.
+
+## Collection Menu and Unattended Downloads
+
+Choose the three dots beside a collection to rename, pin, quick add links, move its items or delete the group. Delete group only keeps posts and media in the library. Move items places all members in the chosen collection or Unfiled and leaves the source group empty. Quick add opens Bulk add with that collection selected.
+
+Run `npm run capture:worker` in another terminal with the same `.env` as the app. Keep it running and the computer awake. Select a collection (or All items/Unfiled), choose the collection pause (default 20 minutes), then Start capture. Import alone saves links without downloading. Each queued group is a snapshot; queue another run for links added afterward.
+
+The worker captures one public post at a time, waits at least one minute between posts and 10–30 minutes after a collection finishes. Pause stops new work; an in-progress capture may finish. Cancel removes that queued job. If access or storage fails, review the displayed stop reason before choosing Resume. There is no automatic source retry.
+
+Public previews remain partial: private/login-required posts and full carousels may be unavailable. Inspect the original before removing its Instagram save. No pause setting guarantees protection from restrictions. See [Queue Reference](../reference/reference-capture-queue.md) for exact limits.

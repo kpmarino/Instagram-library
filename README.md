@@ -1,13 +1,12 @@
 # Instagram Library
 
-Personal saved-content archive built with TanStack Start, React, TypeScript and PostgreSQL/pgvector. The app supports private owner login, duplicate-safe single/bulk URL capture, browsing, substring search and title/notes editing. PWA, imports, media backup and AI remain planned.
+Personal saved-content archive built with TanStack Start, React, TypeScript and PostgreSQL/pgvector. The app supports private owner login, duplicate-safe single and bulk URL capture, collections, search, title and notes editing, and a gallery for archived images and videos. PWA support, Instagram Saved sync and AI enrichment remain planned.
 
 ## Quick Start
 
-Use Node 24 (`.nvmrc`). Run from the separate implementation checkout:
+Use Node 24 (`.nvmrc`). Run from the repository checkout:
 
 ```bash
-cd /Users/KevinM/Projects/instagram-library/.worktrees/bulk-links
 npm ci
 npm run local:setup
 npm run auth:setup
@@ -24,6 +23,7 @@ Open `http://127.0.0.1:3000`. Read `.local-login` locally for the owner password
 - [Technical Documentation](docs/README.md)
 - [Planning and Decisions](about-this-repo/planning/README.md)
 - [Roadmap](ROADMAP.md)
+- [Changelog](CHANGELOG.md)
 - [Cloud Context Reconciliation](about-this-repo/planning/discussions/cloud-context-reconciliation.md)
 - [Documentation Maintenance](docs/how-to/how-to-maintain-documentation.md)
 
@@ -40,7 +40,7 @@ npm run smoke:local
 
 ## Repository Status
 
-Foundation PR #1 is merged on GitHub. UI/session work uses `codex/bulk-links`, based on `codex/library-ui` in a separate worktree with sandboxing enabled. Production deployment remains deferred. Cloud chats remain historical sources; this repository holds the consolidated implementation and planning.
+The repository contains the implementation and planning for local development. Feature work uses separate Git worktrees. Production deployment remains deferred.
 
 ## Ownership and License
 

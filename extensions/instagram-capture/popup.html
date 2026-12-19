@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Capture current post</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <h1>Capture current post</h1>
+    <p>
+      Open one Instagram post, then paste its pairing code from Personal
+      Library. Start from a visible post image.
+    </p>
+    <label for="pair">One-post pairing code</label
+    ><textarea id="pair" rows="4" spellcheck="false"></textarea
+    ><button id="capture">Capture carousel images</button
+    ><button id="stop" disabled>Stop after current step</button>
+    <p id="status" role="status">Nothing is captured until you start.</p>
+    <div id="review" hidden>
+      <h2>Review captured images</h2>
+      <p id="summary"></p>
+      <div id="images"></div>
+      <button id="attach">Attach to paired post</button>
+    </div>
+    <p class="hint">
+      Keep this popup open. One post only, up to 20 slides. Video covers are
+      images; record playback separately in the library. No account cookies or
+      internal APIs are read.
+    </p>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

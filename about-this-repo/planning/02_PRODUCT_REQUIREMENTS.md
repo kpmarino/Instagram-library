@@ -3,7 +3,7 @@
 **Project:** Instagram Library
 **Owner:** Kevin
 **Status:** Draft
-**Last Updated:** 2026-10-08
+**Last Updated:** 2026-10-09
 
 ## Product Overview
 
@@ -38,6 +38,10 @@ The proposed v0.1 includes private login, URL/PWA capture, Shortcut integration,
 
 Preserve user metadata on duplicate capture. Keep secrets server-side. Use keyboard-accessible controls, readable tablet layouts and explicit unavailable/partial archive states. Establish measured performance and hosting budgets before choosing a production provider.
 
+## Personal Archive Boundary
+
+Kevin requires one logical capture per selected post, keeping all its images/videos together, without mass collection or unusual upstream activity. Bulk paste currently stores URLs with no source requests. Future retrieval must follow the [capture constraints](13_PERSONAL_ARCHIVE_CAPTURE.md); one logical operation can require multiple HTTP requests and cannot guarantee freedom from account restrictions.
+
 ## User Experience Requirements
 
 Design for iPad Mini -> iPad -> desktop. iPhone is lower priority for browsing and primarily a capture device. No product design has been approved yet.
@@ -69,3 +73,7 @@ See [Implementation Plan](08_IMPLEMENTATION_PLAN.md); no dates are promised.
 ## Appendix
 
 Source status is recorded in [Cloud Context Reconciliation](discussions/cloud-context-reconciliation.md).
+
+## Photo Library Organization
+
+Direct user requests on 2026-10-09 authorize photo-style cards, detail boxes on hover, named collections such as Nails, moving posts between collections, caption hashtag filtering, and collection creation/selection during bulk link upload. Implemented locally; pending human review. Collections are local organization, independent of Instagram Saved membership. Duplicate bulk ingestion preserves previous filing and metadata; explicit Move changes filing.

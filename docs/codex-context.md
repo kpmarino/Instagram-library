@@ -2,7 +2,7 @@
 
 ## Project
 
-Instagram Library: personal saved-content archive built with TanStack Start, React, TypeScript, PostgreSQL/pgvector and Drizzle. Owner: Kevin. Local-only Git delivery until GitHub is explicitly configured.
+Instagram Library: personal saved-content archive built with TanStack Start, React, TypeScript, PostgreSQL/pgvector and Drizzle. Owner: Keily. GitHub delivery is user-directed.
 
 ## Documentation Hub
 

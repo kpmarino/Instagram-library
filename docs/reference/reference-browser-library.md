@@ -2,13 +2,13 @@
 
 ## Interface
 
-Sign in with the owner password, add a URL with an optional title and notes, search title/notes/canonical URL, and edit titles and notes. Results are ordered by save date then ID, with 25 rows per page. Search is a literal case-insensitive substring query; it is not semantic or indexed full-text search. Empty, loading, error and duplicate feedback states are explicit.
+When authentication is required, sign in with the owner password. Add a URL with an optional title and notes, search title/notes/canonical URL/creator/caption, and edit titles and notes. Results are ordered by save date then ID, with 25 items per page. Search is a literal case-insensitive substring query; it is not semantic or indexed full-text search. Empty, loading, error and duplicate feedback states are explicit.
 
-The shadcn/ui Base UI Nova preset is the component default. Source primitives are in `src/components/ui`; application compositions are in `src/components/library`. The desktop table becomes stacked rows below 768px. Dialogs provide labelled controls, keyboard focus handling and a close/cancel action. Notes are truncated in lists and fully editable in the dialog. URLs open in a separate tab with opener isolation. Capturing a URL does not download its media.
+The shadcn/ui Base UI Nova preset is the component default. Source primitives are in `src/components/ui`; application compositions are in `src/components/library`. The photo grid uses one column on narrow screens, two on small screens and three on wide screens. Collections appear beside it on desktop and above it on mobile. Hovering a card or focusing its article opens a detail box; Details opens the full viewer on touch and keyboard. Dialogs provide labelled controls, keyboard focus handling and a close/cancel action. Notes are truncated in lists and fully editable in the dialog. URLs open in a separate tab with opener isolation. Capturing a URL does not download its media.
 
 ## Internal Endpoint
 
-`GET /api/library?q=...&page=0` requires a valid owner session. It returns `items` and `hasMore`. Search is limited to 200 characters and page numbers to 0–10000. Responses use `Cache-Control: no-store`.
+`GET /api/library?q=...&page=0` requires a valid owner session unless the loopback development login bypass is active. It returns `items`, `hasMore`, `total`, `totalPages`, `collections` (ID/name/pinned/global count), `hashtags` (tag/global count), and `totals` (all/unfiled counts). Search is limited to 200 characters and page numbers to 0–10000. Responses use `Cache-Control: no-store`.
 
 `POST /api/library` requires JSON and an Origin equal to the request URL's origin. Request bodies are limited to 32 KiB.
 
@@ -19,7 +19,7 @@ The shadcn/ui Base UI Nova preset is the component default. Source primitives ar
 | `capture` | `input: {url, title?, notes?}` | 201 new; 200 existing, without metadata overwrite |
 | `edit`    | `input: {id, title, notes}`    | 200 saved; 404 missing                            |
 
-Only login is permitted without a session. Titles have a 500-character limit; notes have a 20000-character limit. Edit rejects extra input fields and cannot change URL, source or saved date. Login throttles at ten attempts per minute per server process. Errors use generic persistence messages; credentials and connection details are not returned.
+When authentication is required, only login is permitted without a session. Titles have a 500-character limit; notes have a 20000-character limit. Edit rejects extra input fields and cannot change URL, source or saved date. Login throttles at ten attempts per minute per server process. Errors use generic persistence messages; credentials and connection details are not returned.
 
 ## Session Model
 
@@ -27,12 +27,47 @@ Opaque 256-bit tokens live in an HttpOnly, SameSite=Strict cookie. Only token di
 
 ## Limits
 
-Single owner; no roles, public sharing, password reset UI or token manager. No PWA caching, import, tags/collections UI, media backup or AI enrichment. Production proxy/origin handling, a shared rate limiter, TLS and backup operations need separate verification before deployment.
+Single owner; no roles, public sharing, password reset UI or token manager. No PWA caching, Instagram export import, manual tag editing, media backup or AI enrichment. Production proxy/origin handling, a shared rate limiter, TLS and backup operations need separate verification before deployment.
 
 ## Bulk Capture
 
-Authenticated `POST /api/library` accepts `{action: "bulk-capture", text: "..."}` under the same session and Origin checks. Text is bounded to 20,000 characters and 1–100 nonblank lines. The existing 32 KiB streamed request limit also applies. Unsupported batch structure returns 400 before any writes. Individual invalid URLs are skipped while valid entries are processed.
+Authenticated `POST /api/library` accepts `{action: "bulk-capture", text: "...", collectionId: "UUID or null"}` under the same session and Origin checks. Text is bounded to 20,000 characters and 1–100 nonblank lines. The existing 32 KiB streamed request limit also applies. Unsupported batch structure returns 400 before any writes. Individual invalid URLs are skipped while valid entries are processed.
 
 Supported line formats are a plain HTTP(S) URL, a URL preceded by a bullet (`-`, `*`, `•`) or number (`1.` or `1)`), a complete Markdown link, or an angle-bracket URL. Each line must contain exactly one URL without embedded whitespace or credentials. Markdown labels are ignored. Arbitrary prose/JSON/CSV/code fences are not interpreted as instructions or metadata.
 
 Returns 200 with `results` (line number, URL, status and optional error) and `counts` (saved, duplicate, invalid, failed). Persistence failures are isolated to their entry, with generic error text. Successful entries commit independently; no all-or-nothing batch transaction exists. Re-imports use the existing canonical URL conflict handling and preserve metadata. No schema migration is needed.
+
+## Collections and Caption Hashtags
+
+GET additionally accepts `collection=all|unfiled|UUID` and `hashtag=...` (up to 200 characters, without the leading #). Both combine with search and pagination. Items include collection memberships, caption hashtags, archived-file/video counts and the first archived image preview. Counts are global, independent of active filters. The hashtag picker lists the first 100 distinct caption hashtags alphabetically; the endpoint can filter any stored caption hashtag.
+
+POST actions require the existing owner session, JSON/body limit and same-Origin checks:
+
+| Action              | Input                                     | Result                                        |
+| ------------------- | ----------------------------------------- | --------------------------------------------- |
+| `create-collection` | `input: {name}`                           | 201 with collection; 400 invalid or duplicate |
+| `move-item`         | `input: {id, collectionId: UUID or null}` | 200 saved; 400 invalid/missing target or item |
+
+Names are trimmed, 1–80 characters, and application-created names reject case-insensitive duplicates under a shared transaction advisory lock. The database's existing name uniqueness constraint remains case-sensitive. Move locks the item, validates the target, then atomically replaces its memberships with one destination. Null makes it Unfiled. Titles, notes, source metadata, save dates and media remain intact. Existing multiple memberships are displayed; an explicit Move replaces them all.
+
+Bulk add offers a collection picker and inline Create. Creating a collection commits immediately, even if the import is later cancelled. Optional `collectionId` defaults to null; a missing target is rejected before ingestion. Each new item and its collection membership commit together. Canonical duplicates keep their existing memberships and metadata. Individual entry failures remain retryable through the bulk report.
+
+Hashtags are derived on read from stored captions, using PostgreSQL `regexp_matches` and `lower`. A hashtag begins at the start or after a non-alphanumeric/non-underscore boundary; its value contains alphanumerics and underscores. Exact normalized values match, so #nail does not match #nails. Duplicates within a caption count once per post. Unicode alphanumeric handling follows the database locale. Captions without hashtags contribute no facets. These source hashtags do not write user tags or choose collections. No upstream calls, workers or schema changes are involved; facets currently scan stored captions and are intended for the personal library scale.
+
+## Collection Menus and Browsing Modes
+
+Migration 0003 adds `collections.pinned`, default false. Pinned groups sort first, then by name. The three-dot menu provides Rename, Quick add links (preselected bulk destination), Move items, Pin/Unpin and Delete collection. Authenticated POST `manage-collection` accepts strict `input` with `kind` and `id`: rename adds `name`; pin adds `pinned`; move adds `destinationId` (UUID or null); delete needs only ID. Names retain the 1–80 character and case-insensitive collision rules.
+
+Move items locks member items and replaces all their memberships with one destination or none; the source group remains. Delete removes only the group/join rows and cancels its queued or active jobs. Items, owner metadata and archived media stay intact. Active cancellation starts its configured collection cooldown.
+
+`total` counts matching results after combined filters; `totalPages` is at least one. Numbered pages show first/last and nearby pages with ellipses for gaps. Infinite scrolling appends 25-item pages, deduplicates by item ID and provides Load more. Filter/mode changes reset to page zero. Both modes query local data only. See [Capture Queue](reference-capture-queue.md) for separately started source requests.
+
+## Development Authentication and Global Capabilities
+
+Loopback development requests use the configured [development login bypass](../how-to/how-to-control-development-features.md). Production and non-loopback requests still require owner sessions. `LIBRARY_AUTH_REQUIRED=true` enables full sign-in testing in development. The existing bearer ingestion and single-use browser pairing tokens remain required independently.
+
+Administration exposes global feature settings for the current single-owner installation. `GET /api/library?view=features` returns effective boolean flags, persisted overrides, environment-locked controls and authentication mode. Authenticated `POST` action `feature-flags-save` accepts only known optional boolean flags. It stores a complete override set and an audit event; owner identity, appearance and AI policy remain unchanged. Disabled capabilities return 403 before performing their action. Global settings remain accessible in read-only mode so the owner can restore capabilities.
+
+## Capture Report Browsing
+
+Activity history uses page scrolling. A run report occupies a full-width table row rather than a narrow column. Its summary and controls remain static above one scrollable issue body within the card. The body is capped at 60% of the dynamic viewport height and supports keyboard scrolling; the activity history adds no enclosing vertical scroll container. Images/Videos/Unknown filters use stored content classification, recorded video evidence and video-recovery requirements. Mixed posts appear in both image and video filters; uncertain posts remain Unknown. Select all applies only to shown unresolved issues. Changing type clears the selection, and Retry remains an explicit separate action. Individual checkboxes preserve report order; successful/resolved issues are not selected.

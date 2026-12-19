@@ -1,0 +1,1 @@
+ALTER TABLE "capture_jobs" ADD COLUMN "pacing_enabled" boolean DEFAULT true NOT NULL;

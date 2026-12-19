@@ -1,3 +1,25 @@
+import { resolveFeatures } from '../../domain/settings/features'
+import {
+  assertFeaturePolicy,
+  featureForAction,
+  readFeaturePolicy,
+  saveFeatureOverrides,
+  FeatureDisabled,
+} from '../settings/features.server'
+import { itemSortInput } from '../../domain/items/sorting'
+import { createBrowserPair } from '../media/browser-capture.server'
+import { readCatalogResource } from '../colors/site-catalog.server'
+import { mediaType } from '../../domain/media/files'
+import { catalogMutation, catalogView } from '../colors/catalog-import.server'
+import {
+  audit,
+  workspaceView,
+  workspaceMutation,
+} from '../workspace/workspace.server'
+import {
+  readCaptureQueue,
+  mutateCaptureQueue,
+} from '../library/capture-queue.server'
 import { createHash, randomBytes } from 'node:crypto'
 import { eq, gt, lt, and } from 'drizzle-orm'
 import { z } from 'zod'
@@ -7,6 +29,15 @@ import { verifyPassword } from './password.server'
 import { saveItem } from '../ingestion/save-item'
 import { listItems, editItem } from '../library/items.server'
 import { bulkSave } from '../ingestion/bulk-save'
+import {
+  createCollection,
+  manageCollection,
+  moveItem,
+  saveToCollection,
+  collectionIdInput,
+  LibraryInputError,
+} from '../library/collections.server'
+import { collections } from '../../db/schema'
 import { parseBulkLinks } from '../../domain/items/bulk'
 
 const COOKIE = 'library_session'
@@ -32,6 +63,26 @@ function json(body: unknown, status = 200, cookie?: string) {
   })
 }
 
+export async function hasOwnerSession(
+  request: Request,
+  database: ReturnType<typeof getDb>,
+) {
+  if (!resolveFeatures(process.env, request.url).authRequired) return true
+  const token = cookieToken(request)
+  if (!/^[a-f0-9]{64}$/.test(token)) return false
+  const [session] = await database
+    .select()
+    .from(ownerSessions)
+    .where(
+      and(
+        eq(ownerSessions.tokenHash, digest(token)),
+        gt(ownerSessions.expiresAt, new Date()),
+      ),
+    )
+    .limit(1)
+  return !!session
+}
+
 // Single-owner process-wide throttle. A shared limiter is required before multi-process deployment.
 let loginWindow = { start: 0, attempts: 0 }
 export async function handleLibrary(
@@ -40,7 +91,8 @@ export async function handleLibrary(
   passwordHash: string | undefined,
 ) {
   try {
-    if (!passwordHash)
+    const runtime = resolveFeatures(process.env, request.url)
+    if (!passwordHash && runtime.authRequired)
       return json(
         { error: 'Owner login is not configured. Run npm run auth:setup.' },
         503,
@@ -77,17 +129,23 @@ export async function handleLibrary(
         return json({ error: 'Invalid request.' }, 400)
     }
     if (body.action === 'login') {
+      if (!runtime.authRequired)
+        return json({ authenticated: true, authRequired: false })
       const now = Date.now()
       if (now - loginWindow.start >= 60000)
         loginWindow = { start: now, attempts: 0 }
-      if (++loginWindow.attempts > 10)
+      if (++loginWindow.attempts > 10) {
+        await audit(db(), 'login_throttled')
         return json({ error: 'Too many attempts. Try again in a minute.' }, 429)
+      }
       if (
         typeof body.password !== 'string' ||
         body.password.length > 1024 ||
-        !verifyPassword(body.password, passwordHash)
-      )
+        !verifyPassword(body.password, passwordHash ?? '')
+      ) {
+        await audit(db(), 'login_failed')
         return json({ error: 'Incorrect password.' }, 401)
+      }
       const token = randomBytes(32).toString('hex')
       const database = db()
       await database
@@ -97,6 +155,7 @@ export async function handleLibrary(
         tokenHash: digest(token),
         expiresAt: new Date(now + SESSION_SECONDS * 1000),
       })
+      await audit(database, 'login_success', digest(token))
       return json(
         { authenticated: true },
         200,
@@ -104,22 +163,65 @@ export async function handleLibrary(
       )
     }
     const token = cookieToken(request)
-    if (!/^[a-f0-9]{64}$/.test(token))
-      return json({ error: 'Sign in to continue.' }, 401)
     const database = db()
-    const [session] = await database
-      .select()
-      .from(ownerSessions)
-      .where(
-        and(
-          eq(ownerSessions.tokenHash, digest(token)),
-          gt(ownerSessions.expiresAt, new Date()),
+    if (!(await hasOwnerSession(request, database))) {
+      if (body.action === 'ai-analyze') await audit(database, 'ai_unauthorized')
+      return json({ error: 'Sign in to continue.' }, 401)
+    }
+    const featurePolicy = await readFeaturePolicy(database, request.url)
+    if (body.action === 'feature-flags-save')
+      return json({
+        featurePolicy: await saveFeatureOverrides(
+          database,
+          body.input,
+          runtime.authRequired ? digest(token) : 'local-development',
+          request.url,
         ),
+      })
+    if (typeof body.action === 'string') {
+      const feature = featureForAction(body.action)
+      if (feature) assertFeaturePolicy(featurePolicy, feature)
+      if (['site-swatch-image', 'swatch-image'].includes(body.action))
+        assertFeaturePolicy(featurePolicy, 'colors')
+      if (
+        body.action === 'catalog-import-control' &&
+        (body.input as { kind?: string } | undefined)?.kind === 'resume'
       )
-      .limit(1)
-    if (!session) return json({ error: 'Sign in to continue.' }, 401)
+        assertFeaturePolicy(featurePolicy, 'colors')
+    }
     if (request.method === 'GET') {
       const url = new URL(request.url)
+      const view = url.searchParams.get('view')
+      if (view === 'features') return json({ featurePolicy })
+      if (
+        view &&
+        ['colors', 'analyses', 'catalog-image', 'catalog-imports'].includes(
+          view,
+        )
+      )
+        assertFeaturePolicy(featurePolicy, 'colors', false)
+      if (
+        view &&
+        ['colors', 'settings', 'admin', 'trash', 'analyses'].includes(view)
+      )
+        return json(await workspaceView(database, view, request.url))
+      if (view === 'catalog-image') {
+        const source = z.string().max(2000).parse(url.searchParams.get('url'))
+        const resource = await readCatalogResource(source, 10 * 1024 * 1024)
+        const mime = mediaType(resource.bytes)
+        if (!mime.startsWith('image/'))
+          throw new LibraryInputError('Choose a supported product image.')
+        return new Response(Uint8Array.from(resource.bytes).buffer, {
+          headers: {
+            'Content-Type': mime,
+            'Cache-Control': 'private, no-store',
+            'X-Content-Type-Options': 'nosniff',
+          },
+        })
+      }
+      if (view === 'catalog-imports') return json(await catalogView(database))
+      if (url.searchParams.get('view') === 'queue')
+        return json(await readCaptureQueue(database))
       const query = z
         .string()
         .max(200)
@@ -130,9 +232,131 @@ export async function handleLibrary(
         .min(0)
         .max(10000)
         .parse(url.searchParams.get('page') ?? 0)
-      return json(await listItems(database, query, page))
+      const collection = z
+        .union([z.literal('all'), z.literal('unfiled'), z.uuid()])
+        .parse(url.searchParams.get('collection') ?? 'all')
+      const hashtag = z
+        .string()
+        .max(200)
+        .parse(url.searchParams.get('hashtag') ?? '')
+      await audit(database, 'library_view', digest(token))
+      return json(
+        await listItems(
+          database,
+          query,
+          page,
+          collection,
+          hashtag,
+          z
+            .enum(['all', 'favorites', 'done', 'used'])
+            .parse(url.searchParams.get('filter') ?? 'all'),
+          url.searchParams.get('select') === 'all',
+          z
+            .enum(['exact', 'similar'])
+            .parse(url.searchParams.get('hashtagMode') ?? 'exact'),
+          itemSortInput.parse(url.searchParams.get('sort') ?? 'saved-desc'),
+          undefined,
+          z
+            .enum(['all', 'video', 'non-video', 'unknown'])
+            .parse(url.searchParams.get('mediaType') ?? 'all'),
+        ),
+      )
     }
+    if (
+      typeof body.action === 'string' &&
+      ['catalog-import-start', 'catalog-import-control'].includes(body.action)
+    )
+      return json(
+        await catalogMutation(database, body.action, body.input, digest(token)),
+      )
+    if (body.action === 'items-read') {
+      const { ids } = z
+        .object({ ids: z.array(z.uuid()).min(1).max(250) })
+        .strict()
+        .parse(body.input)
+      return json(
+        await listItems(
+          database,
+          '',
+          0,
+          'all',
+          '',
+          'all',
+          false,
+          'exact',
+          'saved-desc',
+          ids,
+        ),
+      )
+    }
+    if (body.action === 'browser-pair')
+      return json(
+        await createBrowserPair(
+          database,
+          body.input,
+          digest(token),
+          new URL(request.url).origin,
+        ),
+      )
+    if (body.action === 'ai-analyze') {
+      const input = z
+        .object({
+          prompt: z.string().min(1).max(4000),
+          assetId: z.uuid(),
+          task: z.enum(['colors', 'alt-text']),
+          conversationId: z.uuid().optional(),
+        })
+        .strict()
+        .parse(body.input)
+      await audit(
+        database,
+        'ai_request_denied',
+        digest(token),
+        'No configured provider adapter',
+      )
+      return json(
+        {
+          error: 'AI provider is not configured. No external request was made.',
+        },
+        503,
+      )
+    }
+    if (
+      typeof body.action === 'string' &&
+      [
+        'site-product-gallery',
+        'site-catalog-preview',
+        'site-swatch-image',
+        'color-set-save',
+        'color-set-update',
+        'color-set-delete',
+        'swatches-edit',
+        'swatches-trash-list',
+        'color-analysis-save',
+        'items-bulk',
+        'collection-favorite',
+        'swatches-import',
+        'swatch-image',
+        'settings-save',
+        'asset-edit',
+      ].includes(body.action)
+    )
+      return json(
+        await workspaceMutation(
+          database,
+          body.action,
+          body.input,
+          digest(token),
+        ),
+      )
+
+    if (typeof body.action === 'string' && body.action.startsWith('queue-'))
+      return json({
+        saved: true,
+        ...(await mutateCaptureQueue(database, body.action, body.input)),
+      })
     if (body.action === 'logout') {
+      await audit(database, 'logout', digest(token))
       await database
         .delete(ownerSessions)
         .where(eq(ownerSessions.tokenHash, digest(token)))
@@ -142,7 +366,29 @@ export async function handleLibrary(
       const result = await saveItem(database, body.input)
       return json({ created: result.created }, result.created ? 201 : 200)
     }
+    if (body.action === 'manage-collection') {
+      await manageCollection(database, body.action, body.input)
+      return json({ saved: true })
+    }
+    if (body.action === 'create-collection')
+      return json(
+        { collection: await createCollection(database, body.input) },
+        201,
+      )
+    if (body.action === 'move-item') {
+      await moveItem(database, body.input)
+      return json({ saved: true })
+    }
     if (body.action === 'bulk-capture') {
+      const collectionId = collectionIdInput.parse(body.collectionId ?? null)
+      if (collectionId) {
+        const [target] = await database
+          .select()
+          .from(collections)
+          .where(eq(collections.id, collectionId))
+          .limit(1)
+        if (!target) throw new LibraryInputError('Collection no longer exists.')
+      }
       try {
         parseBulkLinks(body.text)
       } catch {
@@ -155,7 +401,9 @@ export async function handleLibrary(
         )
       }
       return json(
-        await bulkSave(body.text, (input) => saveItem(database, input)),
+        await bulkSave(body.text, (input) =>
+          saveToCollection(database, input, collectionId),
+        ),
       )
     }
     if (body.action === 'edit') {
@@ -166,6 +414,10 @@ export async function handleLibrary(
     }
     return json({ error: 'Unknown action.' }, 400)
   } catch (error) {
+    if (error instanceof FeatureDisabled)
+      return json({ error: error.message }, 403)
+    if (error instanceof LibraryInputError)
+      return json({ error: error.message }, 400)
     if (error instanceof z.ZodError)
       return json({ error: error.issues[0]?.message ?? 'Invalid input.' }, 400)
     console.error('Library request failed')

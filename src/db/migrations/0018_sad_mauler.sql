@@ -1,0 +1,1 @@
+ALTER TABLE "capture_jobs" ADD COLUMN "force_refresh" boolean DEFAULT false NOT NULL;
