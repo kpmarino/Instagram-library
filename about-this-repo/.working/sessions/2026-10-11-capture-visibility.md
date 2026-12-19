@@ -2,7 +2,7 @@
 
 ## Request and Delivery
 
-Kevin requested database management of images/captures with archive/hide, and noted that old cropped previews remained after refresh. Implemented Active, Hidden and Archived capture states, a persistent viewer menu, a retained-file management checkbox, owner restoration and active-only gallery/count/stream defaults. Full CDN ingestion disables older known source previews; local uploads, videos and explicit owner decisions are preserved. Migration 0015 is additive with a recoverable preview backfill.
+Keily requested database management of images/captures with archive/hide, and noted that old cropped previews remained after refresh. Implemented Active, Hidden and Archived capture states, a persistent viewer menu, a retained-file management checkbox, owner restoration and active-only gallery/count/stream defaults. Full CDN ingestion disables older known source previews; local uploads, videos and explicit owner decisions are preserved. Migration 0015 is additive with a recoverable preview backfill.
 
 The app recording action now says Start recording and explains that the native browser Share button grants selected-tab access. The browser controls that label. Nothing is published by granting access.
 

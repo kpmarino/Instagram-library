@@ -1,7 +1,7 @@
 # Swatch Collections and Capture Metadata
 
 **Project:** Instagram Library
-**Owner:** Kevin
+**Owner:** Keily
 **Status:** Implemented; pending human review
 **Last Updated:** 2026-10-11
 

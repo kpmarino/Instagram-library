@@ -2,7 +2,7 @@
 
 ## Requested Behavior
 
-Kevin requested the collection capture pause in Settings, with custom values alongside 10, 20 and 30-minute presets.
+Keily requested the collection capture pause in Settings, with custom values alongside 10, 20 and 30-minute presets.
 
 ## Implementation
 

@@ -593,14 +593,14 @@ it('retains one product across multiple color sets and validates account setting
   await workspaceMutation(
     database,
     'settings-save',
-    { ownerName: 'Kevin' },
+    { ownerName: 'Keily' },
     actor,
   )
   const settings = (await workspaceView(database, 'settings')) as {
     ownerName: string
     role: string
   }
-  expect(settings.ownerName).toBe('Kevin')
+  expect(settings.ownerName).toBe('Keily')
   expect(settings.role).toBe('owner')
   await expect(
     workspaceMutation(database, 'settings-save', { ownerName: '' }, actor),

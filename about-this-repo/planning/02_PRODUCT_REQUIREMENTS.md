@@ -1,7 +1,7 @@
 # Product Requirements
 
 **Project:** Instagram Library
-**Owner:** Kevin
+**Owner:** Keily
 **Status:** Draft
 **Last Updated:** 2026-10-09
 
@@ -40,7 +40,7 @@ Preserve user metadata on duplicate capture. Keep secrets server-side. Use keybo
 
 ## Personal Archive Boundary
 
-Kevin requires one logical capture per selected post, keeping all its images/videos together, without mass collection or unusual upstream activity. Bulk paste currently stores URLs with no source requests. Future retrieval must follow the [capture constraints](13_PERSONAL_ARCHIVE_CAPTURE.md); one logical operation can require multiple HTTP requests and cannot guarantee freedom from account restrictions.
+Keily requires one logical capture per selected post, keeping all its images/videos together, without mass collection or unusual upstream activity. Bulk paste currently stores URLs with no source requests. Future retrieval must follow the [capture constraints](13_PERSONAL_ARCHIVE_CAPTURE.md); one logical operation can require multiple HTTP requests and cannot guarantee freedom from account restrictions.
 
 ## User Experience Requirements
 

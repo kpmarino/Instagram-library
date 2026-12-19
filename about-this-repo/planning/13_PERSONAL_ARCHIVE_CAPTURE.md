@@ -1,13 +1,13 @@
 # Personal Archive Capture Constraints
 
 **Project:** Instagram Library
-**Owner:** Kevin
+**Owner:** Keily
 **Status:** Draft
 **Last Updated:** 2026-10-09
 
 ## Origin and Review State
 
-Kevin directly requested a personal archive that treats a post containing several images or videos as one capture, avoids mass collection and unusual upstream activity, and includes a prompt for an external browser assistant to copy links. These are user requirements. The original scheduling constraints below were proposed pending review. Kevin subsequently explicitly requested unattended downloads, expanding the manual-per-post boundary as recorded in [Queue and Library Controls](15_CAPTURE_QUEUE_AND_LIBRARY_CONTROLS.md). Logged-in scraping is not implemented. Kevin subsequently requested media capture; the supplied-file storage/viewer phase and research are documented in [Acquisition Options](14_INSTAGRAM_ACQUISITION_OPTIONS.md).
+Keily directly requested a personal archive that treats a post containing several images or videos as one capture, avoids mass collection and unusual upstream activity, and includes a prompt for an external browser assistant to copy links. These are user requirements. The original scheduling constraints below were proposed pending review. Keily subsequently explicitly requested unattended downloads, expanding the manual-per-post boundary as recorded in [Queue and Library Controls](15_CAPTURE_QUEUE_AND_LIBRARY_CONTROLS.md). Logged-in scraping is not implemented. Keily subsequently requested media capture; the supplied-file storage/viewer phase and research are documented in [Acquisition Options](14_INSTAGRAM_ACQUISITION_OPTIONS.md).
 
 ## Current Behavior
 

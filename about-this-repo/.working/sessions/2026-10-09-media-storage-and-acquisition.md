@@ -1,6 +1,6 @@
 # Media Storage and Acquisition — 2026-10-09
 
-Kevin requested media capture and verification of alternatives for saved Instagram collection feeds, with account restrictions a central concern. Built the shared supplied-file capture/viewer phase and documented acquisition research. An asynchronous question requests the acquisition choice; automatic downloading from others' post URLs remains unresolved and unimplemented. No random-delay concealment, Instagram cookies, private API access or source crawling was added.
+Keily requested media capture and verification of alternatives for saved Instagram collection feeds, with account restrictions a central concern. Built the shared supplied-file capture/viewer phase and documented acquisition research. An asynchronous question requests the acquisition choice; automatic downloading from others' post URLs remains unresolved and unimplemented. No random-delay concealment, Instagram cookies, private API access or source crawling was added.
 
 Implemented private S3-compatible storage using SeaweedFS 4.48 in a loopback-only optional Compose profile, server-only SDK credentials, grouped ordered media, content-signature/size limits, per-item hash deduplication, a shared PostgreSQL transaction advisory lock, completeness based on an owner-confirmed expected count, and authenticated image/video streams with byte ranges. Existing asset schema is reused; no migration was needed. Object/DB atomicity and orphan-cleanup limits are documented.
 

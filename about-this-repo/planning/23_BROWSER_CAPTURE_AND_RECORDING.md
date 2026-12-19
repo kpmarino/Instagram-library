@@ -1,13 +1,13 @@
 # Browser Carousel Capture, Recording and Live Local Testing
 
 **Project:** Instagram Library
-**Owner:** Kevin
+**Owner:** Keily
 **Status:** Implemented; code review pending
 **Last Updated:** 2026-12-01
 
 ## Direct Authorization and Requirements
 
-Kevin accepted the proposed user-initiated recording integration: “proposed integration is fine. having to manually initiate is fine.” He also requested capture of every image in the current Instagram post, using the full CDN files rather than static cards with play icons, with the observed `_9zm2` div as a brittle Next-control fallback. Local capture testing must work instead of returning the isolated-preview error.
+Keily accepted the proposed user-initiated recording integration: “proposed integration is fine. having to manually initiate is fine.” Keily also requested capture of every image in the current Instagram post, using the full CDN files rather than static cards with play icons, with the observed `_9zm2` div as a brittle Next-control fallback. Local capture testing must work instead of returning the isolated-preview error.
 
 This authorizes bounded, explicitly initiated traversal inside one opened post and reviewed recording. It does not authorize collection/feed crawling, account-cookie transfer, hidden API replay, extracting blob segments or concealing automation. Acceptance of the proposal is evidence for this implementation scope; final code approval has not been claimed.
 

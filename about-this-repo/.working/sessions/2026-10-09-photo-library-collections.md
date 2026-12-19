@@ -2,7 +2,7 @@
 
 ## Scope and Review State
 
-Kevin directly requested a photo-library layout, collections and moves, optional caption hashtag filtering, a detail box on card hover, and collection creation during bulk link upload. Implemented in the separate `codex/collections` worktree with sandboxing enabled. Review status: Pending human review. No GitHub push or Instagram request was made for this feature.
+Keily directly requested a photo-library layout, collections and moves, optional caption hashtag filtering, a detail box on card hover, and collection creation during bulk link upload. Implemented in the separate `codex/collections` worktree with sandboxing enabled. Review status: Pending human review. No GitHub push or Instagram request was made for this feature.
 
 ## Delivery
 

@@ -1,7 +1,7 @@
 # Cloud Context Reconciliation
 
 **Project:** Instagram Library
-**Owner:** Kevin
+**Owner:** Keily
 **Status:** Draft
 **Last Updated:** 2026-10-08
 
@@ -14,7 +14,7 @@
 | Cloud coding attempts                | `01a1195d-39ab-7177-bce7-f0bf79b020fa`, `01a11986-aec0-7751-909f-ac3fd7ac40c0` | No implementation; cloud workspace could not reach the Mac            |
 | Local foundation                     | `e045ece`                                                                      | Actual code, migrations, tests and initial ADRs                       |
 
-Source project: Instagram App (`g-p-6ac70061cafc8191801bbb71ff65e0be`). Local project folder: `/Users/KevinM/Projects/instagram-library`.
+Source project: Instagram App (`g-p-6ac70061cafc8191801bbb71ff65e0be`). Local project folder: `~/Projects/instagram-library`.
 
 ## Direct User Requests Preserved
 

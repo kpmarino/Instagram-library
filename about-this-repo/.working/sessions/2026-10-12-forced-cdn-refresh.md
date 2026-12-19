@@ -2,7 +2,7 @@
 
 ## Root Cause and Delivery
 
-Kevin reported cropped, incomplete refresh for swaggy_nailbox/DdAcvq5AZk5. Library refresh had been wired to the public-preview queue, whose server HTML cannot navigate the rendered carousel and may expose a cropped Open Graph card.
+Keily reported cropped, incomplete refresh for swaggy_nailbox/DdAcvq5AZk5. Library refresh had been wired to the public-preview queue, whose server HTML cannot navigate the rendered carousel and may expose a cropped Open Graph card.
 
 Individual/selected refresh now opens a manual browser-helper flow. Pairing codes carry forced refresh intent. The helper bypasses cache, walks from first to last slide and refuses forced attachment without reaching the end. Known CDN crop transforms are rejected without changing signed URLs. Identical media is explicitly rewritten under its existing key; owner metadata and visibility decisions survive. Public-preview retrieval is separately labelled. No automatic browser worker or source restriction bypass is introduced.
 

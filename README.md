@@ -44,4 +44,4 @@ The repository contains the implementation and planning for local development. F
 
 ## Ownership and License
 
-Owner: Kevin. Private personal project; no redistribution license has been selected. No license grant is implied by documentation-hub scaffolding.
+Owner: Keily. Private personal project; no redistribution license has been selected. No license grant is implied by documentation-hub scaffolding.

@@ -2,7 +2,7 @@
 
 ## Request and Design Review
 
-Kevin supplied two rendered img examples, asked to test uncropped stp values against small s150x150 variants, refresh several saved objects, and add object IDs to aid issue reports. The existing standing design workflow applies: design-critique identified that card positions are unstable under sorting; design-system places a selectable Object ID in the existing metadata grid rather than adding header clutter; frontend-app-builder treats this as a scoped fix within the established system, without a generated concept. Existing spacing/type/color tokens are reused. Desktop/mobile rendered checks follow.
+Keily supplied two rendered img examples, asked to test uncropped stp values against small s150x150 variants, refresh several saved objects, and add object IDs to aid issue reports. The existing standing design workflow applies: design-critique identified that card positions are unstable under sorting; design-system places a selectable Object ID in the existing metadata grid rather than adding header clutter; frontend-app-builder treats this as a scoped fix within the established system, without a generated concept. Existing spacing/type/color tokens are reused. Desktop/mobile rendered checks follow.
 
 ## Selection Changes
 

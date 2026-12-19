@@ -1,13 +1,13 @@
 # Instagram Video Capture Options for Review
 
 **Project:** Instagram Library
-**Owner:** Kevin
+**Owner:** Keily
 **Status:** Research proposal; video acquisition not implemented
 **Last Updated:** 2026-10-11
 
 ## Observed Example
 
-The open [LECHAT Reel](https://www.instagram.com/lechatnails/reel/DeKbTM7vOgp/) exposes an ordinary JPEG cover inside its Video player group. The image URL provided by Kevin identifies a static cover frame. Read-only DOM inspection found a separate `video` element whose source was `blob:https://www.instagram.com/...`; Open Graph exposed a JPEG and caption, without a direct video URL. One ordinary public-page capture also returned one image and no video. The tested visible cover is 62,650 bytes and is stored as a preview with video content type and partial completeness.
+The open [LECHAT Reel](https://www.instagram.com/lechatnails/reel/DeKbTM7vOgp/) exposes an ordinary JPEG cover inside its Video player group. The image URL provided by Keily identifies a static cover frame. Read-only DOM inspection found a separate `video` element whose source was `blob:https://www.instagram.com/...`; Open Graph exposed a JPEG and caption, without a direct video URL. One ordinary public-page capture also returned one image and no video. The tested visible cover is 62,650 bytes and is stored as a preview with video content type and partial completeness.
 
 An image does not become a video when clicked. The click activates Instagram's player code. Blob URLs identify objects in the browser context rather than a reusable remote file address. A MediaSource can feed a video element through a blob URL and append buffered media segments; a plain Blob can also use this scheme. The observed blob URL alone does not prove which mechanism Instagram used or establish a downloadable MP4. No player internals, manifests, network segments or hidden APIs were inspected. See [MDN MediaSource](https://developer.mozilla.org/en-US/docs/Web/API/MediaSource).
 
@@ -28,8 +28,8 @@ Apple documents the Mac Screenshot/QuickTime screen-recording workflows: [Record
 
 Keep the cover and source metadata usable now. Add an optional user-started Record tab action with a visible recording indicator, local preview, manual stop and attach-to-this-post confirmation. Store the result as `recorded-playback`, retain original post attribution, distinguish recording quality from an original download and leave completeness unconfirmed until the owner reviews it. Do not silently record other tabs, automatically advance collections, capture credentials or bypass source restrictions. This route cannot satisfy unattended acquisition because recording requires user action and review.
 
-Playback itself still uses Instagram media requests. Recording avoids creating an additional scraper/downloader, but it cannot guarantee an account will never be restricted. Random delays do not change the nature of endpoint extraction. The recommended path is platform-provided files when available, otherwise explicit recording of one normally played Reel. Video implementation remains gated on Kevin's review.
+Playback itself still uses Instagram media requests. Recording avoids creating an additional scraper/downloader, but it cannot guarantee an account will never be restricted. Random delays do not change the nature of endpoint extraction. The recommended path is platform-provided files when available, otherwise explicit recording of one normally played Reel. Video implementation remains gated on Keily's review.
 
 ## Subsequent Direction
 
-Kevin explicitly accepted user-initiated recording and requested implementation in the next turn. [Browser Capture and Recording](23_BROWSER_CAPTURE_AND_RECORDING.md) records that authorization, delivered behavior and verification limits. Blob/manifest extraction remains unimplemented. The proposal's Chrome tabCapture extension variant was not selected; recording uses user-started getDisplayMedia in the library, while the image helper handles carousels.
+Keily explicitly accepted user-initiated recording and requested implementation in the next turn. [Browser Capture and Recording](23_BROWSER_CAPTURE_AND_RECORDING.md) records that authorization, delivered behavior and verification limits. Blob/manifest extraction remains unimplemented. The proposal's Chrome tabCapture extension variant was not selected; recording uses user-started getDisplayMedia in the library, while the image helper handles carousels.

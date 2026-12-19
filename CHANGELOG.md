@@ -10,6 +10,7 @@
 
 ### Changed
 
+- Project documentation uses Keily as the owner’s preferred name.
 - Media sliders show videos first and preserve capture order within each media type.
 - Post details place saved metadata beside the media on wide screens and below it on smaller screens. Post edits and selected-file settings have explicit save actions.
 - The gallery fits four cards per row starting at 1536 CSS pixels and five starting at 1792 CSS pixels.

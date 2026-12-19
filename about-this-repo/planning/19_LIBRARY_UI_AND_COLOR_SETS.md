@@ -1,15 +1,15 @@
 # Library UI Refinement and Color Sets
 
 **Project:** Instagram Library
-**Owner:** Kevin
+**Owner:** Keily
 **Status:** Implemented; pending human review
 **Last Updated:** 2026-10-11
 
 ## Direct Requirements
 
-Kevin requested compact cards with hashtags rather than collection/unfiled labels, persistent pin/heart/three-dot actions, a single NEW/DONE/USED status and status changes within the menu. Search precedes a single filter/selection row. Desktop controls must not wrap and push media content. Settings is a page with section navigation, an icon theme control, visible signed-in identity and owner administration.
+Keily requested compact cards with hashtags rather than collection/unfiled labels, persistent pin/heart/three-dot actions, a single NEW/DONE/USED status and status changes within the menu. Search precedes a single filter/selection row. Desktop controls must not wrap and push media content. Settings is a page with section navigation, an icon theme control, visible signed-in identity and owner administration.
 
-Color sets group swatches by brand or source collection. Kevin supplied the [DND Duo source](https://www.dndgel.com/collections/dnd-duo), resolving the earlier D and D brand identity to DND. Website color/image import is explicitly authorized for product catalogs; Instagram video acquisition remains under its previous review gate.
+Color sets group swatches by brand or source collection. Keily supplied the [DND Duo source](https://www.dndgel.com/collections/dnd-duo), resolving the earlier D and D brand identity to DND. Website color/image import is explicitly authorized for product catalogs; Instagram video acquisition remains under its previous review gate.
 
 ## Design and Behavior
 
