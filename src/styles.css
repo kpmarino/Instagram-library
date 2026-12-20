@@ -128,3 +128,104 @@
     @apply font-sans;
   }
 }
+
+/* Quiet gallery palette: warm neutrals surround content, restrained sage actions. */
+:root {
+  --background: #f4f6f2;
+  --foreground: #27332e;
+  --card: #fcfdf9;
+  --card-foreground: #27332e;
+  --popover: #fcfdf9;
+  --popover-foreground: #27332e;
+  --primary: #42665b;
+  --primary-foreground: #ffffff;
+  --secondary: #e8eee7;
+  --secondary-foreground: #27332e;
+  --muted: #e8eee7;
+  --muted-foreground: #526158;
+  --accent: #e0e9df;
+  --accent-foreground: #27332e;
+  --border: #ced8cb;
+  --input: #7b8a7e;
+  --ring: #42665b;
+}
+.dark {
+  --background: #1c2421;
+  --foreground: #e7ede7;
+  --card: #26302b;
+  --card-foreground: #e7ede7;
+  --popover: #26302b;
+  --popover-foreground: #e7ede7;
+  --primary: #afcbbc;
+  --primary-foreground: #1c2421;
+  --secondary: #323f37;
+  --secondary-foreground: #e7ede7;
+  --muted: #323f37;
+  --muted-foreground: #b5c4b8;
+  --accent: #3b4b40;
+  --accent-foreground: #e7ede7;
+  --border: #52665a;
+  --input: #657c6c;
+  --ring: #afcbbc;
+}
+html[data-large-text='true'] {
+  font-size: 18px;
+}
+html[data-high-contrast='true'] {
+  --muted-foreground: var(--foreground);
+  --border: var(--foreground);
+  --input: var(--foreground);
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+html[data-reduce-motion='true'] *,
+html[data-reduce-motion='true'] *::before,
+html[data-reduce-motion='true'] *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* Shared refinement: quieter fields, consistent chrome and media-first details. */
+@layer base {
+  body {
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+}
+[data-slot='input'],
+[data-slot='textarea'],
+[data-slot='native-select'] {
+  border-color: var(--border);
+  background-color: var(--card);
+}
+[data-slot='input']:hover,
+[data-slot='textarea']:hover,
+[data-slot='native-select']:hover {
+  border-color: var(--input);
+}
+.media-slides {
+  scrollbar-width: none;
+}
+.media-slides::-webkit-scrollbar {
+  display: none;
+}
+.metadata-editor [data-slot='field-group'] {
+  gap: 1rem;
+}
+.metadata-editor [data-slot='field-label'] {
+  font-size: 0.8125rem;
+}

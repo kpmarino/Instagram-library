@@ -14,12 +14,15 @@ export function normalizeUrl(value: string) {
     'www.instagram.com',
     'm.instagram.com',
   ].includes(url.hostname.toLowerCase())
-  const match = instagram
-    ? url.pathname.match(/^\/(p|reel|tv)\/([A-Za-z0-9_-]+)\/?$/)
-    : null
+  const match =
+    instagram && !url.port
+      ? url.pathname.match(
+          /^\/(?:[A-Za-z0-9._]+\/)?(p|reels?|tv)\/([A-Za-z0-9_-]+)\/?$/,
+        )
+      : null
   if (match)
     return {
-      canonicalUrl: `https://www.instagram.com/${match[1]}/${match[2]}/`,
+      canonicalUrl: `https://www.instagram.com/${match[1] === 'reels' ? 'reel' : match[1]}/${match[2]}/`,
       source: 'instagram' as const,
       sourceId: match[2],
     }

@@ -27,3 +27,17 @@ Record exact error and redacted configuration in a dated working note. Do not pa
 ## Colima Architecture Mismatch
 
 If `colima start` reports Lima running under Rosetta, use `npm run runtime:start` in the local-testing checkout with staged native tools. The fallback is a compatible ARM64 runtime installation, not deleting the VM or database. Local staged binaries are ignored and do not replace system tools.
+
+## Unattended Capture Worker
+
+After migrations and PostgreSQL/S3 startup, `npm run dev` starts the worker with the app. To start it separately, run `npm run capture:worker` from the same configured worktree. Keep the process running and computer awake. Duplicate workers exit; idle polling reads only local PostgreSQL. Queue state/cooldowns persist after restart. Restriction or storage failure pauses all work; inspect the stop reason and resolve the cause before manually resuming. See [Queue Reference](../reference/reference-capture-queue.md).
+
+## Capture gallery and post viewer screenshots
+
+Start the development server for the branch under review. Then run:
+
+```bash
+node scripts/test-library-sliders.mjs http://127.0.0.1:3000/ /tmp/library-slider-captures
+```
+
+The script uses local sample posts and media. It checks video playback, navigation by arrow and swipe, and the post editor’s cancel and save flows. It writes PNGs for the gallery, video and image slides, and the editor. Set `PLAYWRIGHT_CHANNEL=chrome` to use an installed Chrome instead of Playwright Chromium.

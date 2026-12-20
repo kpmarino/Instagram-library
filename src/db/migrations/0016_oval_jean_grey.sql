@@ -1,0 +1,2 @@
+ALTER TABLE "capture_jobs" DROP CONSTRAINT "capture_cooldown_valid";--> statement-breakpoint
+ALTER TABLE "capture_jobs" ADD CONSTRAINT "capture_cooldown_valid" CHECK ("capture_jobs"."cooldown_minutes" BETWEEN 10 AND 1440);

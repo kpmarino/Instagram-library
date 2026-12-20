@@ -1,0 +1,1 @@
+ALTER TABLE "saved_items" ADD COLUMN "related_links" jsonb DEFAULT '[]'::jsonb NOT NULL;

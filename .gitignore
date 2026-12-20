@@ -10,3 +10,5 @@ coverage/
 .local-tools/
 
 .local-login
+
+public/browser-helper.zip

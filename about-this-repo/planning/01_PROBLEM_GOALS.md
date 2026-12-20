@@ -1,7 +1,7 @@
 # Problem Statement and Goals
 
 **Project:** Instagram Library
-**Owner:** Kevin
+**Owner:** Keily
 **Status:** Draft
 **Last Updated:** 2026-10-08
 
@@ -24,7 +24,7 @@ Success measures are scenario based: capture once, find it again, retain user ed
 
 ## Stakeholders
 
-Kevin is the owner, primary user and decision maker. Coding assistants support implementation; generated plans do not constitute user approval of every proposed feature.
+Keily is the owner, primary user and decision maker. Coding assistants support implementation; generated plans do not constitute user approval of every proposed feature.
 
 ## Constraints and Assumptions
 

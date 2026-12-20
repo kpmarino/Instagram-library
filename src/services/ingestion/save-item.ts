@@ -2,7 +2,10 @@ import { eq } from 'drizzle-orm'
 import { ingestionInput, normalizeUrl } from '../../domain/items/ingestion'
 import { savedItems } from '../../db/schema'
 import type { getDb } from '../../db/client.server'
-export async function saveItem(db: ReturnType<typeof getDb>, raw: unknown) {
+export async function saveItem(
+  db: Pick<ReturnType<typeof getDb>, 'select' | 'insert'>,
+  raw: unknown,
+) {
   const input = ingestionInput.parse(raw)
   const normalized = normalizeUrl(input.url)
   const [created] = await db

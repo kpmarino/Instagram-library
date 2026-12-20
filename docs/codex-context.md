@@ -2,11 +2,11 @@
 
 ## Project
 
-Instagram Library: personal saved-content archive built with TanStack Start, React, TypeScript, PostgreSQL/pgvector and Drizzle. Owner: Kevin. Local-only Git delivery until GitHub is explicitly configured.
+Instagram Library: personal saved-content archive built with TanStack Start, React, TypeScript, PostgreSQL/pgvector and Drizzle. Owner: Keily. GitHub delivery is user-directed.
 
 ## Documentation Hub
 
-Local source: `/Users/KevinM/Projects/documentation-hub`, package `@asg-architects/documentation-hub` 0.1.4. Use its CLI as a one-off scaffold runner; it is not a runtime dependency.
+Local source: `~/Projects/documentation-hub`, package `@asg-architects/documentation-hub` 0.1.4. Use its CLI as a one-off scaffold runner; it is not a runtime dependency.
 
 ## Entry Points
 

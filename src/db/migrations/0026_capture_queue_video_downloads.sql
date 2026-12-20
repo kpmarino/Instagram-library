@@ -1,0 +1,1 @@
+ALTER TABLE "capture_jobs" ADD COLUMN "video_only" boolean DEFAULT false NOT NULL;

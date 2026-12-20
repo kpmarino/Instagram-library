@@ -17,6 +17,10 @@ Planning records intent and decisions; technical references record implemented b
 | [11 Migration](11_MIGRATION_STRATEGY.md)                 | Cloud-context consolidation boundary         |
 | [12 Capabilities](12_CAPABILITY_INVENTORY.md)            | Implemented versus planned features          |
 
+- [13 Personal Archive Capture](13_PERSONAL_ARCHIVE_CAPTURE.md): user constraints and proposed retrieval acceptance gates.
+
+- [14 Instagram Acquisition Options](14_INSTAGRAM_ACQUISITION_OPTIONS.md): verified alternatives and unresolved source access.
+
 ## Decisions
 
 - [ADR 001: TanStack Start](ADR-001-tanstack-start.md)
@@ -28,3 +32,22 @@ Planning records intent and decisions; technical references record implemented b
 `ADR_TEMPLATE.md` is intentionally retained as a reusable template. Draft plans do not grant authority to deploy, configure providers or send messages.
 
 - [Owner Sessions and shadcn/ui](ADR-005-owner-session-and-shadcn.md) — implementation decision; pending human review.
+
+- [15 Capture Queue and Library Controls](15_CAPTURE_QUEUE_AND_LIBRARY_CONTROLS.md): directly requested unattended previews, collection menus and browsing modes.
+
+- [16 Color Workspace Requirements](16_COLOR_WORKSPACE_REQUIREMENTS.md): direct feature expansion and delivery/input boundaries.
+- [17 Color Workspace Design](17_COLOR_WORKSPACE_DESIGN.md): gallery, color studio, settings and governance.
+- [18 Instagram Video Review](18_INSTAGRAM_VIDEO_REVIEW.md): analysis and options only; implementation awaits review.
+
+- [ADR 006: Color Workspace](ADR-006-color-workspace.md) — implementation decision; pending human review.
+
+- [Library UI and Color Sets](19_LIBRARY_UI_AND_COLOR_SETS.md) — user-directed refinement and website import boundary.
+
+- [Automatic Catalog Imports](20_AUTOMATIC_CATALOG_IMPORTS.md) — all-collections default and configurable listing/detail images.
+
+- [Swatch Collections and Capture Metadata](21_SWATCH_COLLECTIONS_AND_CAPTURE_METADATA.md) — separate color reference lifecycle and verified source mapping.
+- [Instagram Video Capture Options](22_INSTAGRAM_VIDEO_CAPTURE_OPTIONS.md) — observed blob player and review-only recording alternatives.
+
+- [Browser Capture and Recording](23_BROWSER_CAPTURE_AND_RECORDING.md) — accepted manual recording, single-post carousel traversal and live local testing.
+
+- [24 Capture Queue Recovery and Manual Control](24_CAPTURE_QUEUE_RECOVERY_AND_MANUAL_CONTROL.md): requirements/design for staged direct cancellation, continue-and-report, video recovery/filtering and manual pacing overrides.

@@ -10,7 +10,10 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as ApiBrowserCaptureRouteImport } from './routes/api.browser-capture'
 import { Route as ApiLibraryRouteImport } from './routes/api.library'
+import { Route as ApiMediaRouteImport } from './routes/api.media'
 import { Route as ApiV1ItemsRouteImport } from './routes/api.v1.items'
 
 const IndexRoute = IndexRouteImport.update({
@@ -18,9 +21,24 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiBrowserCaptureRoute = ApiBrowserCaptureRouteImport.update({
+  id: '/api/browser-capture',
+  path: '/api/browser-capture',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiLibraryRoute = ApiLibraryRouteImport.update({
   id: '/api/library',
   path: '/api/library',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMediaRoute = ApiMediaRouteImport.update({
+  id: '/api/media',
+  path: '/api/media',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiV1ItemsRoute = ApiV1ItemsRouteImport.update({
@@ -31,31 +49,62 @@ const ApiV1ItemsRoute = ApiV1ItemsRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/settings': typeof SettingsRoute
+  '/api/browser-capture': typeof ApiBrowserCaptureRoute
   '/api/library': typeof ApiLibraryRoute
+  '/api/media': typeof ApiMediaRoute
   '/api/v1/items': typeof ApiV1ItemsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/settings': typeof SettingsRoute
+  '/api/browser-capture': typeof ApiBrowserCaptureRoute
   '/api/library': typeof ApiLibraryRoute
+  '/api/media': typeof ApiMediaRoute
   '/api/v1/items': typeof ApiV1ItemsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/settings': typeof SettingsRoute
+  '/api/browser-capture': typeof ApiBrowserCaptureRoute
   '/api/library': typeof ApiLibraryRoute
+  '/api/media': typeof ApiMediaRoute
   '/api/v1/items': typeof ApiV1ItemsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/api/library' | '/api/v1/items'
+  fullPaths:
+    | '/'
+    | '/settings'
+    | '/api/browser-capture'
+    | '/api/library'
+    | '/api/media'
+    | '/api/v1/items'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/api/library' | '/api/v1/items'
-  id: '__root__' | '/' | '/api/library' | '/api/v1/items'
+  to:
+    | '/'
+    | '/settings'
+    | '/api/browser-capture'
+    | '/api/library'
+    | '/api/media'
+    | '/api/v1/items'
+  id:
+    | '__root__'
+    | '/'
+    | '/settings'
+    | '/api/browser-capture'
+    | '/api/library'
+    | '/api/media'
+    | '/api/v1/items'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  SettingsRoute: typeof SettingsRoute
+  ApiBrowserCaptureRoute: typeof ApiBrowserCaptureRoute
   ApiLibraryRoute: typeof ApiLibraryRoute
+  ApiMediaRoute: typeof ApiMediaRoute
   ApiV1ItemsRoute: typeof ApiV1ItemsRoute
 }
 
@@ -68,11 +117,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/browser-capture': {
+      id: '/api/browser-capture'
+      path: '/api/browser-capture'
+      fullPath: '/api/browser-capture'
+      preLoaderRoute: typeof ApiBrowserCaptureRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/library': {
       id: '/api/library'
       path: '/api/library'
       fullPath: '/api/library'
       preLoaderRoute: typeof ApiLibraryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/media': {
+      id: '/api/media'
+      path: '/api/media'
+      fullPath: '/api/media'
+      preLoaderRoute: typeof ApiMediaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/v1/items': {
@@ -87,7 +157,10 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  SettingsRoute: SettingsRoute,
+  ApiBrowserCaptureRoute: ApiBrowserCaptureRoute,
   ApiLibraryRoute: ApiLibraryRoute,
+  ApiMediaRoute: ApiMediaRoute,
   ApiV1ItemsRoute: ApiV1ItemsRoute,
 }
 export const routeTree = rootRouteImport

@@ -1,0 +1,3 @@
+ALTER TABLE "archived_assets" ADD COLUMN "width" integer;--> statement-breakpoint
+ALTER TABLE "archived_assets" ADD COLUMN "height" integer;--> statement-breakpoint
+ALTER TABLE "archived_assets" ADD CONSTRAINT "asset_dimensions_valid" CHECK (("archived_assets"."width" IS NULL AND "archived_assets"."height" IS NULL) OR ("archived_assets"."width" IS NOT NULL AND "archived_assets"."height" IS NOT NULL AND "archived_assets"."width" > 0 AND "archived_assets"."height" > 0));

@@ -1,7 +1,7 @@
 # Implementation Plan
 
 **Project:** Instagram Library
-**Owner:** Kevin
+**Owner:** Keily
 **Status:** Draft
 **Last Updated:** 2026-10-09
 
@@ -31,7 +31,7 @@ No dates assigned. Auth precedes private mutation UI; storage/retry design prece
 
 ## Resource Plan
 
-Owner: Kevin. Modest cloud/API costs are acceptable; budget and providers are undecided.
+Owner: Keily. Modest cloud/API costs are acceptable; budget and providers are undecided.
 
 ## Technical Work Breakdown
 
@@ -76,3 +76,7 @@ The next authorized slice adds real-container/API smoke testing, repeatable priv
 ## Browser Workflow Slice
 
 The continued-build request authorizes owner login, capture, browse, literal substring search and title/notes editing, using shadcn/ui as the default component system. Local runtime and UI work remain reviewable in separate stacked branches. Token-management UI, offline PWA, imports, media and AI remain outside this slice.
+
+## Bulk Paste Scope
+
+Keily explicitly requested bulk link addition to use URLs extracted with an external AI tool. Implement paste-only batches, bounded input, per-entry outcomes and duplicate-safe retries within the existing private library. External AI integration, source scraping, metadata extraction, export-file import and media retrieval are not part of this request. Implementation is pending human review.
