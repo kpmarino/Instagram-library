@@ -43,7 +43,11 @@ try {
       '--strictPort',
     ],
     {
-      env: { ...process.env, OWNER_PASSWORD_HASH: hashPassword(smokePassword) },
+      env: {
+        ...process.env,
+        LIBRARY_AUTH_REQUIRED: 'true',
+        OWNER_PASSWORD_HASH: hashPassword(smokePassword),
+      },
       stdio: 'ignore',
     },
   )
