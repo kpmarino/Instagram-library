@@ -80,3 +80,7 @@ The continued-build request authorizes owner login, capture, browse, literal sub
 ## Bulk Paste Scope
 
 Keily explicitly requested bulk link addition to use URLs extracted with an external AI tool. Implement paste-only batches, bounded input, per-entry outcomes and duplicate-safe retries within the existing private library. External AI integration, source scraping, metadata extraction, export-file import and media retrieval are not part of this request. Implementation is pending human review.
+
+## Collection Settings, Metadata and Palettes Backlog
+
+The December 20 user request adds collection settings, global inheritance, typed custom metadata and filters, improved bulk editing, palette purpose/associations, post palettes and code-based image/video color analysis with optional advanced AI. See [the requirements brief](25_COLLECTION_SETTINGS_METADATA_AND_PALETTES.md) for the proposed sequence, acceptance evidence and open decisions. This is a draft backlog addition; implementation awaits a separate request.

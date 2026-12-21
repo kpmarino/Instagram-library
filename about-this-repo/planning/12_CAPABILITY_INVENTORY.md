@@ -140,3 +140,7 @@ Implemented in the isolated video-downloads worktree in response to Keily's dire
 ## Gallery and Post Details
 
 Implemented video-first media sliders in gallery cards and post details, with explicit post editing and selected-file settings. The gallery displays up to five columns on wide screens. Unknown library URLs show a missing-page screen with a return link. See the [post details reference](../../docs/reference/reference-post-details.md).
+
+## Planned Collection Settings, Typed Metadata and Palettes — December 20
+
+[The new requirements brief](25_COLLECTION_SETTINGS_METADATA_AND_PALETTES.md) records collection settings and resource associations, scoped metadata definitions/defaults, metadata filters, improved bulk editing, palette purpose, post palettes and image/video color extraction with optional advanced AI. These extensions are planned. Existing raw JSON bulk editing and deterministic image-region extraction are foundations; they do not establish the new typed/scoped or video/AI capabilities.

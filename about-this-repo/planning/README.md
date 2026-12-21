@@ -51,3 +51,5 @@ Planning records intent and decisions; technical references record implemented b
 - [Browser Capture and Recording](23_BROWSER_CAPTURE_AND_RECORDING.md) — accepted manual recording, single-post carousel traversal and live local testing.
 
 - [24 Capture Queue Recovery and Manual Control](24_CAPTURE_QUEUE_RECOVERY_AND_MANUAL_CONTROL.md): requirements/design for staged direct cancellation, continue-and-report, video recovery/filtering and manual pacing overrides.
+
+- [25 Collection Settings, Metadata and Palettes](25_COLLECTION_SETTINGS_METADATA_AND_PALETTES.md): draft requirements for scoped settings, typed metadata, filters, bulk editing, palette purpose and optional advanced color analysis.
