@@ -2,8 +2,8 @@
 
 **Project:** Instagram Library
 **Owner:** Keily
-**Status:** Draft requirements; implementation not started; open to further additions
-**Last Updated:** 2026-12-20
+**Status:** Accepted current backlog; implementation not started; open to further additions
+**Last Updated:** 2026-12-21
 
 ## Outcome and Scope
 
@@ -81,9 +81,9 @@ The requested fallback is collection default type → global default type → st
 
 An inherited value must remain distinguishable from a collection override. Placeholder text must have an accessible explanation; existing values must not be silently reinterpreted when a default changes.
 
-## Proposed Delivery Order and Verification
+## Delivery Order and Verification
 
-This order is a proposal for review. It introduces no dates or implementation authorization.
+The user accepted this as the current backlog, including the delivery order below. It introduces no dates or implementation authorization.
 
 1. **Definitions and settings:** add multiple custom type/purpose labels, property definitions, collection overrides and inherited defaults with PostgreSQL/Drizzle migrations and source-independent validation. Verify fallback, reset-to-inherit, impact warnings, blocking of incompatible type changes and preservation of legacy JSON values.
 2. **Find and edit posts:** expose and automatically apply collection hashtags, add typed metadata filters and extend the bulk editor. Verify any-hashtag matching and filter combinations before pagination, mixed values, Keep by default, per-change Set/Clear icons, top-level Set/Clear actions, validation and preservation of untouched fields.
@@ -97,8 +97,8 @@ For implementation, inspect the rendered UI first and apply the required design-
 
 The current requirements questions are resolved. Collection hashtag filters match any configured hashtag. Type changes that affect existing values show a warning and remain blocked until incompatible values are fixed.
 
-The proposed delivery order is ready for review. The backlog remains open for further user additions. Provider access feasibility, supported subscription routes and detailed UI design are verification tasks for the relevant future phase; no specific provider compatibility is promised.
+The user accepted the current backlog and delivery order on December 21, 2026. The backlog remains open for further user additions. Provider access feasibility, supported subscription routes and detailed UI design are verification tasks for the relevant future phase; no specific provider compatibility is promised.
 
 ## Review State
 
-User-requested backlog additions and all follow-up answers are captured. Requirements questions are resolved; the proposed delivery order awaits review. These decisions do not authorize implementation or approve a design. No application code, database schema, runtime settings or AI connections changed. No human design approval is recorded.
+User-requested backlog additions and all follow-up answers are captured. The user explicitly accepted this as the current backlog, keeping it open for later additions. Requirements questions are resolved. This acceptance does not authorize implementation or approve a design. No application code, database schema, runtime settings or AI connections changed. No human design approval is recorded.

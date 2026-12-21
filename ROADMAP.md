@@ -24,4 +24,4 @@ See [Implementation Plan](about-this-repo/planning/08_IMPLEMENTATION_PLAN.md) fo
 
 ## Collection Settings, Metadata and Palettes Backlog
 
-Planned: collection/global settings with clear inheritance, collection hashtags in filters, typed custom metadata, richer search and bulk edits, palette purpose and associations, per-post palettes, and image/video color analysis with optional advanced AI. See [the draft requirements and open decisions](about-this-repo/planning/25_COLLECTION_SETTINGS_METADATA_AND_PALETTES.md). Further additions are expected; implementation has not started.
+Planned: collection/global settings with clear inheritance, collection hashtags in filters, typed custom metadata, richer search and bulk edits, palette purpose and associations, per-post palettes, and image/video color analysis with optional advanced AI. See [the accepted current backlog](about-this-repo/planning/25_COLLECTION_SETTINGS_METADATA_AND_PALETTES.md). Further additions are expected; implementation has not started.
