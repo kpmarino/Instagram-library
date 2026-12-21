@@ -24,7 +24,7 @@ Batch mode is the user's requested default for the planning conversation. This d
 
 ### Collection Hashtags and Search Filters
 
-- When a collection is selected, both show its hashtags as filter choices and apply them automatically. The match rule for multiple hashtags remains an open question.
+- When a collection is selected, both show its hashtags as filter choices and apply them automatically. A post matches when it has any configured collection hashtag.
 - Let the owner add search filters for color, design, pattern, technique and other custom metadata properties.
 - Support custom metadata definitions globally and for individual collections so filters reflect the relevant fields.
 
@@ -34,7 +34,7 @@ Batch mode is the user's requested default for the planning conversation. This d
 - Support a default property type at global and collection scope. Use string when no other default is configured.
 - Keep the property's technical type hidden during ordinary post editing while using it to select the input control and validate values. Property definition settings still need a way to choose the type.
 - Allow bulk metadata editing for selected posts, extending the existing editor to use defined properties and suitable input controls.
-- Allow collection definitions to override global metadata definitions. Warn before a type change affects existing values; incompatible-value handling remains an open question.
+- Allow collection definitions to override global metadata definitions. Warn before a type change affects existing values. Block the type change until incompatible existing values are fixed.
 - Keep is the default for every field in bulk editing. After a value changes, provide per-change Set and Clear icons. Also provide Set and Clear buttons at the top that affect all changes, preserving untouched fields and unrelated metadata.
 - Preserve existing owner metadata when introducing definitions. A type-change warning must explain the affected values before applying the change.
 
@@ -70,7 +70,7 @@ Existing swatch collections remain distinct from personal post collections. Any 
 
 ## Metadata Inheritance
 
-The requested fallback is collection default type → global default type → string when a property has no explicit type. Collection definitions can override global definitions. Warn when a type change would affect existing values.
+The requested fallback is collection default type → global default type → string when a property has no explicit type. Collection definitions can override global definitions. Warn when a type change would affect existing values, and block the change until incompatible values are fixed.
 
 | Situation when defining a property                           | Effective type |
 | ------------------------------------------------------------ | -------------- |
@@ -83,23 +83,22 @@ An inherited value must remain distinguishable from a collection override. Place
 
 ## Proposed Delivery Order and Verification
 
-This order is a proposal, subject to the decisions below. It introduces no dates or implementation authorization.
+This order is a proposal for review. It introduces no dates or implementation authorization.
 
-1. **Definitions and settings:** add multiple custom type/purpose labels, property definitions, collection overrides and inherited defaults with PostgreSQL/Drizzle migrations and source-independent validation. Verify fallback, reset-to-inherit, impact warnings and preservation of legacy JSON values.
-2. **Find and edit posts:** expose and automatically apply collection hashtags, add typed metadata filters and extend the bulk editor. Verify filter combinations before pagination, mixed values, Keep by default, per-change Set/Clear icons, top-level Set/Clear actions, validation and preservation of untouched fields.
+1. **Definitions and settings:** add multiple custom type/purpose labels, property definitions, collection overrides and inherited defaults with PostgreSQL/Drizzle migrations and source-independent validation. Verify fallback, reset-to-inherit, impact warnings, blocking of incompatible type changes and preservation of legacy JSON values.
+2. **Find and edit posts:** expose and automatically apply collection hashtags, add typed metadata filters and extend the bulk editor. Verify any-hashtag matching and filter combinations before pagination, mixed values, Keep by default, per-change Set/Clear icons, top-level Set/Clear actions, validation and preservation of untouched fields.
 3. **Palette workflows:** associate shared resources and compose independent post palettes using copied colors, an eyedropper and a color wheel. Verify source palette removal or edits do not change the post copy.
 4. **Code-based color analysis:** extend image tooling and analyze representative video frames. Verify deterministic results on fixture images and videos, bounded sampling/processing and handling of unavailable media.
 5. **Advanced AI feasibility and integration:** provide configurable account/provider selection for all AI use and verify API or permitted subscription routes before implementing drivers. Require explicit activation, server-only credentials, agreed budgets, provenance and owner review of generated suggestions.
 
 For implementation, inspect the rendered UI first and apply the required design-critique, design-system and frontend-app-builder skills. Verify desktop/mobile workflows, keyboard/focus, scrolling and saved screenshots. Run `npm test`, `npm run typecheck` and `npm run build`; schema changes require aligned migrations and architecture docs. Documentation changes require `npm run docs:check` and `npm run format:check`. Automated checks do not constitute human design approval.
 
-## Open Questions
+## Planning Readiness
 
-1. **Multiple automatic hashtags:** should a post match any configured collection hashtag or every configured hashtag? This affects whether selecting a collection hides posts with only some of its tags. Proposed default: any within the hashtag group, combined with other filters.
-2. **Incompatible type changes:** after showing the impact warning, should the change be blocked until incompatible values are fixed, or should the old values be retained and flagged for correction? Never silently discard an existing value.
+The current requirements questions are resolved. Collection hashtag filters match any configured hashtag. Type changes that affect existing values show a warning and remain blocked until incompatible values are fixed.
 
-Other settled details include multiple custom labels, collection overrides, Keep by default with per-change and top-level Set/Clear, copied post colors with both color controls, representative video frames and configurable API/permitted-subscription AI access.
+The proposed delivery order is ready for review. The backlog remains open for further user additions. Provider access feasibility, supported subscription routes and detailed UI design are verification tasks for the relevant future phase; no specific provider compatibility is promised.
 
 ## Review State
 
-User-requested backlog additions and the six follow-up answers are captured. Those answers settle individual requirements; they do not authorize implementation or approve a design. Remaining edge cases and delivery order stay draft. No application code, database schema, runtime settings or AI connections changed. No human design approval is recorded.
+User-requested backlog additions and all follow-up answers are captured. Requirements questions are resolved; the proposed delivery order awaits review. These decisions do not authorize implementation or approve a design. No application code, database schema, runtime settings or AI connections changed. No human design approval is recorded.
