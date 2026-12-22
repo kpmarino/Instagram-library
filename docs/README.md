@@ -33,6 +33,7 @@ These documents describe the current implementation. Future intent lives in [Pla
 ## Standards
 
 - [Project Documentation Standards](standards/documentation-standards.md)
+- [UI Component Standards](standards/ui-component-standards.md)
 - [Codex Context](codex-context.md)
 
 - [Use the Local Library](how-to/how-to-use-library.md)

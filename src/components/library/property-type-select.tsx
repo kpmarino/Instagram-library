@@ -11,6 +11,7 @@ export function PropertyTypeSelect({
   disabled,
   ariaLabel,
   autoFocus,
+  form,
 }: {
   id: string
   value: string
@@ -20,10 +21,12 @@ export function PropertyTypeSelect({
   autoFocus?: boolean
   ariaLabel?: string
   disabled?: boolean
+  form?: string
 }) {
   return (
     <NativeSelect
       id={id}
+      form={form}
       aria-label={ariaLabel}
       autoFocus={autoFocus}
       value={value}

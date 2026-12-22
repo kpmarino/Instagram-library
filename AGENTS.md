@@ -18,6 +18,8 @@ Run `npm run docs:check` and `npm run format:check` for documentation changes. I
 
 All design work must use the design-critique, design-system and frontend-app-builder skills, together with the project's shadcn components and tokens. Follow this process for new interfaces and refinements:
 
+Use installed shadcn/ui components first, then compose/style their documented variants and semantic tokens. Search the official and relevant community registries before adding custom UI. Build a custom component only when existing components cannot satisfy the requirement; document the gap. Keep repeated patterns in shared components (DRY), and use semantic Table components for tabular data. Consult [component selection and research](docs/standards/ui-component-standards.md).
+
 1. Inspect the current rendered UI and the user's requirements; record specific usability, hierarchy, consistency and accessibility findings.
 2. Define the information order, components, semantic tokens, states and responsive behavior before implementing. Use Image Gen concepts where frontend-app-builder requires them; its scoped existing-system UI-fix exception remains applicable.
 3. Implement the agreed surface using the existing design system. Keep content distinct from operational controls, label metadata clearly, avoid duplicate content and preserve owner data.
