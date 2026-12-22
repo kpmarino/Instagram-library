@@ -1,3 +1,7 @@
+import {
+  readMetadataSettings,
+  mutateMetadataSettings,
+} from '../metadata/properties.server'
 import { resolveFeatures } from '../../domain/settings/features'
 import {
   assertFeaturePolicy,
@@ -189,9 +193,32 @@ export async function handleLibrary(
       )
         assertFeaturePolicy(featurePolicy, 'colors')
     }
+    if (
+      [
+        'collection-settings-save',
+        'metadata-default-save',
+        'metadata-property-save',
+        'metadata-property-inherit',
+      ].includes(body.action as string)
+    )
+      return json(
+        await mutateMetadataSettings(
+          database,
+          body.action as string,
+          body.input,
+          runtime.authRequired ? digest(token) : 'local-development',
+        ),
+      )
     if (request.method === 'GET') {
       const url = new URL(request.url)
       const view = url.searchParams.get('view')
+      if (view === 'metadata-settings')
+        return json(
+          await readMetadataSettings(
+            database,
+            z.uuid().nullable().parse(url.searchParams.get('collectionId')),
+          ),
+        )
       if (view === 'features') return json({ featurePolicy })
       if (
         view &&

@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { MoreHorizontalIcon } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
+import { Settings2, MoreHorizontalIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -72,6 +73,22 @@ export function CollectionMenu({
   }
   return (
     <>
+      <Button
+        nativeButton={false}
+        role="link"
+        variant="ghost"
+        size="icon"
+        aria-label={`Settings for ${collection.name}`}
+        title={`Settings for ${collection.name}`}
+        render={
+          <Link
+            to="/settings"
+            search={{ section: 'metadata', collectionId: collection.id }}
+          />
+        }
+      >
+        <Settings2 className="size-4" />
+      </Button>
       <DropdownMenu>
         <DropdownMenuTrigger
           render={

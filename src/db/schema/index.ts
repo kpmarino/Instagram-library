@@ -12,6 +12,7 @@ import {
   check,
 } from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm'
+import type { PropertyType } from '../../domain/metadata/properties'
 import type { RelatedLink } from '../../domain/items/related-links'
 const createdAt = () =>
   timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
@@ -109,6 +110,9 @@ export const collections = pgTable('collections', {
   id: uuid('id').primaryKey().defaultRandom(),
   name: text('name').notNull().unique(),
   description: text('description'),
+  types: jsonb('types').$type<string[]>().notNull().default([]),
+  hashtags: jsonb('hashtags').$type<string[]>().notNull().default([]),
+  metadataDefaultType: text('metadata_default_type').$type<PropertyType>(),
   pinned: boolean('pinned').notNull().default(false),
   favorite: boolean('favorite').notNull().default(false),
   createdAt: createdAt(),
@@ -293,6 +297,10 @@ export const colorSetSwatches = pgTable(
 export const appSettings = pgTable(
   'app_settings',
   {
+    metadataDefaultType: text('metadata_default_type')
+      .$type<PropertyType>()
+      .notNull()
+      .default('string'),
     id: integer('id').primaryKey().default(1),
     ownerName: text('owner_name').notNull().default('Owner'),
     preferences: jsonb('preferences')
@@ -428,3 +436,37 @@ export const browserCapturePairs = pgTable('browser_capture_pairs', {
   usedAt: timestamp('used_at', { withTimezone: true }),
   createdAt: createdAt(),
 })
+
+export const metadataProperties = pgTable(
+  'metadata_properties',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    collectionId: uuid('collection_id').references(() => collections.id, {
+      onDelete: 'cascade',
+    }),
+    key: text('key').notNull(),
+    type: text('type').$type<PropertyType>().notNull(),
+  },
+  (t) => [
+    check(
+      'metadata_property_type_valid',
+      sql`${t.type} IN ('string','integer','number','boolean')`,
+    ),
+    uniqueIndex('metadata_global_key_unique')
+      .on(t.key)
+      .where(sql`${t.collectionId} IS NULL`),
+    uniqueIndex('metadata_collection_key_unique').on(t.collectionId, t.key),
+  ],
+)
+export const collectionPalettes = pgTable(
+  'collection_palettes',
+  {
+    collectionId: uuid('collection_id')
+      .notNull()
+      .references(() => collections.id, { onDelete: 'cascade' }),
+    paletteId: uuid('palette_id')
+      .notNull()
+      .references(() => colorSets.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.collectionId, t.paletteId] })],
+)

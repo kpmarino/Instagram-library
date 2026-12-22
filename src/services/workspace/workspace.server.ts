@@ -1,3 +1,7 @@
+import {
+  lockMetadata,
+  validateMetadataChanges,
+} from '../metadata/properties.server'
 import { imageDimensions } from '../media/image-dimensions.server'
 import { readFeaturePolicy } from '../settings/features.server'
 import { readCaptureQueue } from '../library/capture-queue.server'
@@ -749,6 +753,7 @@ export async function workspaceMutation(
       .parse(raw)
     return db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(741922)`)
+      await lockMetadata(tx)
       const members = await tx
         .select()
         .from(savedItems)
@@ -768,6 +773,14 @@ export async function workspaceMutation(
             .for('key share')
           if (!c) throw new LibraryInputError('Collection no longer exists.')
         }
+        await validateMetadataChanges(
+          tx,
+          members.map((item) => ({
+            id: item.id,
+            values: item.metadataOverrides,
+            scopes: x.collectionId ? [x.collectionId] : [],
+          })),
+        )
         await tx
           .delete(itemCollections)
           .where(inArray(itemCollections.itemId, x.ids))
@@ -806,6 +819,17 @@ export async function workspaceMutation(
         } = x.patch
         const added =
           hashtags === undefined ? undefined : normalizeTags(hashtags)
+        if (metadata !== undefined)
+          await validateMetadataChanges(
+            tx,
+            members.map((item) => ({
+              id: item.id,
+              values: {
+                ...(metadataMode === 'replace' ? {} : item.metadataOverrides),
+                ...metadata,
+              },
+            })),
+          )
         for (const item of members) {
           const old = item.manualHashtags
           const manualHashtags =

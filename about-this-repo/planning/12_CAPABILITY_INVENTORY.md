@@ -144,3 +144,7 @@ Implemented video-first media sliders in gallery cards and post details, with ex
 ## Planned Collection Settings, Typed Metadata and Palettes — December 20
 
 [The new requirements brief](25_COLLECTION_SETTINGS_METADATA_AND_PALETTES.md) records collection settings and resource associations, scoped metadata definitions/defaults, metadata filters, improved bulk editing, palette purpose, post palettes and image/video color extraction with optional advanced AI. These extensions are planned. Existing raw JSON bulk editing and deterministic image-region extraction are foundations; they do not establish the new typed/scoped or video/AI capabilities.
+
+## Collection Settings and Metadata Definitions — December 22
+
+Implemented locally for review in the collection-settings worktree: collection type labels/hashtags and palette associations; global/collection typed definitions and default inheritance; compatible-impact confirmation and incompatible-value blocking; typed validation for existing bulk JSON edits and membership moves. Migration 0027 is additive and verified in an isolated PostgreSQL QA database; the primary database is unchanged. Automatic collection hashtag groups, typed post/filter UI, new bulk Set/Clear controls and subsequent palette/analysis work remain planned. See [the settings contract](../../docs/reference/reference-browser-library.md#collection-and-global-metadata-settings) and [backlog progress](25_COLLECTION_SETTINGS_METADATA_AND_PALETTES.md#delivery-progress--collection-settings-foundation).

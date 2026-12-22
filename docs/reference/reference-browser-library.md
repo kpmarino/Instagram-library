@@ -89,3 +89,13 @@ The server-rendered library contains the header, collection navigation, search/f
 A small deterministic head script restores this browser's last synchronized appearance before the body paints. Only mode, palette/color tokens and accessibility flags are cached in local storage. Settings fetched from the server and successfully saved changes update that cache; unsaved appearance previews do not. Default preference effects wait for actual settings instead of temporarily resetting saved appearance. With no cache or unavailable storage, the bootstrap uses the system theme; server settings remain authoritative when they arrive. A new browser may therefore reconcile its first appearance when settings load. The root suppresses the expected attribute difference from pre-paint appearance, while the script source itself is identical in server/client builds.
 
 See the [loading verification note](../../about-this-repo/.working/audits/2026-12-18-loading-shell.md) for scoped evidence and limitations. No gallery contents, identity, authentication tokens or server credentials are stored in this appearance cache.
+
+## Collection and Global Metadata Settings
+
+A settings icon beside each named collection opens its settings page. Main Settings → Metadata manages the global default type and global property definitions. Collection settings provide comma-separated type labels, hashtags, associated palettes and a default property type. Choose Use global to inherit the current global default; existing definitions retain their type when a default changes.
+
+Definition rows identify Global versus Collection scope. Override creates a collection definition using the same property key; Use global definition removes that override after the normal impact checks. Edit changes a definition's type; keys are stable to preserve existing post metadata. General/default settings and property definitions save separately, so saving a definition preserves an unsaved general-settings draft. A note identifies when a changed default still needs saving.
+
+Changes affecting compatible stored values show an impact count and require Apply definition change. Incompatible values block the change and identify the property/count to fix. Bulk JSON metadata changes and collection moves also validate effective types and preserve unrelated fields. No implicit string/number conversion occurs. Authentication, origin checks and the editing feature flag apply to the new settings actions.
+
+Configured collection hashtags are stored in this slice; automatically applying the group to results and exposing typed filters are pending. The existing hashtag filter continues its previous behavior.

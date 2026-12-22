@@ -2,14 +2,14 @@
 
 **Project:** Instagram Library
 **Owner:** Keily
-**Status:** Accepted current backlog; implementation not started; open to further additions
+**Status:** Accepted current backlog; first functional slice implemented locally for review; open to further additions
 **Last Updated:** 2026-12-22
 
 ## Outcome and Scope
 
 Make collections useful workspaces for organizing and finding posts, with their own settings, custom metadata and associated color resources. Keep global defaults visible and understandable while allowing collection overrides and efficient bulk editing.
 
-The requirements below come directly from the user's December 20 request. They are planned work, not implemented capabilities or human design approval. This update records intent; implementation requires a separate request. The user expects to add more requirements later.
+The requirements below come directly from the user's December 20 request. They are planned work, not implemented capabilities or human design approval. The user subsequently asked to begin work; the first functional slice is implemented locally as recorded below. The user expects to add more requirements later.
 
 Batch mode is the user's requested default for the planning conversation. This does not define an application batch mode or change the library's browsing defaults.
 
@@ -122,4 +122,10 @@ A refactor must identify a concrete improvement in efficiency, complexity or saf
 
 ## Review State
 
-User-requested backlog additions and all follow-up answers are captured. The user explicitly accepted this as the current backlog, keeping it open for later additions. Requirements questions are resolved. This acceptance does not authorize implementation or approve a design. No application code, database schema, runtime settings or AI connections changed. No human design approval is recorded.
+User-requested backlog additions and all follow-up answers are captured. The user explicitly accepted this as the current backlog, keeping it open for later additions. Requirements questions are resolved. This acceptance does not authorize implementation or approve a design. The first settings/definition slice is now implemented locally under the subsequent begin-work request. The primary runtime/database and AI connections are unchanged. No human design approval is recorded.
+
+## Delivery Progress — Collection Settings Foundation
+
+Implemented locally on `codex/collection-settings`: collection settings entry/page, multiple type labels, stored hashtags, palette associations, global/collection property definitions and defaults, impact confirmation, incompatible-value blocking, and validation of existing bulk JSON edits/membership moves. Migration 0027 was exercised in tests and an isolated PostgreSQL QA database. The primary library database/runtime was not changed.
+
+This completes the settings/definition foundation, not the entire backlog. Automatic collection hashtag groups, typed search/post input controls, the new bulk Set/Clear interaction, palette purposes/post palettes, video color sampling, advanced AI and the broader reviews remain pending. See [implementation and verification evidence](../.working/audits/2026-12-22-collection-settings/README.md). Human design/code review remains pending.

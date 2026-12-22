@@ -83,7 +83,7 @@ Keily explicitly requested bulk link addition to use URLs extracted with an exte
 
 ## Collection Settings, Metadata and Palettes Backlog
 
-The December 20 user request adds collection settings, global inheritance, typed custom metadata and filters, improved bulk editing, palette purpose/associations, post palettes and code-based image/video color analysis with optional advanced AI. See [the requirements brief](25_COLLECTION_SETTINGS_METADATA_AND_PALETTES.md) for the accepted sequence and required verification evidence. The user accepted this as the current backlog, open to later additions; implementation awaits a separate request.
+The December 20 user request adds collection settings, global inheritance, typed custom metadata and filters, improved bulk editing, palette purpose/associations, post palettes and code-based image/video color analysis with optional advanced AI. See [the requirements brief](25_COLLECTION_SETTINGS_METADATA_AND_PALETTES.md) for the accepted sequence and required verification evidence. The user accepted this as the current backlog, open to later additions, and then requested work begin. The settings/typed-definition foundation is implemented locally for review; subsequent slices follow the same priorities and discrete-change rules.
 
 ## Engineering Quality and Security Review Backlog
 

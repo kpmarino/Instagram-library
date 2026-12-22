@@ -1,3 +1,9 @@
+import { LibraryInputError } from '../../domain/items/errors'
+import {
+  lockMetadata,
+  validateItemMetadata,
+  validateMetadataChanges,
+} from '../metadata/properties.server'
 import { eq, sql, and } from 'drizzle-orm'
 import { z } from 'zod'
 import {
@@ -10,7 +16,7 @@ import {
 import type { getDb } from '../../db/client.server'
 import { saveItem } from '../ingestion/save-item'
 
-export class LibraryInputError extends Error {}
+export { LibraryInputError } from '../../domain/items/errors'
 export const collectionIdInput = z.uuid().nullable()
 export async function createCollection(
   db: ReturnType<typeof getDb>,
@@ -40,8 +46,12 @@ export async function moveItem(db: ReturnType<typeof getDb>, raw: unknown) {
     .strict()
     .parse(raw)
   return db.transaction(async (tx) => {
+    await lockMetadata(tx)
     const [item] = await tx
-      .select({ id: savedItems.id })
+      .select({
+        id: savedItems.id,
+        metadataOverrides: savedItems.metadataOverrides,
+      })
       .from(savedItems)
       .where(eq(savedItems.id, id))
       .for('update')
@@ -54,6 +64,12 @@ export async function moveItem(db: ReturnType<typeof getDb>, raw: unknown) {
         .for('key share')
       if (!target) throw new LibraryInputError('Collection no longer exists.')
     }
+    await validateItemMetadata(
+      tx,
+      id,
+      item.metadataOverrides,
+      collectionId ? [collectionId] : [],
+    )
     await tx.delete(itemCollections).where(eq(itemCollections.itemId, id))
     if (collectionId)
       await tx.insert(itemCollections).values({ itemId: id, collectionId })
@@ -115,6 +131,7 @@ export async function manageCollection(
   return db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(741922)`)
     await tx.execute(sql`select pg_advisory_xact_lock(741921)`)
+    await lockMetadata(tx)
     const [folder] = await tx
       .select()
       .from(collections)
@@ -193,13 +210,24 @@ export async function manageCollection(
       }
       // Replace filing for each member; stable lock order also matches item moves.
       const members = await tx
-        .select({ id: savedItems.id })
+        .select({
+          id: savedItems.id,
+          metadataOverrides: savedItems.metadataOverrides,
+        })
         .from(savedItems)
         .where(
           sql`exists(select 1 from item_collections where item_id = ${savedItems.id} and collection_id = ${input.id}::uuid)`,
         )
         .orderBy(savedItems.id)
         .for('update')
+      await validateMetadataChanges(
+        tx,
+        members.map((item) => ({
+          id: item.id,
+          values: item.metadataOverrides,
+          scopes: input.destinationId ? [input.destinationId] : [],
+        })),
+      )
       for (const item of members) {
         await tx
           .delete(itemCollections)

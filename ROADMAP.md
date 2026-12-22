@@ -30,7 +30,7 @@ Every code change must be discrete and intentional. Refactors must improve effic
 
 ## Collection Settings, Metadata and Palettes Backlog
 
-Planned: collection/global settings with clear inheritance, collection hashtags in filters, typed custom metadata, richer search and bulk edits, palette purpose and associations, per-post palettes, and image/video color analysis with optional advanced AI. See [the accepted current backlog](about-this-repo/planning/25_COLLECTION_SETTINGS_METADATA_AND_PALETTES.md). Further additions are expected; implementation has not started.
+Planned: collection/global settings with clear inheritance, collection hashtags in filters, typed custom metadata, richer search and bulk edits, palette purpose and associations, per-post palettes, and image/video color analysis with optional advanced AI. See [the accepted current backlog](about-this-repo/planning/25_COLLECTION_SETTINGS_METADATA_AND_PALETTES.md). Further additions are expected. The first collection-settings/typed-definition foundation is implemented locally for review in `codex/collection-settings`; subsequent functionality remains planned.
 
 ## Engineering Quality and Security Review Backlog
 

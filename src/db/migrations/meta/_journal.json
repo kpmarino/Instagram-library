@@ -190,6 +190,13 @@
       "when": 1797719753979,
       "tag": "0026_capture_queue_video_downloads",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797919684668,
+      "tag": "0027_collection_metadata_settings",
+      "breakpoints": true
     }
   ]
 }

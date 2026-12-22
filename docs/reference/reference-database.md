@@ -89,3 +89,15 @@ Migration 0024 adds nullable `archived_assets.width` and `height` pixel dimensio
 ## Retrieval Classification Metadata
 
 `source_metadata.retrieval` stores the active-media retrieval plan: object type, image download, optional video-cover download, video recording, carousel controls/completion and observed image/video slide positions. `carouselWalk.videoSlides` retains video evidence even when there was no downloadable cover asset. Existing `content_type` remains image/video/mixed; image-only carousel is a retrieval-plan distinction. No migration is needed for these JSONB fields.
+
+## Collection Settings and Typed Metadata
+
+Migration `0027_collection_metadata_settings` adds collection `types` and `hashtags` JSON arrays, nullable `metadata_default_type`, and the global `app_settings.metadata_default_type` (initially string). A null collection default inherits the global value. Changing defaults affects new definitions; existing definitions and post values are preserved.
+
+`metadata_properties` stores a UUID, optional collection FK, immutable property key and explicit type (`string`, `integer`, `number`, `boolean`). A partial unique index protects global keys; `(collection_id, key)` is unique within a collection. Collection definitions override matching global keys. Property keys match existing JSON metadata keys exactly. Source metadata remains in `item_metadata` and owner overrides remain in `saved_items.metadata_overrides`; this migration does not convert either.
+
+`collection_palettes` links personal collections to existing `color_sets`, with a composite primary key and cascading FKs. Removing a collection or palette removes associations, not posts/swatches. Previously linked palettes in Trash remain visible and can be retained or detached; new associations require an active palette.
+
+Definition changes evaluate effective types against stored values, including retained source values, owner overrides, memberships and trashed posts. Incompatible changes are blocked. Compatible changes affecting stored values require explicit impact confirmation. Null or absent values are allowed. Integer validation requires safe whole numbers; numeric strings are not coerced.
+
+Metadata definition changes, collection settings, bulk metadata edits and membership moves serialize through PostgreSQL transaction advisory lock `741930`. Existing collection/bulk locks are acquired first where applicable. Bulk validation reads definitions and relevant stored values once per batch and commits atomically. Successful settings mutations add an owner audit event without recording metadata values.
