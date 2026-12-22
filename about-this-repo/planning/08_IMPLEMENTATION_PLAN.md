@@ -87,4 +87,8 @@ The December 20 user request adds collection settings, global inheritance, typed
 
 ## Engineering Quality and Security Review Backlog
 
-The user requested maintainability, dependency/supply-chain, test-quality and defensive security reviews. Deliver a prioritized findings report, package justification/alternatives register and proposed refactor/remediation slices, as specified in [the review backlog](26_ENGINEERING_QUALITY_AND_SECURITY_REVIEW.md). Review timing relative to feature work remains unassigned. This backlog addition does not start the reviews or authorize implementation.
+The user requested maintainability, dependency/supply-chain, test-quality and defensive security reviews. Deliver a prioritized findings report, package justification/alternatives register and proposed refactor/remediation slices, as specified in [the review backlog](26_ENGINEERING_QUALITY_AND_SECURITY_REVIEW.md). Review priority is security → test assertion quality → dependency necessity/exposure → maintainability/shared patterns, supporting the functionality → UI → UX product order. This backlog addition does not start the reviews or authorize implementation.
+
+## Backlog Execution Rules
+
+Functionality is the first priority, followed by UI and UX. Include the UI/UX necessary for each usable feature slice, then pursue broader refinements. Every code change must have discrete scope, explicit intent and relevant verification. A refactor must improve efficiency, complexity or safety; avoid unrelated cleanup and refactoring for its own sake. The grouped feature backlog and prioritized review backlog own the detailed requirements.

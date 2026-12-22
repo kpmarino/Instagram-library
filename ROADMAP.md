@@ -22,6 +22,12 @@ Optional AI enrichment, OCR/transcription and semantic search. Providers, budget
 
 See [Implementation Plan](about-this-repo/planning/08_IMPLEMENTATION_PLAN.md) for acceptance gates and [Capability Inventory](about-this-repo/planning/12_CAPABILITY_INVENTORY.md) for current state.
 
+## Backlog Priorities and Change Discipline
+
+Product work is grouped as **functionality first, UI second, UX third**. Each functional slice includes the interface and experience work required for a usable, accessible result. Reviews are ordered **security → test assertion quality → dependency necessity/exposure → maintainability/shared patterns**, focused on affected work and demonstrated risk.
+
+Every code change must be discrete and intentional. Refactors must improve efficiency, complexity or safety, with a stated problem and verification; broad cleanup or refactoring for its own sake is not a delivery goal. See the [grouped backlog](about-this-repo/planning/25_COLLECTION_SETTINGS_METADATA_AND_PALETTES.md) and [review priorities](about-this-repo/planning/26_ENGINEERING_QUALITY_AND_SECURITY_REVIEW.md).
+
 ## Collection Settings, Metadata and Palettes Backlog
 
 Planned: collection/global settings with clear inheritance, collection hashtags in filters, typed custom metadata, richer search and bulk edits, palette purpose and associations, per-post palettes, and image/video color analysis with optional advanced AI. See [the accepted current backlog](about-this-repo/planning/25_COLLECTION_SETTINGS_METADATA_AND_PALETTES.md). Further additions are expected; implementation has not started.

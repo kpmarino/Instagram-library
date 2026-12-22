@@ -13,44 +13,55 @@ The requirements below come directly from the user's December 20 request. They a
 
 Batch mode is the user's requested default for the planning conversation. This does not define an application batch mode or change the library's browsing defaults.
 
-## Requested Requirements
+## Backlog Groups and Precedence
 
-### Collection and Global Settings
+Functionality is the first priority. UI and UX are the other main product groups, in that order of precedence. Each feature slice includes the UI and UX needed to make it usable, accessible and safe; visual polish and broader experience refinements follow working behavior.
 
-- Give each collection its own settings page for managing hashtags, assigning multiple custom collection type labels and associating resources such as color palettes.
-- Open collection settings through an icon beside the collection name. Open global settings through the main Settings entry.
-- Support settings at both global and collection scope where applicable. Show inherited global values as placeholders in collection settings, with helper text explaining inheritance and overrides. A side-by-side presentation is an alternative to evaluate during design.
-- Prioritize space efficiency, readability and good UX. Follow the project's required design skills, existing shadcn components and tokens when designing these surfaces; no layout is settled by this brief.
+Engineering reviews support this product order. Their priority is security, test assertion quality, dependency necessity/exposure, then maintainability and shared patterns. Review the affected area as work reaches it; broad cleanup must not become a prerequisite for unrelated functionality. Confirmed safety or data-loss issues can block affected work. See [review priorities and change rules](26_ENGINEERING_QUALITY_AND_SECURITY_REVIEW.md).
 
-### Collection Hashtags and Search Filters
+## Functionality — First Priority
 
-- When a collection is selected, both show its hashtags as filter choices and apply them automatically. A post matches when it has any configured collection hashtag.
-- Let the owner add search filters for color, design, pattern, technique and other custom metadata properties.
-- Support custom metadata definitions globally and for individual collections so filters reflect the relevant fields.
+### Collection Settings and Metadata Definitions
 
-### Metadata Definitions and Bulk Editing
+- Give each collection its own settings for hashtags, multiple custom collection type labels and associated resources such as color palettes.
+- Support global settings and collection overrides where applicable. Allow collection metadata definitions to override global definitions.
+- Give each custom metadata property a name and declared type, such as string or integer. Support a default property type at global and collection scope; use string when neither defines a default.
+- Use the property's type to select the input control and validate values. Warn before a type change affects existing values, explain the impact and block the change until incompatible existing values are fixed.
+- Preserve existing owner metadata when introducing definitions or changing defaults.
 
-- Give each custom metadata property a name and a declared type, such as string or integer.
-- Support a default property type at global and collection scope. Use string when no other default is configured.
-- Keep the property's technical type hidden during ordinary post editing while using it to select the input control and validate values. Property definition settings still need a way to choose the type.
-- Allow bulk metadata editing for selected posts, extending the existing editor to use defined properties and suitable input controls.
-- Allow collection definitions to override global metadata definitions. Warn before a type change affects existing values. Block the type change until incompatible existing values are fixed.
-- Keep is the default for every field in bulk editing. After a value changes, provide per-change Set and Clear icons. Also provide Set and Clear buttons at the top that affect all changes, preserving untouched fields and unrelated metadata.
-- Preserve existing owner metadata when introducing definitions. A type-change warning must explain the affected values before applying the change.
+### Search and Bulk Editing
 
-### Palette Purpose and Post Palettes
+- Selecting a collection both exposes its hashtags as filter choices and applies them automatically. Match any configured collection hashtag.
+- Allow additional filters for color, design, pattern, technique and other global or collection metadata properties.
+- Extend bulk editing for selected posts to defined properties and their input controls.
+- Keep is the default for each bulk-edit field. Set and Clear act on pending changes; top-level actions affect all changes while preserving untouched fields and unrelated metadata.
 
-- Define what a palette is for using multiple custom labels, such as nails, gel and digital. Collection types also support multiple custom labels.
-- Associate relevant palettes or other resources with collections.
-- Allow custom palettes on individual posts, including colors chosen from associated palettes and colors added with both an eyedropper and a color wheel.
-- Copy selected shared colors into a post palette so its colors remain available if the shared palette is removed. Preserve the independent post copy when the source palette changes.
+### Palette Purpose, Associations and Post Palettes
+
+- Give palettes multiple custom purpose labels, such as nails, gel and digital. Associate palettes or other resources with collections.
+- Support custom palettes on individual posts, using colors from associated palettes, an eyedropper and a color wheel.
+- Copy shared colors into post palettes so source palette edits or removal do not alter the independent post copy.
 
 ### Color Extraction and Advanced AI
 
-- Support reading colors from images and video. Evaluate code-based extraction alongside optional AI; AI is an advanced mode.
-- Make the AI account/provider configurable for all AI usage. Support API access or subscription account access where the provider permits that use. Verify provider support, sign-in, costs and allowed account use before promising a concrete integration.
-- Extend the existing deterministic image extraction where useful. Analyze representative frames across a video; sampling needs separate work because current batch image analysis skips videos.
-- Keep AI optional and distinguish approximate image/video colors from calibrated product colors. Proposed AI work is recorded here as requested future scope; no provider connection, paid call or enrichment is authorized by this planning update.
+- Read colors from images and representative frames across video. Extend existing deterministic image extraction; video sampling requires new work because current batch analysis skips videos.
+- Keep AI as optional advanced mode. Make the account/provider configurable for all AI usage, using API access or subscription access where the provider permits it.
+- Verify provider support, sign-in, costs and allowed account use before promising an integration. Distinguish approximate image/video colors from calibrated product colors.
+- This backlog records requested future AI scope. No provider connection, paid call or enrichment starts with this documentation update.
+
+## UI — Second Priority
+
+- Provide a collection settings page reached through an icon beside the collection name. Global settings remain under the main Settings entry.
+- Expose metadata definition names/types and scoped defaults in settings. Hide technical types during ordinary post editing while presenting the appropriate input field.
+- Show inherited global values as placeholders in collection settings. A side-by-side presentation is an alternative to evaluate during design.
+- After a bulk-edit value changes, show per-change Set and Clear icons. Provide Set and Clear buttons at the top for all changes.
+- Provide both eyedropper and color-wheel controls for post palettes. Reuse existing shadcn components, semantic tokens and suitable shared primitives.
+
+## UX — Third Priority
+
+- Prioritize space efficiency, readability and intent-driven flows. Explain inheritance, overrides and reset behavior with helper text; make warning and validation feedback actionable.
+- Make collection filtering and pending bulk changes understandable so users can predict what will be shown or changed. Keep untouched data safe by default.
+- Preserve keyboard/focus behavior and responsive usability throughout feature delivery. Detailed layouts remain subject to the project's required design process; no layout is approved by this brief.
 
 ## Existing Foundations
 
@@ -81,9 +92,9 @@ The requested fallback is collection default type → global default type → st
 
 An inherited value must remain distinguishable from a collection override. Placeholder text must have an accessible explanation; existing values must not be silently reinterpreted when a default changes.
 
-## Delivery Order and Verification
+## Functional Delivery Order and Verification
 
-The user accepted this as the current backlog, including the delivery order below. It introduces no dates or implementation authorization.
+The user accepted this backlog and subsequently prioritized functionality, UI and UX. The functional sequence below follows dependencies; each slice includes its necessary UI, UX and focused verification. It introduces no dates or implementation authorization.
 
 1. **Definitions and settings:** add multiple custom type/purpose labels, property definitions, collection overrides and inherited defaults with PostgreSQL/Drizzle migrations and source-independent validation. Verify fallback, reset-to-inherit, impact warnings, blocking of incompatible type changes and preservation of legacy JSON values.
 2. **Find and edit posts:** expose and automatically apply collection hashtags, add typed metadata filters and extend the bulk editor. Verify any-hashtag matching and filter combinations before pagination, mixed values, Keep by default, per-change Set/Clear icons, top-level Set/Clear actions, validation and preservation of untouched fields.
@@ -101,7 +112,13 @@ The user accepted the current backlog and delivery order on December 21, 2026. T
 
 ## Additional Engineering Review Backlog
 
-The user added [maintainability, dependency, test-quality and security reviews](26_ENGINEERING_QUALITY_AND_SECURITY_REVIEW.md) to the backlog. The supporting brief records shared primitives and intent-driven UX, dependency necessity and placement (including global tools), package justifications and local alternatives, assertion quality and defensive security scope. These reviews have not started; their priority relative to the feature sequence remains unassigned.
+The user added [maintainability, dependency, test-quality and security reviews](26_ENGINEERING_QUALITY_AND_SECURITY_REVIEW.md) to the backlog. The supporting brief records shared primitives and intent-driven UX, dependency necessity and placement (including global tools), package justifications and local alternatives, assertion quality and defensive security scope. These reviews have not started. Their order is security, test assertion quality, dependency necessity/exposure, then maintainability/shared patterns, supporting the product priorities above.
+
+## Intent and Boundaries of Every Code Change
+
+Every code change must be discrete and have a stated intent, a bounded scope and verification tied to that intent. Keep unrelated changes separate so a reviewer can understand the outcome and assess or revert it independently.
+
+A refactor must identify a concrete improvement in efficiency, complexity or safety and explain how to verify it. Shared primitives and consolidation are means to that improvement, not goals by themselves. Do not refactor solely to change style, reduce line count or make code different. Preserve behavior and owner data unless a separate functional change explicitly requires otherwise.
 
 ## Review State
 
