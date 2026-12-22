@@ -3,7 +3,7 @@
 **Project:** Instagram Library
 **Owner:** Keily
 **Status:** Accepted current backlog; implementation not started; open to further additions
-**Last Updated:** 2026-12-21
+**Last Updated:** 2026-12-22
 
 ## Outcome and Scope
 
@@ -98,6 +98,10 @@ For implementation, inspect the rendered UI first and apply the required design-
 The current requirements questions are resolved. Collection hashtag filters match any configured hashtag. Type changes that affect existing values show a warning and remain blocked until incompatible values are fixed.
 
 The user accepted the current backlog and delivery order on December 21, 2026. The backlog remains open for further user additions. Provider access feasibility, supported subscription routes and detailed UI design are verification tasks for the relevant future phase; no specific provider compatibility is promised.
+
+## Additional Engineering Review Backlog
+
+The user added [maintainability, dependency, test-quality and security reviews](26_ENGINEERING_QUALITY_AND_SECURITY_REVIEW.md) to the backlog. The supporting brief records shared primitives and intent-driven UX, dependency necessity and placement (including global tools), package justifications and local alternatives, assertion quality and defensive security scope. These reviews have not started; their priority relative to the feature sequence remains unassigned.
 
 ## Review State
 

@@ -84,3 +84,7 @@ Keily explicitly requested bulk link addition to use URLs extracted with an exte
 ## Collection Settings, Metadata and Palettes Backlog
 
 The December 20 user request adds collection settings, global inheritance, typed custom metadata and filters, improved bulk editing, palette purpose/associations, post palettes and code-based image/video color analysis with optional advanced AI. See [the requirements brief](25_COLLECTION_SETTINGS_METADATA_AND_PALETTES.md) for the accepted sequence and required verification evidence. The user accepted this as the current backlog, open to later additions; implementation awaits a separate request.
+
+## Engineering Quality and Security Review Backlog
+
+The user requested maintainability, dependency/supply-chain, test-quality and defensive security reviews. Deliver a prioritized findings report, package justification/alternatives register and proposed refactor/remediation slices, as specified in [the review backlog](26_ENGINEERING_QUALITY_AND_SECURITY_REVIEW.md). Review timing relative to feature work remains unassigned. This backlog addition does not start the reviews or authorize implementation.

@@ -53,3 +53,5 @@ Planning records intent and decisions; technical references record implemented b
 - [24 Capture Queue Recovery and Manual Control](24_CAPTURE_QUEUE_RECOVERY_AND_MANUAL_CONTROL.md): requirements/design for staged direct cancellation, continue-and-report, video recovery/filtering and manual pacing overrides.
 
 - [25 Collection Settings, Metadata and Palettes](25_COLLECTION_SETTINGS_METADATA_AND_PALETTES.md): accepted backlog for scoped settings, typed metadata, filters, bulk editing, palette purpose and optional advanced color analysis.
+
+- [26 Engineering Quality and Security Review](26_ENGINEERING_QUALITY_AND_SECURITY_REVIEW.md): requested backlog for maintainability, shared primitives, intent-driven UX, dependency justification and placement, assertion quality and defensive security review.
