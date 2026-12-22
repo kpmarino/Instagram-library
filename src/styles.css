@@ -229,3 +229,14 @@ html[data-reduce-motion='true'] *::after {
 .metadata-editor [data-slot='field-label'] {
   font-size: 0.8125rem;
 }
+
+/* Helper copy is readable outside controls; italic placeholders remain hints. */
+.metadata-settings [data-slot='field-description'],
+.metadata-settings .metadata-help {
+  color: var(--foreground);
+}
+.metadata-settings input::placeholder {
+  color: var(--muted-foreground);
+  font-style: italic;
+  opacity: 1;
+}

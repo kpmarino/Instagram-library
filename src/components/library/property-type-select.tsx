@@ -9,17 +9,23 @@ export function PropertyTypeSelect({
   inherited,
   label,
   disabled,
+  ariaLabel,
+  autoFocus,
 }: {
   id: string
   value: string
   onChange: (value: string) => void
   inherited?: PropertyType
   label?: string
+  autoFocus?: boolean
+  ariaLabel?: string
   disabled?: boolean
 }) {
   return (
     <NativeSelect
       id={id}
+      aria-label={ariaLabel}
+      autoFocus={autoFocus}
       value={value}
       onChange={(e) => onChange(e.target.value)}
       disabled={disabled}

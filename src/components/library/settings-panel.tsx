@@ -1,3 +1,4 @@
+import { CollectionTypeSettings } from './collection-type-settings'
 import { MetadataSettings } from './metadata-settings'
 import { BrowserHelperGuide } from './browser-helper-guide'
 import { CaptureActivity } from './capture-activity'
@@ -37,7 +38,9 @@ import { contrast } from '@/domain/colors/color'
 import { libraryRequest } from './api'
 import { applyPreferences } from './theme'
 export function SettingsPage() {
-  const { section, collectionId } = useSearch({ from: '/settings' })
+  const { section, collectionId, collectionTypeId } = useSearch({
+    from: '/settings',
+  })
   const [authenticated, setAuthenticated] = useState<boolean | null>(null)
   const [ownerName, setOwnerName] = useState('')
   const [saved, setSaved] = useState('')
@@ -114,6 +117,7 @@ export function SettingsPage() {
     )
   const sections = [
     { id: 'metadata', label: 'Metadata' },
+    { id: 'collection-types', label: 'Collection types' },
     { id: 'appearance', label: 'Appearance' },
     { id: 'accessibility', label: 'Accessibility' },
     { id: 'capture', label: 'Media capture' },
@@ -142,12 +146,12 @@ export function SettingsPage() {
       </header>
       <div className="flex flex-col gap-1">
         <h1 className="text-3xl font-semibold tracking-tight">
-          {section === 'metadata' && collectionId
+          {['metadata', 'collection-general'].includes(section) && collectionId
             ? 'Collection settings'
             : 'Settings'}
         </h1>
         <p className="text-muted-foreground">
-          {section === 'metadata' && collectionId
+          {['metadata', 'collection-general'].includes(section) && collectionId
             ? 'Organize this collection and define its metadata.'
             : 'Personal preferences and owner administration.'}
         </p>
@@ -157,7 +161,8 @@ export function SettingsPage() {
           aria-label="Settings sections"
           className="flex gap-1 overflow-x-auto md:flex-col"
         >
-          {section === 'metadata' && collectionId ? (
+          {['metadata', 'collection-general'].includes(section) &&
+          collectionId ? (
             <>
               <Button
                 nativeButton={false}
@@ -167,18 +172,24 @@ export function SettingsPage() {
               >
                 Back to library
               </Button>
-              <a
-                href="#collection-general"
-                className="rounded-md px-3 py-2 text-sm hover:bg-muted"
-              >
-                General
-              </a>
-              <a
-                href="#collection-metadata"
-                className="rounded-md px-3 py-2 text-sm hover:bg-muted"
-              >
-                Metadata
-              </a>
+              {(['collection-general', 'metadata'] as const).map((page) => (
+                <Button
+                  key={page}
+                  nativeButton={false}
+                  role="link"
+                  variant={section === page ? 'secondary' : 'ghost'}
+                  className="justify-start"
+                  render={
+                    <Link
+                      to="/settings"
+                      search={{ section: page, collectionId }}
+                      aria-current={section === page ? 'page' : undefined}
+                    />
+                  }
+                >
+                  {page === 'collection-general' ? 'General' : 'Metadata'}
+                </Button>
+              ))}
             </>
           ) : (
             sections.map((x) => (
@@ -203,12 +214,19 @@ export function SettingsPage() {
         </nav>
         <section
           className="min-w-0"
-          aria-label={sections.find((x) => x.id === section)?.label}
+          aria-label={
+            section === 'collection-general'
+              ? 'General'
+              : sections.find((x) => x.id === section)?.label
+          }
         >
-          {section === 'metadata' ? (
+          {section === 'collection-types' ? (
+            <CollectionTypeSettings collectionTypeId={collectionTypeId} />
+          ) : section === 'metadata' || section === 'collection-general' ? (
             <MetadataSettings
               key={collectionId ?? 'global'}
               collectionId={collectionId}
+              page={section === 'collection-general' ? 'general' : 'metadata'}
             />
           ) : section === 'colors' ? (
             <ColorPanel asPage onClose={() => {}} />

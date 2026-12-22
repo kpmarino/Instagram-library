@@ -101,3 +101,13 @@ Migration `0027_collection_metadata_settings` adds collection `types` and `hasht
 Definition changes evaluate effective types against stored values, including retained source values, owner overrides, memberships and trashed posts. Incompatible changes are blocked. Compatible changes affecting stored values require explicit impact confirmation. Null or absent values are allowed. Integer validation requires safe whole numbers; numeric strings are not coerced.
 
 Metadata definition changes, collection settings, bulk metadata edits and membership moves serialize through PostgreSQL transaction advisory lock `741930`. Existing collection/bulk locks are acquired first where applicable. Bulk validation reads definitions and relevant stored values once per batch and commits atomically. Successful settings mutations add an owner audit event without recording metadata values.
+
+### Global Collection Types — Migration 0028
+
+`collection_types` gives each reusable type a stable UUID and a case-insensitive unique name. `collection_type_memberships` assigns multiple types to a collection through cascading FKs and a composite primary key. `metadata_properties.collection_type_id` adds a type scope, with its own unique `(collection_type_id, key)` index. A check prevents a definition from being both collection-scoped and type-scoped. The global-key index now covers rows with neither scope.
+
+Migration 0028 converts the previous collection `types` JSON labels into shared types and memberships before dropping that array. It includes Food, Nails and Places to visit as initial editable names from the user's examples. Collections with no previous assignment are matched only to an exactly named type, ignoring case. It preserves existing properties, posts, source/owner metadata and filing. It does not classify posts from captions or fill metadata values.
+
+Resolution is global definitions → assigned type definitions → explicit collection definitions. Matching type definitions may share a key only when their types agree or a collection override resolves the difference. Ambiguous assignments or definition changes are blocked, including for empty collections. Reset-to-inherited is unavailable for keys without an unambiguous inherited target. Existing-value checks also run when assigning types and when editing type-owned definitions, using the same lock and confirmation rules as other metadata changes.
+
+The default property type remains global with a nullable collection override. A type-owned property takes the global default at creation unless an explicit type is chosen; changing a default does not reinterpret saved definitions or values.

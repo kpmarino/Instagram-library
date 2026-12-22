@@ -83,7 +83,10 @@ export function CollectionMenu({
         render={
           <Link
             to="/settings"
-            search={{ section: 'metadata', collectionId: collection.id }}
+            search={{
+              section: 'collection-general',
+              collectionId: collection.id,
+            }}
           />
         }
       >

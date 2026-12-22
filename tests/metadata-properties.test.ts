@@ -25,6 +25,7 @@ import { hashPassword } from '../src/services/auth/password.server'
 const pg = new PGlite({ extensions: { vector } })
 const db = drizzle(pg, { schema })
 const database = db as unknown as ReturnType<typeof getDb>
+let nailsType = ''
 const save = (action: string, input: unknown) =>
   mutateMetadataSettings(database, action, input, 'test-owner')
 const define = (
@@ -65,6 +66,12 @@ async function post(
 }
 beforeAll(async () => {
   await migrate(db, { migrationsFolder: './src/db/migrations' })
+  nailsType = (
+    await db
+      .select()
+      .from(schema.collectionTypes)
+      .where(eq(schema.collectionTypes.name, 'Nails'))
+  )[0].id
 }, 30000)
 afterAll(() => pg.close())
 
@@ -101,14 +108,14 @@ it('resolves scoped defaults and definitions without changing existing property 
   )
   await save('collection-settings-save', {
     collectionId: c.id,
-    types: ['Nails', 'nails', 'Gel'],
+    typeIds: [nailsType, nailsType],
     hashtags: ['NAILS', 'gel'],
     defaultType: 'boolean',
     paletteIds: [],
   })
   const overridden = await readMetadataSettings(database, c.id)
   expect(overridden.effectiveDefaultType).toBe('boolean')
-  expect(overridden.collection?.types).toEqual(['nails', 'Gel'])
+  expect(overridden.typeIds).toEqual([nailsType])
   expect(overridden.collection?.hashtags).toEqual(['nails', 'gel'])
   await define(c.id, 'Technique', 'integer')
   expect(
@@ -123,7 +130,7 @@ it('resolves scoped defaults and definitions without changing existing property 
   ).toBe('string')
   await save('collection-settings-save', {
     collectionId: c.id,
-    types: [],
+    typeIds: [],
     hashtags: [],
     defaultType: null,
     paletteIds: [],
@@ -185,7 +192,7 @@ it('bulk metadata validation rejects the entire edit and still allows fixing inc
   await define(c.id, 'Coats', 'integer')
   await expect(
     save('metadata-property-inherit', { collectionId: c.id, key: 'Coats' }),
-  ).rejects.toThrow('No global definition exists')
+  ).rejects.toThrow('No inherited definition exists')
   const a = await post('edit-a', c.id, { Coats: 2, other: 'keep' })
   const b = await post('edit-b', c.id, { Coats: 3, other: 'keep' })
   await expect(
@@ -280,7 +287,7 @@ it('validates palette associations and cascades collection settings without dele
   const item = await post('retained', c.id, {})
   await save('collection-settings-save', {
     collectionId: c.id,
-    types: ['Nails'],
+    typeIds: [nailsType],
     hashtags: ['gel'],
     defaultType: null,
     paletteIds: [palette.id],
@@ -291,15 +298,15 @@ it('validates palette associations and cascades collection settings without dele
   await expect(
     save('collection-settings-save', {
       collectionId: c.id,
-      types: ['changed'],
+      typeIds: [],
       hashtags: [],
       defaultType: null,
       paletteIds: ['00000000-0000-4000-8000-000000000000'],
     }),
   ).rejects.toThrow('palette no longer exists')
-  expect(
-    (await readMetadataSettings(database, c.id)).collection?.types,
-  ).toEqual(['Nails'])
+  expect((await readMetadataSettings(database, c.id)).typeIds).toEqual([
+    nailsType,
+  ])
   await db
     .update(schema.colorSets)
     .set({ deletedAt: new Date() })
@@ -310,7 +317,7 @@ it('validates palette associations and cascades collection settings without dele
   ).toContain('(in Trash)')
   await save('collection-settings-save', {
     collectionId: c.id,
-    types: ['Nails'],
+    typeIds: [nailsType],
     hashtags: ['gel'],
     defaultType: null,
     paletteIds: [palette.id],
@@ -322,7 +329,7 @@ it('validates palette associations and cascades collection settings without dele
   await expect(
     save('collection-settings-save', {
       collectionId: other.id,
-      types: [],
+      typeIds: [],
       hashtags: [],
       defaultType: null,
       paletteIds: [palette.id],
@@ -385,4 +392,154 @@ it('requires owner authentication, same origin and enabled editing for settings 
     vi.unstubAllEnvs()
   }
   expect((await handle(request(undefined, cookie))).status).toBe(200)
+})
+
+it('shares global collection types and inherits their own metadata with collection overrides', async () => {
+  await save('collection-type-save', { name: 'Recipe references' })
+  const [type] = await db
+    .select()
+    .from(schema.collectionTypes)
+    .where(eq(schema.collectionTypes.name, 'Recipe references'))
+  await expect(
+    save('collection-type-save', { name: 'recipe REFERENCES' }),
+  ).rejects.toThrow('already exists')
+  await save('metadata-property-save', {
+    collectionTypeId: type.id,
+    key: 'Cuisine',
+    type: 'string',
+  })
+  const c = await collection('Recipes with shared metadata')
+  await save('collection-settings-save', {
+    collectionId: c.id,
+    typeIds: [type.id],
+    hashtags: [],
+    paletteIds: [],
+  })
+  let view = await readMetadataSettings(database, c.id)
+  expect(view.definitions.find((d) => d.key === 'Cuisine')).toMatchObject({
+    collectionTypeId: type.id,
+    type: 'string',
+  })
+  await define(c.id, 'Cuisine', 'boolean')
+  view = await readMetadataSettings(database, c.id)
+  expect(view.definitions.find((d) => d.key === 'Cuisine')).toMatchObject({
+    collectionId: c.id,
+    type: 'boolean',
+  })
+  await save('metadata-property-inherit', {
+    collectionId: c.id,
+    key: 'Cuisine',
+  })
+  expect(
+    (await readMetadataSettings(database, c.id)).definitions.find(
+      (d) => d.key === 'Cuisine',
+    )?.collectionTypeId,
+  ).toBe(type.id)
+  await save('collection-type-save', { id: type.id, name: 'Food references' })
+  expect(
+    (await readMetadataSettings(database, c.id)).collectionTypes.find(
+      (t) => t.id === type.id,
+    )?.name,
+  ).toBe('Food references')
+  expect(
+    (await readMetadataSettings(database, null, type.id)).definitions.find(
+      (d) => d.key === 'Cuisine',
+    )?.type,
+  ).toBe('string')
+})
+it('blocks ambiguous type inheritance and assignments incompatible with captured metadata', async () => {
+  await save('collection-type-save', { name: 'Numeric detail' })
+  await save('collection-type-save', { name: 'Text detail' })
+  const types = await db.select().from(schema.collectionTypes)
+  const numeric = types.find((t) => t.name === 'Numeric detail')!,
+    text = types.find((t) => t.name === 'Text detail')!
+  await save('metadata-property-save', {
+    collectionTypeId: numeric.id,
+    key: 'Detail',
+    type: 'integer',
+  })
+  await save('metadata-property-save', {
+    collectionTypeId: text.id,
+    key: 'Detail',
+    type: 'string',
+  })
+  const c = await collection('Type conflicts')
+  const settings = {
+    collectionId: c.id,
+    typeIds: [numeric.id, text.id],
+    hashtags: [],
+    paletteIds: [],
+  }
+  await expect(save('collection-settings-save', settings)).rejects.toThrow(
+    'Conflicting types for Detail',
+  )
+  expect((await readMetadataSettings(database, c.id)).typeIds).toEqual([])
+  const item = await post('captured-detail', c.id, {
+    Detail: 'Captured value',
+    preserved: true,
+  })
+  await expect(
+    save('collection-settings-save', {
+      ...settings,
+      typeIds: [numeric.id],
+      confirmImpact: true,
+    }),
+  ).rejects.toThrow('Type change blocked')
+  expect((await readMetadataSettings(database, c.id)).typeIds).toEqual([])
+  await define(c.id, 'Detail', 'string', true)
+  await save('collection-settings-save', settings)
+  expect(
+    (await readMetadataSettings(database, c.id)).definitions.find(
+      (d) => d.key === 'Detail',
+    )?.collectionId,
+  ).toBe(c.id)
+  const [retained] = await db
+    .select()
+    .from(schema.savedItems)
+    .where(eq(schema.savedItems.id, item.id))
+  expect(retained.metadataOverrides).toEqual(item.metadataOverrides)
+})
+it('confirms assignment impact and protects type updates across all assigned collections', async () => {
+  await save('collection-type-save', { name: 'Shared count' })
+  const [type] = await db
+    .select()
+    .from(schema.collectionTypes)
+    .where(eq(schema.collectionTypes.name, 'Shared count'))
+  await save('metadata-property-save', {
+    collectionTypeId: type.id,
+    key: 'Shared count',
+    type: 'integer',
+  })
+  const c = await collection('Type impact')
+  const item = await post('typed-count', c.id, { 'Shared count': 2 })
+  const settings = {
+    collectionId: c.id,
+    typeIds: [type.id],
+    hashtags: [],
+    paletteIds: [],
+  }
+  expect(await save('collection-settings-save', settings)).toMatchObject({
+    requiresConfirmation: true,
+    affected: 1,
+  })
+  expect((await readMetadataSettings(database, c.id)).typeIds).toEqual([])
+  await save('collection-settings-save', { ...settings, confirmImpact: true })
+  await expect(
+    save('metadata-property-save', {
+      collectionTypeId: type.id,
+      key: 'Shared count',
+      type: 'string',
+      confirmImpact: true,
+    }),
+  ).rejects.toThrow('Type change blocked')
+  expect(
+    (await readMetadataSettings(database, c.id)).definitions.find(
+      (d) => d.key === 'Shared count',
+    )?.type,
+  ).toBe('integer')
+  const [retained] = await db
+    .select()
+    .from(schema.savedItems)
+    .where(eq(schema.savedItems.id, item.id))
+  expect(retained.metadataOverrides).toEqual(item.metadataOverrides)
 })

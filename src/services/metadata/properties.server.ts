@@ -4,6 +4,8 @@ import type { getDb } from '../../db/client.server'
 import {
   appSettings,
   collections,
+  collectionTypes,
+  collectionTypeMemberships,
   collectionPalettes,
   colorSets,
   metadataProperties,
@@ -15,6 +17,7 @@ import {
 import {
   collectionSettingsInput,
   effectiveProperties,
+  inheritedProperties,
   matchesPropertyType,
   propertySaveInput,
   propertyTypeInput,
@@ -35,18 +38,50 @@ async function requireCollection(db: Store, id: string) {
   if (!collection) throw new LibraryInputError('Collection no longer exists.')
   return collection
 }
+async function typeAssignments(db: Store) {
+  const rows = await db.select().from(collectionTypeMemberships)
+  const result = new Map<string, string[]>()
+  for (const row of rows)
+    result.set(row.collectionId, [
+      ...(result.get(row.collectionId) ?? []),
+      row.collectionTypeId,
+    ])
+  return result
+}
+async function requireCollectionType(db: Store, id: string) {
+  const [type] = await db
+    .select()
+    .from(collectionTypes)
+    .where(eq(collectionTypes.id, id))
+  if (!type) throw new LibraryInputError('Collection type no longer exists.')
+  return type
+}
 export async function readMetadataSettings(
   db: Store,
   collectionId: string | null,
+  collectionTypeId: string | null = null,
 ) {
+  if (collectionId && collectionTypeId)
+    throw new LibraryInputError('Choose one metadata scope.')
   const collection = collectionId
     ? await requireCollection(db, collectionId)
+    : null
+  const collectionType = collectionTypeId
+    ? await requireCollectionType(db, collectionTypeId)
     : null
   const [settings] = await db
     .select()
     .from(appSettings)
     .where(eq(appSettings.id, 1))
   const definitions = await db.select().from(metadataProperties)
+  const assignments = await typeAssignments(db)
+  const typeIds = collectionTypeId
+    ? [collectionTypeId]
+    : (assignments.get(collectionId ?? '') ?? [])
+  const catalog = await db
+    .select()
+    .from(collectionTypes)
+    .orderBy(collectionTypes.name)
   const selected = collectionId
     ? await db
         .select()
@@ -66,21 +101,27 @@ export async function readMetadataSettings(
         ? or(isNull(colorSets.deletedAt), inArray(colorSets.id, selectedIds))
         : isNull(colorSets.deletedAt),
     )
-  const palettes = paletteRows.map((x) => ({
-    id: x.id,
-    name: x.deletedAt ? `${x.name} (in Trash)` : x.name,
-  }))
   return {
     collection,
+    collectionType,
+    collectionTypes: catalog,
+    typeIds: collectionId ? typeIds : [],
     globalDefaultType: settings?.metadataDefaultType ?? 'string',
     effectiveDefaultType:
       collection?.metadataDefaultType ??
       settings?.metadataDefaultType ??
       'string',
-    definitions: effectiveProperties(definitions, collectionId),
+    definitions: effectiveProperties(definitions, collectionId, typeIds),
+    inheritedDefinitions: inheritedProperties(
+      definitions,
+      collectionTypeId ? [] : typeIds,
+    ),
     globalDefinitions: effectiveProperties(definitions, null),
-    palettes,
-    paletteIds: selected.map((x) => x.paletteId),
+    palettes: paletteRows.map((x) => ({
+      id: x.id,
+      name: x.deletedAt ? `${x.name} (in Trash)` : x.name,
+    })),
+    paletteIds: selectedIds,
   }
 }
 
@@ -120,9 +161,13 @@ async function storedMetadata(db: Store, ids?: string[]) {
     scopes: scopesByItem.get(item.id) ?? [],
   }))
 }
-function applicable(definitions: PropertyDefinition[], scopes: string[]) {
+function applicable(
+  definitions: PropertyDefinition[],
+  scopes: string[],
+  assignments: Map<string, string[]>,
+) {
   return (scopes.length ? scopes : [null]).flatMap((scope) =>
-    effectiveProperties(definitions, scope),
+    effectiveProperties(definitions, scope, assignments.get(scope ?? '') ?? []),
   )
 }
 export async function validateMetadataChanges(
@@ -132,6 +177,7 @@ export async function validateMetadataChanges(
   if (!changes.length) return
   const definitions = await db.select().from(metadataProperties)
   if (!definitions.length) return
+  const assignments = await typeAssignments(db)
   const stored = await storedMetadata(
     db,
     changes.map((x) => x.id),
@@ -142,6 +188,7 @@ export async function validateMetadataChanges(
     for (const definition of applicable(
       definitions,
       change.scopes ?? item?.scopes ?? [],
+      assignments,
     )) {
       if (!matchesPropertyType(values[definition.key], definition.type))
         throw new LibraryInputError(
@@ -159,6 +206,66 @@ export async function validateItemMetadata(
   return validateMetadataChanges(db, [{ id, values, scopes }])
 }
 
+function assertUnambiguous(
+  definitions: PropertyDefinition[],
+  assignments: Map<string, string[]>,
+) {
+  for (const [collectionId, typeIds] of assignments)
+    effectiveProperties(definitions, collectionId, typeIds)
+}
+async function checkImpact(
+  db: Store,
+  before: PropertyDefinition[],
+  after: PropertyDefinition[],
+  oldAssignments: Map<string, string[]>,
+  newAssignments: Map<string, string[]>,
+  confirmed: boolean,
+  key?: string,
+) {
+  assertUnambiguous(after, newAssignments)
+  let affected = 0,
+    incompatible = 0
+  for (const item of await storedMetadata(db)) {
+    const previous = applicable(before, item.scopes, oldAssignments)
+    const next = applicable(after, item.scopes, newAssignments)
+    let changed = false,
+      invalid = false
+    for (const field of key
+      ? [key]
+      : new Set([...previous, ...next].map((x) => x.key))) {
+      if (item.values[field] === null || item.values[field] === undefined)
+        continue
+      const oldTypes = [
+        ...new Set(previous.filter((x) => x.key === field).map((x) => x.type)),
+      ]
+        .sort()
+        .join(',')
+      const nextFields = next.filter((x) => x.key === field)
+      const newTypes = [...new Set(nextFields.map((x) => x.type))]
+        .sort()
+        .join(',')
+      if (oldTypes === newTypes) continue
+      changed = true
+      if (
+        nextFields.some((x) => !matchesPropertyType(item.values[field], x.type))
+      )
+        invalid = true
+    }
+    if (changed) affected++
+    if (invalid) incompatible++
+  }
+  if (incompatible)
+    throw new LibraryInputError(
+      `Type change blocked: ${incompatible} post${incompatible === 1 ? ' has' : 's have'} incompatible values${key ? ` for ${key}` : ''}. Fix those values first. No values were changed.`,
+    )
+  if (affected && !confirmed)
+    return {
+      requiresConfirmation: true,
+      affected,
+      message: `This change affects ${affected} post${affected === 1 ? '' : 's'} with existing metadata. Values will be preserved.`,
+    }
+}
+
 export async function mutateMetadataSettings(
   db: Db,
   action: string,
@@ -167,9 +274,48 @@ export async function mutateMetadataSettings(
 ) {
   return db.transaction(async (tx) => {
     await lockMetadata(tx)
-    if (action === 'collection-settings-save') {
+    if (action === 'collection-type-save') {
+      const input = z
+        .object({
+          id: z.uuid().optional(),
+          name: z.string().trim().min(1).max(80),
+        })
+        .strict()
+        .parse(raw)
+      const [duplicate] = await tx
+        .select()
+        .from(collectionTypes)
+        .where(sql`lower(${collectionTypes.name})=lower(${input.name})`)
+      if (duplicate && duplicate.id !== input.id)
+        throw new LibraryInputError(
+          'A collection type with this name already exists.',
+        )
+      if (input.id) {
+        await requireCollectionType(tx, input.id)
+        await tx
+          .update(collectionTypes)
+          .set({ name: input.name })
+          .where(eq(collectionTypes.id, input.id))
+      } else await tx.insert(collectionTypes).values({ name: input.name })
+    } else if (action === 'collection-settings-save') {
       const input = collectionSettingsInput.parse(raw)
       await requireCollection(tx, input.collectionId)
+      const catalog = await tx.select().from(collectionTypes)
+      if (input.typeIds.some((id) => !catalog.some((type) => type.id === id)))
+        throw new LibraryInputError('A collection type no longer exists.')
+      const assignments = await typeAssignments(tx)
+      const nextAssignments = new Map(assignments)
+      nextAssignments.set(input.collectionId, input.typeIds)
+      const definitions = await tx.select().from(metadataProperties)
+      const impact = await checkImpact(
+        tx,
+        definitions,
+        definitions,
+        assignments,
+        nextAssignments,
+        input.confirmImpact,
+      )
+      if (impact) return impact
       if (input.paletteIds.length) {
         const linked = await tx
           .select()
@@ -195,11 +341,20 @@ export async function mutateMetadataSettings(
       await tx
         .update(collections)
         .set({
-          types: input.types,
           hashtags: input.hashtags,
           metadataDefaultType: input.defaultType,
         })
         .where(eq(collections.id, input.collectionId))
+      await tx
+        .delete(collectionTypeMemberships)
+        .where(eq(collectionTypeMemberships.collectionId, input.collectionId))
+      if (input.typeIds.length)
+        await tx.insert(collectionTypeMemberships).values(
+          input.typeIds.map((collectionTypeId) => ({
+            collectionId: input.collectionId,
+            collectionTypeId,
+          })),
+        )
       await tx
         .delete(collectionPalettes)
         .where(eq(collectionPalettes.collectionId, input.collectionId))
@@ -211,100 +366,104 @@ export async function mutateMetadataSettings(
           })),
         )
     } else if (action === 'metadata-default-save') {
-      const { type } = z.object({ type: propertyTypeInput }).strict().parse(raw)
-      await tx
-        .insert(appSettings)
-        .values({ id: 1, metadataDefaultType: type })
-        .onConflictDoUpdate({
-          target: appSettings.id,
-          set: { metadataDefaultType: type },
+      const input = z
+        .object({
+          collectionId: z.uuid().optional(),
+          type: propertyTypeInput.nullable(),
         })
+        .strict()
+        .parse(raw)
+      if (input.collectionId) {
+        await requireCollection(tx, input.collectionId)
+        await tx
+          .update(collections)
+          .set({ metadataDefaultType: input.type })
+          .where(eq(collections.id, input.collectionId))
+      } else {
+        if (!input.type)
+          throw new LibraryInputError('Choose a global default type.')
+        await tx
+          .insert(appSettings)
+          .values({ id: 1, metadataDefaultType: input.type })
+          .onConflictDoUpdate({
+            target: appSettings.id,
+            set: { metadataDefaultType: input.type },
+          })
+      }
     } else if (
       action === 'metadata-property-save' ||
       action === 'metadata-property-inherit'
     ) {
-      const input =
-        action === 'metadata-property-save'
-          ? propertySaveInput.parse(raw)
-          : z
-              .object({
-                collectionId: z.uuid(),
-                key: propertySaveInput.shape.key,
-                confirmImpact: z.boolean().default(false),
-              })
-              .strict()
-              .parse(raw)
+      const input = z
+        .object({
+          ...propertySaveInput.shape,
+          type: propertyTypeInput.optional(),
+        })
+        .strict()
+        .refine(
+          (x) => !(x.collectionId && x.collectionTypeId),
+          'Choose one metadata scope.',
+        )
+        .parse(raw)
+      if (action === 'metadata-property-save' && !input.type)
+        throw new LibraryInputError('Choose a property type.')
+      if (
+        action === 'metadata-property-inherit' &&
+        !input.collectionId &&
+        !input.collectionTypeId
+      )
+        throw new LibraryInputError('Choose a collection or collection type.')
       if (input.collectionId) await requireCollection(tx, input.collectionId)
+      if (input.collectionTypeId)
+        await requireCollectionType(tx, input.collectionTypeId)
       const before = await tx.select().from(metadataProperties)
       const existing = before.find(
-        (x) => x.collectionId === input.collectionId && x.key === input.key,
+        (x) =>
+          x.collectionId === input.collectionId &&
+          x.collectionTypeId === input.collectionTypeId &&
+          x.key === input.key,
+      )
+      const assignments = await typeAssignments(tx)
+      const inherited = effectiveProperties(
+        before,
+        null,
+        input.collectionId ? (assignments.get(input.collectionId) ?? []) : [],
       )
       if (
         action === 'metadata-property-inherit' &&
-        !before.some((x) => x.collectionId === null && x.key === input.key)
+        !inherited.some((x) => x.key === input.key)
       )
         throw new LibraryInputError(
-          'No global definition exists for this property.',
+          'No inherited definition exists for this property.',
         )
       if (action === 'metadata-property-inherit' && !existing)
         throw new LibraryInputError(
-          'This property already inherits its global definition.',
+          'This property already inherits its definition.',
         )
       const next = before.filter((x) => x !== existing)
-      if (action === 'metadata-property-save' && 'type' in input)
+      if (action === 'metadata-property-save')
         next.push({
           id: existing?.id ?? 'pending',
           collectionId: input.collectionId,
+          collectionTypeId: input.collectionTypeId,
           key: input.key,
-          type: input.type,
+          type: input.type!,
         })
-      let affected = 0,
-        incompatible = 0
-      for (const item of await storedMetadata(tx)) {
-        if (
-          item.values[input.key] === null ||
-          item.values[input.key] === undefined
-        )
-          continue
-        const oldTypes = applicable(before, item.scopes)
-          .filter((x) => x.key === input.key)
-          .map((x) => x.type)
-          .sort()
-          .join(',')
-        const newDefinitions = applicable(next, item.scopes).filter(
-          (x) => x.key === input.key,
-        )
-        if (
-          oldTypes ===
-          newDefinitions
-            .map((x) => x.type)
-            .sort()
-            .join(',')
-        )
-          continue
-        affected++
-        if (
-          newDefinitions.some(
-            (x) => !matchesPropertyType(item.values[input.key], x.type),
-          )
-        )
-          incompatible++
-      }
-      if (incompatible)
-        throw new LibraryInputError(
-          `Type change blocked: ${incompatible} post${incompatible === 1 ? ' has' : 's have'} incompatible values for ${input.key}. Fix those values first. No values were changed.`,
-        )
-      if (affected && !input.confirmImpact)
-        return {
-          requiresConfirmation: true,
-          affected,
-          message: `This definition change affects ${affected} post${affected === 1 ? '' : 's'} with existing ${input.key} values. Values will be preserved.`,
-        }
+      const impact = await checkImpact(
+        tx,
+        before,
+        next,
+        assignments,
+        assignments,
+        input.confirmImpact,
+        input.key,
+      )
+      if (impact) return impact
       if (action === 'metadata-property-inherit')
         await tx
           .delete(metadataProperties)
           .where(eq(metadataProperties.id, existing!.id))
-      else if ('type' in input) {
+      else if (input.type) {
         if (existing)
           await tx
             .update(metadataProperties)
@@ -313,6 +472,7 @@ export async function mutateMetadataSettings(
         else
           await tx.insert(metadataProperties).values({
             collectionId: input.collectionId,
+            collectionTypeId: input.collectionTypeId,
             key: input.key,
             type: input.type,
           })

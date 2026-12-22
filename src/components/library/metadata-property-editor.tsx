@@ -1,191 +1,216 @@
-import { useRef, useState } from 'react'
-import { Link } from '@tanstack/react-router'
-import { Pencil, RotateCcw } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Check, Pencil, RotateCcw, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Field, FieldLabel } from '@/components/ui/field'
 import type { PropertyDefinition } from '@/domain/metadata/properties'
 import type { MetadataSettingsView } from './metadata-settings'
 import { PropertyTypeSelect, typeLabel } from './property-type-select'
 
-// Owns property-definition editing; collection settings keep their separate draft.
+type Props = {
+  data: MetadataSettingsView
+  collectionId?: string
+  collectionTypeId?: string
+  busy: boolean
+  onSave: (action: string, input: Record<string, unknown>) => Promise<void>
+  focusAfterSave?: boolean
+  onEdit: () => void
+}
 export function MetadataPropertyEditor({
   data,
   collectionId,
+  collectionTypeId,
   busy,
   onSave,
   onEdit,
-  defaultChanged,
-}: {
-  data: MetadataSettingsView
-  collectionId?: string
-  busy: boolean
-  onSave: (action: string, input: Record<string, unknown>) => Promise<void>
-  onEdit: () => void
-  defaultChanged: boolean
-}) {
-  const [key, setKey] = useState(''),
+  focusAfterSave,
+}: Props) {
+  const [editing, setEditing] = useState<string | null>(null),
     [type, setType] = useState(''),
-    [editing, setEditing] = useState(false)
-  const nameRef = useRef<HTMLInputElement>(null)
-  function edit(definition: PropertyDefinition) {
-    setKey(definition.key)
-    setType(definition.type)
-    setEditing(true)
-    onEdit()
-    nameRef.current?.focus()
+    [name, setName] = useState(''),
+    [newType, setNewType] = useState('')
+  const scope = {
+    collectionId: collectionId ?? null,
+    collectionTypeId: collectionTypeId ?? null,
   }
+  useEffect(() => {
+    const definition = data.definitions.find((d) => d.key === editing)
+    if (definition)
+      document.getElementById(`edit-type-${definition.id}`)?.focus()
+  }, [editing, data.definitions])
+  function isOwn(d: PropertyDefinition) {
+    return (
+      d.collectionId === scope.collectionId &&
+      (d.collectionTypeId ?? null) === scope.collectionTypeId
+    )
+  }
+  function source(d: PropertyDefinition) {
+    return d.collectionId
+      ? 'Collection'
+      : d.collectionTypeId
+        ? (data.collectionTypes.find((t) => t.id === d.collectionTypeId)
+            ?.name ?? 'Type')
+        : 'Global'
+  }
+  function begin(d: PropertyDefinition) {
+    setEditing(d.key)
+    setType(d.type)
+    onEdit()
+  }
+  const rowClass =
+    'grid grid-cols-[minmax(0,1fr)_6.5rem_4rem] items-center gap-2'
   return (
     <section
-      id="collection-metadata"
       aria-labelledby="metadata-properties-heading"
-      className="flex flex-col gap-4 border-t pt-5"
+      className="flex flex-col gap-3"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="metadata-properties-heading" className="text-lg font-semibold">
-          Metadata properties
-        </h2>
-        {collectionId && (
-          <Link
-            to="/settings"
-            search={{ section: 'metadata' }}
-            className="text-sm text-muted-foreground underline"
-          >
-            Edit global metadata settings
-          </Link>
-        )}
-      </div>
-      <p className="text-sm text-muted-foreground">
-        {collectionId
-          ? 'Global properties are inherited. Override a property here to change its type for this collection.'
-          : 'Property names match the keys in existing custom metadata. Types determine input controls and validation.'}
-      </p>
-      {data.definitions.length ? (
-        <div className="divide-y rounded-lg border">
-          {data.definitions.map((definition) => (
-            <div
-              key={definition.key}
-              className="flex flex-wrap items-center justify-between gap-2 p-3"
-            >
-              <div className="min-w-0">
-                <p className="break-words text-sm font-medium">
-                  {definition.key}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  {typeLabel(definition.type)} ·{' '}
-                  {definition.collectionId ? 'Collection' : 'Global'}
-                </p>
-              </div>
-              <div className="flex shrink-0 gap-1">
-                <Button
-                  size="sm"
-                  variant="outline"
+      <h2 id="metadata-properties-heading" className="text-base font-semibold">
+        Properties
+      </h2>
+      <div className="divide-y rounded-lg border">
+        {data.definitions.map((d) => (
+          <div key={d.key} className="px-3 py-2">
+            {editing === d.key ? (
+              <form
+                aria-label={`Edit ${d.key}`}
+                className={rowClass}
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  void onSave('metadata-property-save', {
+                    ...scope,
+                    key: d.key,
+                    type,
+                  })
+                }}
+              >
+                <Input
+                  aria-label="Property name"
+                  value={d.key}
+                  readOnly
+                  title="Names match stored metadata keys"
                   disabled={busy}
-                  onClick={() => edit(definition)}
-                >
-                  <Pencil className="size-3.5" />
-                  {collectionId && !definition.collectionId
-                    ? 'Override'
-                    : 'Edit'}
-                </Button>
-                {definition.collectionId &&
-                  data.globalDefinitions.some(
-                    (x) => x.key === definition.key,
-                  ) && (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`Use global definition for ${definition.key}`}
-                      title="Use global definition"
-                      disabled={busy}
-                      onClick={() =>
-                        void onSave('metadata-property-inherit', {
-                          collectionId,
-                          key: definition.key,
-                        })
-                      }
-                    >
-                      <RotateCcw className="size-4" />
-                    </Button>
-                  )}
+                />
+                <PropertyTypeSelect
+                  autoFocus
+                  id={`edit-type-${d.id}`}
+                  ariaLabel={`Type for ${d.key}`}
+                  value={type}
+                  onChange={(v) => {
+                    setType(v)
+                    onEdit()
+                  }}
+                  disabled={busy}
+                />
+                <div className="flex justify-end">
+                  <Button
+                    type="submit"
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={`Save ${d.key}`}
+                    disabled={busy}
+                  >
+                    <Check className="size-4" />
+                  </Button>
+                  <Button
+                    type="button"
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={`Cancel editing ${d.key}`}
+                    disabled={busy}
+                    onClick={() => {
+                      setEditing(null)
+                      onEdit()
+                    }}
+                  >
+                    <X className="size-4" />
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              <div className={rowClass}>
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="truncate text-sm font-medium" title={d.key}>
+                    {d.key}
+                  </span>
+                  <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">
+                    {source(d)}
+                  </span>
+                </span>
+                <span className="text-sm" title={`From ${source(d)}`}>
+                  {typeLabel(d.type)}
+                </span>
+                <div className="flex justify-end">
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={`${isOwn(d) ? 'Edit' : 'Override'} ${d.key}`}
+                    disabled={busy}
+                    onClick={() => begin(d)}
+                  >
+                    <Pencil className="size-4" />
+                  </Button>
+                  {isOwn(d) &&
+                    (collectionId || collectionTypeId) &&
+                    data.inheritedDefinitions.some((x) => x.key === d.key) && (
+                      <Button
+                        size="icon-sm"
+                        variant="ghost"
+                        aria-label={`Use inherited definition for ${d.key}`}
+                        disabled={busy}
+                        onClick={() =>
+                          void onSave('metadata-property-inherit', {
+                            ...scope,
+                            key: d.key,
+                          })
+                        }
+                      >
+                        <RotateCcw className="size-4" />
+                      </Button>
+                    )}
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          No properties defined yet. Existing custom metadata is preserved.
-        </p>
-      )}
-      <form
-        onSubmit={(e) => {
-          e.preventDefault()
-          void onSave('metadata-property-save', {
-            collectionId: collectionId ?? null,
-            key,
-            type: type || data.effectiveDefaultType,
-          })
-        }}
-      >
-        <fieldset
-          disabled={busy}
-          className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(10rem,1fr)_auto] sm:items-end"
+            )}
+          </div>
+        ))}
+        <form
+          aria-label="Add property"
+          className={`${rowClass} p-3`}
+          onSubmit={(e) => {
+            e.preventDefault()
+            void onSave('metadata-property-save', {
+              ...scope,
+              key: name,
+              type: newType || data.effectiveDefaultType,
+            })
+          }}
         >
-          <Field>
-            <FieldLabel htmlFor="property-key">Property name</FieldLabel>
-            <Input
-              ref={nameRef}
-              id="property-key"
-              required
-              maxLength={80}
-              value={key}
-              readOnly={editing}
-              onChange={(e) => {
-                setKey(e.target.value)
-                onEdit()
-              }}
-              placeholder="e.g. Technique"
-            />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="property-type">Type</FieldLabel>
-            <PropertyTypeSelect
-              id="property-type"
-              value={type}
-              onChange={(value) => {
-                setType(value)
-                onEdit()
-              }}
-              inherited={data.effectiveDefaultType}
-              label="Use default"
-            />
-          </Field>
-          <Button type="submit">
-            {editing ? 'Save property' : 'Add property'}
-          </Button>
-        </fieldset>
-        {editing && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="mt-2"
-            onClick={() => {
-              setKey('')
-              setType('')
-              setEditing(false)
+          <Input
+            autoFocus={focusAfterSave}
+            aria-label="New property name"
+            required
+            maxLength={80}
+            placeholder="Property name"
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value)
               onEdit()
             }}
-          >
-            Cancel edit
+            disabled={busy}
+          />
+          <PropertyTypeSelect
+            id="new-property-type"
+            ariaLabel="New property type"
+            value={newType || data.effectiveDefaultType}
+            onChange={(v) => {
+              setNewType(v)
+              onEdit()
+            }}
+            disabled={busy}
+          />
+          <Button type="submit" size="sm" disabled={busy}>
+            Add
           </Button>
-        )}
-        {defaultChanged && (
-          <p className="mt-2 text-sm text-muted-foreground">
-            Save the default above before using it for a new property.
-          </p>
-        )}
-      </form>
+        </form>
+      </div>
     </section>
   )
 }

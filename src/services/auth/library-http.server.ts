@@ -196,6 +196,7 @@ export async function handleLibrary(
     if (
       [
         'collection-settings-save',
+        'collection-type-save',
         'metadata-default-save',
         'metadata-property-save',
         'metadata-property-inherit',
@@ -217,6 +218,7 @@ export async function handleLibrary(
           await readMetadataSettings(
             database,
             z.uuid().nullable().parse(url.searchParams.get('collectionId')),
+            z.uuid().nullable().parse(url.searchParams.get('collectionTypeId')),
           ),
         )
       if (view === 'features') return json({ featurePolicy })

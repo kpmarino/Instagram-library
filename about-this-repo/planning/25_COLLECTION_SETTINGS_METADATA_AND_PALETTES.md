@@ -23,7 +23,7 @@ Engineering reviews support this product order. Their priority is security, test
 
 ### Collection Settings and Metadata Definitions
 
-- Give each collection its own settings for hashtags, multiple custom collection type labels and associated resources such as color palettes.
+- Give each collection its own settings for hashtags, multiple shared collection types with their own metadata definitions and associated resources such as color palettes.
 - Support global settings and collection overrides where applicable. Allow collection metadata definitions to override global definitions.
 - Give each custom metadata property a name and declared type, such as string or integer. Support a default property type at global and collection scope; use string when neither defines a default.
 - Use the property's type to select the input control and validate values. Warn before a type change affects existing values, explain the impact and block the change until incompatible existing values are fixed.
@@ -81,7 +81,7 @@ Existing swatch collections remain distinct from personal post collections. Any 
 
 ## Metadata Inheritance
 
-The requested fallback is collection default type → global default type → string when a property has no explicit type. Collection definitions can override global definitions. Warn when a type change would affect existing values, and block the change until incompatible values are fixed.
+The requested fallback is collection default type → global default type → string when a property has no explicit type. Collections inherit global definitions, then definitions from their assigned global collection types. Explicit collection definitions override both. Conflicting types for one key require an explicit collection override or adjusted type definitions; no silent winner is selected. Warn when a type change would affect existing values, and block the change until incompatible values are fixed.
 
 | Situation when defining a property                           | Effective type |
 | ------------------------------------------------------------ | -------------- |
@@ -96,7 +96,7 @@ An inherited value must remain distinguishable from a collection override. Place
 
 The user accepted this backlog and subsequently prioritized functionality, UI and UX. The functional sequence below follows dependencies; each slice includes its necessary UI, UX and focused verification. It introduces no dates or implementation authorization.
 
-1. **Definitions and settings:** add multiple custom type/purpose labels, property definitions, collection overrides and inherited defaults with PostgreSQL/Drizzle migrations and source-independent validation. Verify fallback, reset-to-inherit, impact warnings, blocking of incompatible type changes and preservation of legacy JSON values.
+1. **Definitions and settings:** add global collection types with type-owned metadata, palette purpose labels, property definitions, collection overrides and inherited defaults with PostgreSQL/Drizzle migrations and source-independent validation. Verify fallback, reset-to-inherit, impact warnings, blocking of incompatible type changes and preservation of legacy JSON values.
 2. **Find and edit posts:** expose and automatically apply collection hashtags, add typed metadata filters and extend the bulk editor. Verify any-hashtag matching and filter combinations before pagination, mixed values, Keep by default, per-change Set/Clear icons, top-level Set/Clear actions, validation and preservation of untouched fields.
 3. **Palette workflows:** associate shared resources and compose independent post palettes using copied colors, an eyedropper and a color wheel. Verify source palette removal or edits do not change the post copy.
 4. **Code-based color analysis:** extend image tooling and analyze representative video frames. Verify deterministic results on fixture images and videos, bounded sampling/processing and handling of unavailable media.
@@ -129,3 +129,9 @@ User-requested backlog additions and all follow-up answers are captured. The use
 Implemented locally on `codex/collection-settings`: collection settings entry/page, multiple type labels, stored hashtags, palette associations, global/collection property definitions and defaults, impact confirmation, incompatible-value blocking, and validation of existing bulk JSON edits/membership moves. Migration 0027 was exercised in tests and an isolated PostgreSQL QA database. The primary library database/runtime was not changed.
 
 This completes the settings/definition foundation, not the entire backlog. Automatic collection hashtag groups, typed search/post input controls, the new bulk Set/Clear interaction, palette purposes/post palettes, video color sampling, advanced AI and the broader reviews remain pending. See [implementation and verification evidence](../.working/audits/2026-12-22-collection-settings/README.md). Human design/code review remains pending.
+
+## Collection Type and UI Correction — December 22
+
+The user clarified that collection types are global reusable definitions with their own metadata sets, for example Food, Nails and Places to visit. A collection selects types; it does not define free-form type labels. Multiple type assignments remain supported. Metadata resolves global → assigned types → collection override, with explicit conflict checks and the existing value-impact safeguards.
+
+The user also requested single-line property rows, editing in that same row, the action label Add, a compact default-type control, more distinct helper/placeholder text, and separate General/Metadata pages. These corrections are implemented locally with migration 0028. The captured library (196 Food posts and 106 Nails posts) and existing palette names informed the correction; no post metadata values were inferred. See [verification and data findings](../.working/audits/2026-12-22-collection-types/README.md).

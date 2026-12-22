@@ -148,3 +148,7 @@ Implemented video-first media sliders in gallery cards and post details, with ex
 ## Collection Settings and Metadata Definitions — December 22
 
 Implemented locally for review in the collection-settings worktree: collection type labels/hashtags and palette associations; global/collection typed definitions and default inheritance; compatible-impact confirmation and incompatible-value blocking; typed validation for existing bulk JSON edits and membership moves. Migration 0027 is additive and verified in an isolated PostgreSQL QA database; the primary database is unchanged. Automatic collection hashtag groups, typed post/filter UI, new bulk Set/Clear controls and subsequent palette/analysis work remain planned. See [the settings contract](../../docs/reference/reference-browser-library.md#collection-and-global-metadata-settings) and [backlog progress](25_COLLECTION_SETTINGS_METADATA_AND_PALETTES.md#delivery-progress--collection-settings-foundation).
+
+## Global Collection Types and Compact Metadata UI — December 22
+
+Implemented locally for review: global collection-type creation/rename and type-owned metadata; multiple type assignments with conflict and value-impact safeguards; separate General/Metadata pages; single-line property rows with inline editing and Add; compact defaults and distinct helper/placeholder styling. Migration 0028 preserves prior labels/assignments and captured data. A read-only inspection and separate QA copy of 196 Food / 106 Nails posts informed verification. Primary runtime/database migration and human review remain pending.

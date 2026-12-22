@@ -1,4 +1,3 @@
-import { MetadataPropertyEditor } from './metadata-property-editor'
 import { useEffect, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import {
@@ -11,58 +10,69 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
-import { parseLabels, type PropertyType } from '@/domain/metadata/properties'
 import type { readMetadataSettings } from '@/services/metadata/properties.server'
+import { MetadataPropertyEditor } from './metadata-property-editor'
 import { PropertyTypeSelect, typeLabel } from './property-type-select'
 import { libraryRequest } from './api'
-
 export type MetadataSettingsView = Awaited<
   ReturnType<typeof readMetadataSettings>
 >
-type View = MetadataSettingsView
 type Pending = {
   action: string
   input: Record<string, unknown>
   message: string
 }
-export function MetadataSettings({ collectionId }: { collectionId?: string }) {
-  const [data, setData] = useState<View | null>(null)
-  const [error, setError] = useState(''),
+export function MetadataSettings({
+  collectionId,
+  collectionTypeId,
+  page = 'metadata',
+}: {
+  collectionId?: string
+  collectionTypeId?: string
+  page?: 'general' | 'metadata'
+}) {
+  const [data, setData] = useState<MetadataSettingsView | null>(null),
+    [error, setError] = useState(''),
     [notice, setNotice] = useState(''),
     [busy, setBusy] = useState(false)
-  const [types, setTypes] = useState(''),
+  const [typeIds, setTypeIds] = useState<string[]>([]),
     [hashtags, setHashtags] = useState(''),
-    [defaultType, setDefaultType] = useState('')
-  const [paletteIds, setPaletteIds] = useState<string[]>([])
-  const [definitionRevision, setDefinitionRevision] = useState(0)
-  const [pending, setPending] = useState<Pending | null>(null)
-  const query =
-    '?view=metadata-settings' +
-    (collectionId ? `&collectionId=${encodeURIComponent(collectionId)}` : '')
-  async function load(signal?: AbortSignal) {
-    const result: View = await libraryRequest(query, undefined, signal)
-    if (signal?.aborted) return
-    setData(result)
-    setTypes(result.collection?.types.join(', ') ?? '')
-    setHashtags(result.collection?.hashtags.map((t) => `#${t}`).join(' ') ?? '')
-    setDefaultType(
-      collectionId
-        ? (result.collection?.metadataDefaultType ?? '')
-        : result.globalDefaultType,
-    )
-    setPaletteIds(result.paletteIds)
-  }
+    [defaultType, setDefaultType] = useState(''),
+    [paletteIds, setPaletteIds] = useState<string[]>([])
+  const [revision, setRevision] = useState(0),
+    [pending, setPending] = useState<Pending | null>(null)
+  const params = new URLSearchParams({
+    view: 'metadata-settings',
+    ...(collectionId ? { collectionId } : {}),
+    ...(collectionTypeId ? { collectionTypeId } : {}),
+  })
+  const query = `?${params}`
   useEffect(() => {
     const controller = new AbortController()
     setData(null)
     setError('')
     setNotice('')
     setPending(null)
-    load(controller.signal).catch((e) => {
-      if (!controller.signal.aborted) setError(e.message)
-    })
+    libraryRequest(query, undefined, controller.signal)
+      .then((result: MetadataSettingsView) => {
+        if (controller.signal.aborted) return
+        setData(result)
+        setTypeIds(result.typeIds)
+        setHashtags(
+          result.collection?.hashtags.map((t) => `#${t}`).join(' ') ?? '',
+        )
+        setDefaultType(
+          collectionId
+            ? (result.collection?.metadataDefaultType ?? '')
+            : result.globalDefaultType,
+        )
+        setPaletteIds(result.paletteIds)
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) setError(e.message)
+      })
     return () => controller.abort()
-  }, [collectionId])
+  }, [query, page])
   async function save(action: string, input: Record<string, unknown>) {
     setBusy(true)
     setError('')
@@ -74,17 +84,10 @@ export function MetadataSettings({ collectionId }: { collectionId?: string }) {
         setPending({ action, input, message: result.message })
         return
       }
-      if (action.startsWith('metadata-property-')) {
-        setDefinitionRevision((value) => value + 1)
-      }
-      // Definition saves do not reset unsaved collection settings.
-      const refreshed: View = await libraryRequest(query)
-      setData(refreshed)
-      setNotice(
-        action === 'collection-settings-save'
-          ? 'Collection settings saved.'
-          : 'Metadata settings saved.',
-      )
+      const updated: MetadataSettingsView = await libraryRequest(query)
+      setData(updated)
+      if (action.startsWith('metadata-property-')) setRevision((x) => x + 1)
+      setNotice('Saved.')
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Unable to save settings.')
     } finally {
@@ -93,187 +96,212 @@ export function MetadataSettings({ collectionId }: { collectionId?: string }) {
   }
   if (!data)
     return (
-      <div aria-live="polite">
-        {error ? (
-          <p role="alert" className="text-destructive">
-            {error}
-          </p>
-        ) : (
-          <p>Loading metadata settings…</p>
-        )}
-      </div>
+      <p role={error ? 'alert' : 'status'}>{error || 'Loading settings…'}</p>
     )
-  const inheritedType = data.globalDefaultType
-  const effectiveDefault = collectionId
-    ? ((defaultType || inheritedType) as PropertyType)
-    : (defaultType as PropertyType)
+  const toggle = (values: string[], id: string, checked: boolean) =>
+    checked ? [...values, id] : values.filter((x) => x !== id)
+  const general = page === 'general' && !!collectionId
   return (
-    <Card>
+    <Card className="metadata-settings">
       <CardHeader>
-        <CardTitle>{data.collection?.name ?? 'Metadata'}</CardTitle>
+        <CardTitle>
+          {data.collection?.name ?? data.collectionType?.name ?? 'Metadata'}
+        </CardTitle>
         <CardDescription>
-          {collectionId
-            ? 'Configure this collection and its metadata.'
-            : 'Define properties available across the library.'}
+          {general
+            ? 'General'
+            : data.collectionType
+              ? 'Type metadata'
+              : 'Metadata'}
         </CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col gap-6">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            try {
-              if (collectionId)
-                void save('collection-settings-save', {
-                  collectionId,
-                  types: parseLabels(types),
-                  hashtags: hashtags
-                    .split(/[\s,]+/)
-                    .map((t) => t.replace(/^#/, ''))
-                    .filter(Boolean),
-                  defaultType: defaultType || null,
-                  paletteIds,
-                })
-              else void save('metadata-default-save', { type: defaultType })
-            } catch (e) {
-              setError((e as Error).message)
-            }
-          }}
-        >
-          <fieldset disabled={busy} className="flex min-w-0 flex-col gap-4">
-            {collectionId && (
-              <>
-                <h2 id="collection-general" className="text-lg font-semibold">
-                  General
-                </h2>
-                <Field>
-                  <FieldLabel htmlFor="collection-types">
-                    Collection types
-                  </FieldLabel>
-                  <Input
-                    id="collection-types"
-                    value={types}
-                    onChange={(e) => setTypes(e.target.value)}
-                    placeholder="e.g. nails, inspiration"
-                    maxLength={2500}
-                  />
-                  <FieldDescription>
-                    Separate labels with commas. A collection can have multiple
-                    types.
-                  </FieldDescription>
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="collection-hashtags">
-                    Hashtags
-                  </FieldLabel>
-                  <Input
-                    id="collection-hashtags"
-                    value={hashtags}
-                    onChange={(e) => setHashtags(e.target.value)}
-                    placeholder="#nails #gel"
-                    maxLength={8000}
-                  />
-                  <FieldDescription>
-                    Separate hashtags with spaces or commas. These will be used
-                    for collection filters.
-                  </FieldDescription>
-                </Field>
-                <Field>
-                  <FieldLabel id="associated-palettes-label">
-                    Associated palettes
-                  </FieldLabel>
-                  {data.palettes.length ? (
-                    <div
-                      role="group"
-                      aria-labelledby="associated-palettes-label"
-                      className="grid gap-2 sm:grid-cols-2"
+      <CardContent className="flex flex-col gap-5">
+        {general ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              void save('collection-settings-save', {
+                collectionId,
+                typeIds,
+                hashtags: hashtags
+                  .split(/[\s,]+/)
+                  .map((t) => t.replace(/^#/, ''))
+                  .filter(Boolean),
+                paletteIds,
+              })
+            }}
+          >
+            <fieldset disabled={busy} className="flex min-w-0 flex-col gap-5">
+              <Field>
+                <FieldLabel id="collection-types-label">
+                  Collection types
+                </FieldLabel>
+                <div
+                  role="group"
+                  aria-labelledby="collection-types-label"
+                  className="flex flex-wrap gap-x-5 gap-y-1"
+                >
+                  {data.collectionTypes.map((type) => (
+                    <label
+                      className="flex min-h-9 items-center gap-2 text-sm"
+                      key={type.id}
                     >
-                      {data.palettes.map((palette) => (
-                        <label
-                          key={palette.id}
-                          className="flex min-h-9 items-center gap-2 text-sm"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={paletteIds.includes(palette.id)}
-                            onChange={(e) =>
-                              setPaletteIds(
-                                e.target.checked
-                                  ? [...paletteIds, palette.id]
-                                  : paletteIds.filter(
-                                      (id) => id !== palette.id,
-                                    ),
-                              )
-                            }
-                          />
-                          <span className="break-words">{palette.name}</span>
-                        </label>
-                      ))}
-                    </div>
-                  ) : (
-                    <FieldDescription>
-                      No palettes yet. Create a set in{' '}
-                      <Link
-                        to="/settings"
-                        search={{ section: 'colors' }}
-                        className="underline"
-                      >
-                        Colors &amp; sets
-                      </Link>
-                      .
-                    </FieldDescription>
-                  )}
-                </Field>
-              </>
+                      <input
+                        type="checkbox"
+                        checked={typeIds.includes(type.id)}
+                        onChange={(e) =>
+                          setTypeIds(toggle(typeIds, type.id, e.target.checked))
+                        }
+                      />
+                      {type.name}
+                    </label>
+                  ))}
+                </div>
+                <FieldDescription>
+                  Types share their metadata with this collection.{' '}
+                  <Link
+                    to="/settings"
+                    search={{ section: 'collection-types' }}
+                    className="underline"
+                  >
+                    Manage types
+                  </Link>
+                </FieldDescription>
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="collection-hashtags">Hashtags</FieldLabel>
+                <Input
+                  id="collection-hashtags"
+                  value={hashtags}
+                  onChange={(e) => setHashtags(e.target.value)}
+                  placeholder="#nails #gel"
+                  maxLength={8000}
+                />
+                <FieldDescription>
+                  Separate hashtags with spaces or commas.
+                </FieldDescription>
+              </Field>
+              <Field>
+                <FieldLabel id="associated-palettes-label">
+                  Associated palettes
+                </FieldLabel>
+                <div
+                  role="group"
+                  aria-labelledby="associated-palettes-label"
+                  className="grid max-h-56 gap-x-4 gap-y-1 overflow-y-auto sm:grid-cols-2"
+                >
+                  {data.palettes.map((palette) => (
+                    <label
+                      key={palette.id}
+                      className="flex min-h-9 items-center gap-2 text-sm"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={paletteIds.includes(palette.id)}
+                        onChange={(e) =>
+                          setPaletteIds(
+                            toggle(paletteIds, palette.id, e.target.checked),
+                          )
+                        }
+                      />
+                      {palette.name}
+                    </label>
+                  ))}
+                </div>
+                {!data.palettes.length && (
+                  <FieldDescription>
+                    No palettes yet.{' '}
+                    <Link
+                      to="/settings"
+                      search={{ section: 'colors' }}
+                      className="underline"
+                    >
+                      Colors &amp; sets
+                    </Link>
+                  </FieldDescription>
+                )}
+              </Field>
+              <div className="flex justify-end">
+                <Button type="submit">{busy ? 'Saving…' : 'Save'}</Button>
+              </div>
+            </fieldset>
+          </form>
+        ) : (
+          <>
+            {!collectionTypeId ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  void save('metadata-default-save', {
+                    ...(collectionId ? { collectionId } : {}),
+                    type: defaultType || null,
+                  })
+                }}
+              >
+                <fieldset disabled={busy} className="flex flex-col gap-2">
+                  <div className="flex flex-wrap items-end gap-3">
+                    <Field className="w-56 max-w-full">
+                      <FieldLabel htmlFor="metadata-default-type">
+                        Default property type
+                      </FieldLabel>
+                      <PropertyTypeSelect
+                        id="metadata-default-type"
+                        value={defaultType}
+                        onChange={setDefaultType}
+                        inherited={
+                          collectionId ? data.globalDefaultType : undefined
+                        }
+                      />
+                    </Field>
+                    <Button type="submit" variant="outline">
+                      Save
+                    </Button>
+                  </div>
+                  <FieldDescription>
+                    New properties only. Existing types stay unchanged.
+                  </FieldDescription>
+                </fieldset>
+              </form>
+            ) : (
+              <p className="metadata-help text-sm">
+                New properties default to {typeLabel(data.globalDefaultType)}.
+              </p>
             )}
-            <Field>
-              <FieldLabel htmlFor="metadata-default-type">
-                Default property type
-              </FieldLabel>
-              <PropertyTypeSelect
-                id="metadata-default-type"
-                value={defaultType}
-                onChange={setDefaultType}
-                inherited={collectionId ? inheritedType : undefined}
-              />
-              <FieldDescription>
-                {collectionId
-                  ? `Leave on Use global to inherit ${typeLabel(inheritedType)}. Choose a type to override it for this collection.`
-                  : 'Used for new properties unless a collection or property specifies a type. String is the initial default.'}{' '}
-                Changing this default preserves the types and values of existing
-                properties.
-              </FieldDescription>
-            </Field>
-            <div className="flex justify-end">
-              <Button type="submit">
-                {busy
-                  ? 'Saving…'
-                  : collectionId
-                    ? 'Save collection'
-                    : 'Save default'}
-              </Button>
-            </div>
-          </fieldset>
-        </form>
-        <MetadataPropertyEditor
-          key={definitionRevision}
-          data={data}
-          collectionId={collectionId}
-          busy={busy}
-          onSave={save}
-          defaultChanged={effectiveDefault !== data.effectiveDefaultType}
-          onEdit={() => {
-            setPending(null)
-            setError('')
-            setNotice('')
-          }}
-        />
+            <MetadataPropertyEditor
+              key={revision}
+              focusAfterSave={revision > 0}
+              data={data}
+              collectionId={collectionId}
+              collectionTypeId={collectionTypeId}
+              busy={busy}
+              onSave={save}
+              onEdit={() => {
+                setPending(null)
+                setError('')
+                setNotice('')
+              }}
+            />
+            {collectionId && (
+              <p className="metadata-help text-sm">
+                Inherited from global settings and selected collection types.{' '}
+                <Link
+                  to="/settings"
+                  search={{ section: 'metadata' }}
+                  className="underline"
+                >
+                  Global metadata
+                </Link>
+              </p>
+            )}
+          </>
+        )}
         {pending && (
           <div
             role="alert"
-            className="flex flex-col gap-3 rounded-lg border p-4 text-sm"
+            className="flex flex-col gap-3 rounded-lg border p-3 text-sm"
           >
             <p>{pending.message}</p>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex gap-2">
               <Button
                 disabled={busy}
                 onClick={() =>
@@ -283,7 +311,7 @@ export function MetadataSettings({ collectionId }: { collectionId?: string }) {
                   })
                 }
               >
-                Apply definition change
+                Apply
               </Button>
               <Button
                 variant="outline"
@@ -296,13 +324,15 @@ export function MetadataSettings({ collectionId }: { collectionId?: string }) {
           </div>
         )}
         {error && (
-          <p role="alert" className="break-words text-sm text-destructive">
+          <p role="alert" className="text-sm text-destructive">
             {error}
           </p>
         )}
-        <p role="status" className="text-sm text-muted-foreground">
-          {notice}
-        </p>
+        {notice && (
+          <p role="status" className="text-sm">
+            {notice}
+          </p>
+        )}
       </CardContent>
     </Card>
   )

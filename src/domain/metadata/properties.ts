@@ -1,3 +1,4 @@
+import { LibraryInputError } from '../items/errors'
 import { z } from 'zod'
 
 export const propertyTypes = ['string', 'integer', 'number', 'boolean'] as const
@@ -36,21 +37,57 @@ export function parseLabels(text: string) {
 export type PropertyDefinition = {
   id: string
   collectionId: string | null
+  collectionTypeId?: string | null
   key: string
   type: PropertyType
 }
 export function effectiveProperties(
   definitions: PropertyDefinition[],
   collectionId: string | null,
+  collectionTypeIds: string[] = [],
 ) {
   const result = new Map<string, PropertyDefinition>()
-  for (const definition of definitions)
-    if (definition.collectionId === null) result.set(definition.key, definition)
-  if (collectionId)
-    for (const definition of definitions)
-      if (definition.collectionId === collectionId)
-        result.set(definition.key, definition)
+  for (const d of definitions)
+    if (d.collectionId === null && !d.collectionTypeId) result.set(d.key, d)
+  const local = new Map(
+    definitions
+      .filter((d) => collectionId && d.collectionId === collectionId)
+      .map((d) => [d.key, d]),
+  )
+  const typed = new Map<string, PropertyDefinition>()
+  for (const d of definitions)
+    if (d.collectionTypeId && collectionTypeIds.includes(d.collectionTypeId)) {
+      const other = typed.get(d.key)
+      if (other && other.type !== d.type && !local.has(d.key))
+        throw new LibraryInputError(
+          `Conflicting types for ${d.key}. Add a collection override or adjust the type definitions.`,
+        )
+      typed.set(d.key, d)
+    }
+  for (const d of typed.values()) result.set(d.key, d)
+  for (const d of local.values()) result.set(d.key, d)
   return [...result.values()].sort((a, b) => a.key.localeCompare(b.key))
+}
+// A conflicting inherited key has no safe reset target, even when a local override resolves it.
+export function inheritedProperties(
+  definitions: PropertyDefinition[],
+  collectionTypeIds: string[],
+) {
+  const typesByKey = new Map<string, Set<PropertyType>>()
+  for (const definition of definitions)
+    if (
+      definition.collectionTypeId &&
+      collectionTypeIds.includes(definition.collectionTypeId)
+    ) {
+      const types = typesByKey.get(definition.key) ?? new Set<PropertyType>()
+      types.add(definition.type)
+      typesByKey.set(definition.key, types)
+    }
+  return effectiveProperties(
+    definitions.filter((d) => (typesByKey.get(d.key)?.size ?? 0) < 2),
+    null,
+    collectionTypeIds,
+  )
 }
 export function matchesPropertyType(value: unknown, type: PropertyType) {
   if (value === null || value === undefined) return true
@@ -63,7 +100,11 @@ export function matchesPropertyType(value: unknown, type: PropertyType) {
 export const collectionSettingsInput = z
   .object({
     collectionId: z.uuid(),
-    types: labelsInput,
+    typeIds: z
+      .array(z.uuid())
+      .max(30)
+      .transform((values) => [...new Set(values)]),
+    confirmImpact: z.boolean().default(false),
     hashtags: z
       .array(
         z
@@ -74,7 +115,7 @@ export const collectionSettingsInput = z
       )
       .max(100)
       .transform((values) => [...new Set(values)]),
-    defaultType: propertyTypeInput.nullable(),
+    defaultType: propertyTypeInput.nullable().optional(),
     paletteIds: z
       .array(z.uuid())
       .max(100)
@@ -83,9 +124,14 @@ export const collectionSettingsInput = z
   .strict()
 export const propertySaveInput = z
   .object({
-    collectionId: z.uuid().nullable(),
+    collectionId: z.uuid().nullable().default(null),
+    collectionTypeId: z.uuid().nullable().default(null),
     key: propertyKeyInput,
     type: propertyTypeInput,
     confirmImpact: z.boolean().default(false),
   })
   .strict()
+  .refine(
+    (x) => !(x.collectionId && x.collectionTypeId),
+    'Choose one metadata scope.',
+  )

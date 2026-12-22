@@ -110,7 +110,6 @@ export const collections = pgTable('collections', {
   id: uuid('id').primaryKey().defaultRandom(),
   name: text('name').notNull().unique(),
   description: text('description'),
-  types: jsonb('types').$type<string[]>().notNull().default([]),
   hashtags: jsonb('hashtags').$type<string[]>().notNull().default([]),
   metadataDefaultType: text('metadata_default_type').$type<PropertyType>(),
   pinned: boolean('pinned').notNull().default(false),
@@ -437,6 +436,27 @@ export const browserCapturePairs = pgTable('browser_capture_pairs', {
   createdAt: createdAt(),
 })
 
+export const collectionTypes = pgTable(
+  'collection_types',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    name: text('name').notNull(),
+  },
+  (t) => [uniqueIndex('collection_type_name_unique').on(sql`lower(${t.name})`)],
+)
+export const collectionTypeMemberships = pgTable(
+  'collection_type_memberships',
+  {
+    collectionId: uuid('collection_id')
+      .notNull()
+      .references(() => collections.id, { onDelete: 'cascade' }),
+    collectionTypeId: uuid('collection_type_id')
+      .notNull()
+      .references(() => collectionTypes.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.collectionId, t.collectionTypeId] })],
+)
+
 export const metadataProperties = pgTable(
   'metadata_properties',
   {
@@ -444,6 +464,10 @@ export const metadataProperties = pgTable(
     collectionId: uuid('collection_id').references(() => collections.id, {
       onDelete: 'cascade',
     }),
+    collectionTypeId: uuid('collection_type_id').references(
+      () => collectionTypes.id,
+      { onDelete: 'cascade' },
+    ),
     key: text('key').notNull(),
     type: text('type').$type<PropertyType>().notNull(),
   },
@@ -454,7 +478,15 @@ export const metadataProperties = pgTable(
     ),
     uniqueIndex('metadata_global_key_unique')
       .on(t.key)
-      .where(sql`${t.collectionId} IS NULL`),
+      .where(sql`${t.collectionId} IS NULL AND ${t.collectionTypeId} IS NULL`),
+    check(
+      'metadata_scope_exclusive',
+      sql`${t.collectionId} IS NULL OR ${t.collectionTypeId} IS NULL`,
+    ),
+    uniqueIndex('metadata_collection_type_key_unique').on(
+      t.collectionTypeId,
+      t.key,
+    ),
     uniqueIndex('metadata_collection_key_unique').on(t.collectionId, t.key),
   ],
 )
