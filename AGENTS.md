@@ -2,6 +2,8 @@
 
 Use a separate Git worktree under the primary checkout’s `.worktrees/` directory for implementation. Keep the primary checkout and its worktrees outside cloud-synced folders. Open the primary checkout as the Codex workspace and keep sandboxing enabled. Make local commits and publish to GitHub when the user requests it.
 
+AI-assisted commits must include `AI-assisted-by: OpenAI Codex` in the commit message. Preserve the configured Git author and committer identity.
+
 Keep source-independent domain logic outside TanStack route files. Use PostgreSQL with Drizzle migrations and S3-compatible storage for media. Do not implement Instagram scraping or AI enrichment without expanding the agreed scope. Do not expose server credentials in client bundles.
 
 Run `npm test`, `npm run typecheck`, and `npm run build` for functional changes. Keep migrations and architecture docs aligned with schema changes. Preserve user metadata on duplicate ingestion.
