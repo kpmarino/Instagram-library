@@ -49,6 +49,31 @@ it('keeps deleted pages, login walls and mismatched post identities distinct', (
     ),
   ).toThrow(expect.objectContaining({ category: 'restriction' }))
 })
+it.each([head, ''])(
+  'reports a rendered age gate as a blocking restriction even without post media (%s)',
+  (identity) => {
+    expect(() =>
+      renderedPostSnapshot(
+        identity +
+          '<main><h1>Age-restricted content</h1><p>This content is age-restricted based on your age or account settings. Log in to continue.</p></main>',
+        url,
+      ),
+    ).toThrow(
+      expect.objectContaining({
+        category: 'restriction',
+        message: expect.stringContaining('eligible signed-in account'),
+      }),
+    )
+  },
+)
+it('ignores age-gate strings in scripts and styles on accessible posts', () => {
+  const result = renderedPostSnapshot(
+    head +
+      `<script type="application/json">{"translation":"This content is age-restricted based on your age or account settings."}</script><style>/* This content is age-restricted based on your age or account settings. */</style><main><img src="${full}"></main>`,
+    url,
+  )
+  expect(result.urls).toEqual([full])
+})
 it('allows post rendering resources but confines top-level navigation to the selected post', () => {
   expect(
     allowedRenderRequest(

@@ -121,6 +121,13 @@ await assert.rejects(render('<form action="/login/"></form>'), {
 await assert.rejects(
   render(
     head +
+      '<main><h1>Age-restricted content</h1><p>This content is age-restricted based on your age or account settings. Log in to continue.</p></main>',
+  ),
+  { category: 'restriction', message: /eligible signed-in account/ },
+)
+await assert.rejects(
+  render(
+    head +
       '<script>location.href="https://www.instagram.com/p/OTHER/"</script>',
   ),
   { category: 'restriction' },

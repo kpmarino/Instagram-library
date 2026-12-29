@@ -11,4 +11,6 @@ coverage/
 
 .local-login
 
+.codex/
+
 public/browser-helper.zip

@@ -58,6 +58,17 @@ export function parsePublicPost(
   const $ = load(html)
   const meta = (key: string) =>
     $(`meta[property="${key}"]`).first().attr('content') ?? ''
+  const visibleText = $('body').clone()
+  visibleText.find('script, style').remove()
+  if (
+    /this content is age[- ]restricted based on your age or account settings/i.test(
+      visibleText.text().replace(/\s+/g, ' '),
+    )
+  )
+    throw new CaptureStopped(
+      'Instagram requires an eligible signed-in account for this age-restricted post. Open it in your browser and use the browser helper for accessible media.',
+      'restriction',
+    )
   if (
     /challenge_required|feedback_required|rate limit|temporarily blocked|checkpoint_required/i.test(
       html,
@@ -68,8 +79,6 @@ export function parsePublicPost(
       'Instagram requires login or shows an access restriction. Review before resuming.',
       'restriction',
     )
-  const visibleText = $('body').clone()
-  visibleText.find('script, style').remove()
   let verifiedIdentity = false
   try {
     verifiedIdentity = instagramPostId(meta('og:url')) === sourceId

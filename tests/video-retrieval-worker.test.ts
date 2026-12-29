@@ -133,3 +133,48 @@ it('falls back from an unavailable published file to video-only playback recordi
     expect.objectContaining({ itemId: item.id, role: 'recorded-playback' }),
   ])
 })
+
+it('pauses a video job at an age gate and retains the object for access review', async () => {
+  const url = 'https://www.instagram.com/reel/AGEGATE/'
+  const [item] = await db
+    .insert(schema.savedItems)
+    .values({ source: 'instagram', originalUrl: url, canonicalUrl: url })
+    .returning()
+  const later = new Date(Date.now() + 2 * 86400000)
+  await mutateCaptureQueue(
+    database,
+    'queue-capture',
+    { ids: [item.id], videoOnly: true },
+    later,
+  )
+  const store = { bucket: 'test', put: vi.fn(), get: vi.fn(), remove: vi.fn() }
+  expect(
+    await captureQueueTick(
+      database,
+      store,
+      async () => {
+        renderedPostSnapshot(
+          `<meta property="og:url" content="${url}"><main>This content is age-restricted based on your age or account settings. Log in to continue.</main>`,
+          url,
+        )
+        throw Error('Age gate was not detected')
+      },
+      later,
+      async () => {
+        throw new PublishedVideoUnavailable()
+      },
+    ),
+  ).toBe('blocked')
+  const [control] = await db.select().from(schema.captureQueue)
+  expect(control).toMatchObject({ paused: 1, stopCategory: 'restriction' })
+  const rows = await db.select().from(schema.captureJobItems)
+  expect(rows.find((row) => row.itemId === item.id)).toMatchObject({
+    status: 'awaiting_capture',
+    issue: {
+      category: 'restriction',
+      recovery: 'review',
+      reason: expect.stringContaining('eligible signed-in account'),
+    },
+  })
+  expect(store.put).not.toHaveBeenCalled()
+})
