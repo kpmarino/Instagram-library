@@ -7,11 +7,11 @@
 
 ## Origin and Delivery Gate
 
-Keily directly requested the requirements below during the 106-object refresh. User requests establish scope; this draft does not claim implementation or human design approval. Apply runtime changes only after job `129077c7-c131-4322-8590-e66b650d97aa` is completed/cancelled and no other capture is active/queued. A restriction or paused job is not completion. Keep the running refresh and its queue state untouched while preparing documentation.
+Keily directly requested the requirements below during the 106-object refresh. User requests establish scope; this draft does not claim implementation or human design approval. The original delivery gate required job `129077c7-c131-4322-8590-e66b650d97aa` to complete/cancel before activation. On October 14 Keily explicitly approved activating the tested update while preserving this run and leaving it paused. That direct approval supersedes the timing gate for this activation; no automatic resume or new capture was authorized.
 
 The deferred task is Improve capture progress, recovery reports and cancellation after current run, automation ID `simplify-refresh-progress-and-cancellation-after-current-run`. It must read this document when implementing the changes. This repository record is the requirements source of truth; scheduler instructions coordinate the timing.
 
-## Current Implementation Boundary
+## Pre-update Implementation Boundary
 
 The queue supports persisted post/collection waits, a Pause queue action, Resume after review and per-job Cancel inside the expanded panel. Resume clears pause/stop reason but does not clear the persisted wait timestamps. The expanded active-item display can show caption-derived titles. Ordinary capture failures currently pause the entire queue. Existing activity history records job results, and admin diagnostics record detailed future worker attempts; neither is the requested actionable per-object recovery report.
 
@@ -60,7 +60,7 @@ The current image helper must never be presented as a video downloader. If eleme
 
 ## Traceability and Status
 
-Q-01 through Q-10 are implemented in the isolated queue-recovery worktree, with fixture verification and local review pending. They are not activated in the paused port-3001 preview. User acceptance remains pending. The video recovery path uses the existing user-initiated tab recorder; captureStream integration remains unverified and is not included.
+Q-01 through Q-10 are implemented, fixture-tested and activated in the local port-3001 preview after Keily explicitly approved activation. The preserved 106-object run remains paused at four processed objects. User acceptance remains pending. The video recovery path uses the existing user-initiated tab recorder; captureStream integration remains unverified and is not included.
 
 Keily subsequently requested delayed rendered video-cover checks every 20 seconds, prioritizing the immediate image child of the Video player element. Helper 0.1.4 implements local DOM polling without reloading the post: loaded duration plus 40 seconds, between one and 30 minutes; unknown duration uses 30 minutes. This is an application safety bound, not a claim about Instagram's maximum video length. A cover alone never proves playback was archived.
 

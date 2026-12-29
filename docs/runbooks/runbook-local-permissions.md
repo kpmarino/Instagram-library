@@ -50,7 +50,9 @@ Record grants and revocations here after observing their results. Do not record 
 
 ## October 14 Recovery Verification
 
-The queue-recovery worktree uses a temporary dedicated PostgreSQL QA database and loopback preview on port 3003, with no capture worker. Fixture authentication is separate from Keily's active preview. Its ignored .env.qa contains only a QA database connection and a fixture owner-password hash. Remove the fixture database, environment file and temporary server after testing. No browser/OS permission is added by helper 0.1.4: manifest permissions remain activeTab, scripting, existing CDN hosts and loopback upload. Updating the package is not proof that an installed extension was reloaded.
+The queue-recovery verification used a temporary dedicated PostgreSQL QA database and loopback preview on port 3003, with no capture worker; both and the fixture environment were removed. Fixture authentication is separate from Keily's active preview. Its ignored .env.qa contains only a QA database connection and a fixture owner-password hash. Remove the fixture database, environment file and temporary server after testing. No browser/OS permission is added by helper 0.1.4: manifest permissions remain activeTab, scripting, existing CDN hosts and loopback upload. Updating the package is not proof that an installed extension was reloaded.
+
+Keily explicitly authorized activation of the tested update on October 14 after the earlier timing-gate rejection. Only the verified port-3001 Vite process and preview capture worker were restarted from color-workspace. At activation, the queue and its 106-object run remained paused with four processed objects; no automatic resume, cancellation or source capture occurred. Migrations add report/control fields without deleting media. Helper 0.1.4 is packaged for download; installed-extension reload is still separate.
 
 ## October 16 Rendered Worker Runtime
 

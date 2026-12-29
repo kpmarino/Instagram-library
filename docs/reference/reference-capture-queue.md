@@ -90,7 +90,7 @@ The worker runs page JavaScript and navigates the selected post with Next and Go
 
 ## Queue Recovery and Manual Overrides
 
-This behavior is staged in queue-recovery and not yet activated in the paused preview. Migrations 0021 and 0022 add a typed stop-category column, per-object JSONB issue reports and retry lineage. Existing paused reasons have no category and conservatively require review. No migration resumes jobs or erases diagnostics.
+This behavior is active in the local preview after the owner-approved October 14 activation. That activation preserved the existing paused run; later explicit queue operations determine its current state. Migrations 0021 and 0022 add a typed stop-category column, per-object JSONB issue reports and retry lineage. Existing paused reasons have no category and conservatively require review. No migration resumes jobs or erases diagnostics.
 
 Ordinary typed missing-media, source-unavailable, incomplete and video-needed outcomes persist an issue and finish the object as skipped. Successful, skipped and pending counts are distinct. Covers without a video file are not counted as successful video capture. Exposed carousel images are retained, but unconfirmed remaining slides generate an issue. Restrictions and local failures retain the awaiting object and pause. If report/debug persistence itself fails, the worker stops rather than silently continuing. Partially stored files remain; unreferenced storage objects may require later cleanup after a database rollback.
 

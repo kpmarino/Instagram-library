@@ -74,9 +74,9 @@ Migration 0019 adds `capture_jobs.pacing_enabled`, default true. Object fixed/ra
 
 Migration 0020 corrects recognized `/username/p|reel|tv/shortcode/` and bare-post URLs misclassified as web links. It preserves IDs, original URLs, saved dates, owner metadata, assets and memberships. Canonical URLs normalize to the bare Instagram post path when no collision exists; colliding records remain separate and are still correctly classified. No merge or deletion occurs. Historic capture labels distinguish actual queued counts from larger requested selections when they differ.
 
-## Capture Recovery Fields (Staged)
+## Capture Recovery Fields
 
-Migrations 0021/0022 add capture_queue.stop_category (manual, restriction or local-failure; null for legacy state), capture_job_items.issue (bounded typed reason/recovery/timestamp JSONB) and capture_jobs.retry_of (original job UUID). Existing per-item state values remain unchanged; skipped rows identify needs-attention outcomes and report data remains after explicit retries. No existing queue or media data is removed/resumed. See the [queue reference](reference-capture-queue.md).
+Migrations 0021/0022, applied to the local preview on October 14, add capture_queue.stop_category (manual, restriction or local-failure; null for legacy state), capture_job_items.issue (bounded typed reason/recovery/timestamp JSONB) and capture_jobs.retry_of (original job UUID). Existing per-item state values remain unchanged; skipped rows identify needs-attention outcomes and report data remains after explicit retries. No existing queue or media data is removed/resumed. See the [queue reference](reference-capture-queue.md).
 
 ## Global Feature Overrides
 
