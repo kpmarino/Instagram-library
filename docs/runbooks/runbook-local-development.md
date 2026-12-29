@@ -18,7 +18,7 @@ Use `npm run db:stop` to stop the database without deleting its volume. Do not r
 
 ## Verification
 
-Run `npm test`, type check and build after functional fixes. The tests use embedded PostgreSQL; a successful suite does not demonstrate that the local Docker daemon or cloud runtime is healthy.
+Run `npm test`, type check and build after functional fixes. The tests use embedded PostgreSQL; a successful suite does not demonstrate that the local Docker daemon or cloud runtime is healthy. Run `npm run smoke:local` against a dedicated PostgreSQL test database to exercise real HTTP imports and durable capture scheduling. It holds the worker advisory lock and refuses an already running capture worker; fixture URLs are never fetched.
 
 ## Escalation
 
@@ -32,7 +32,7 @@ If `colima start` reports Lima running under Rosetta, use `npm run runtime:start
 
 After migrations and PostgreSQL/S3 startup, `npm run dev` starts the worker with the app. To start it separately, run `npm run capture:worker` from the same configured worktree. Keep the process running and computer awake. Duplicate workers exit; idle polling reads only local PostgreSQL. Queue state/cooldowns persist after restart. Restriction or storage failure pauses all work; inspect the stop reason and resolve the cause before manually resuming. See [Queue Reference](../reference/reference-capture-queue.md).
 
-Bulk add and Add link save library records; they do not start media capture. If new cards show Link only and the queue says No pending captures, use the existing collection or selected-post capture action. Restarting the app cannot process posts that have never been queued.
+Bulk add saves eligible Instagram links and durably queues media capture together. Its results report queued, already queued, disabled or review states. If a newly imported card stays Link only, check the media queue for a pause, active recording or access restriction. Add link and other record-only ingestion paths still require the existing collection or selected-post capture action.
 
 When an agent starts the app inside a restricted macOS command sandbox, the web server can work while native Chrome cannot launch. Start `npm run dev` from a normal local terminal or with a narrowly approved native-process launch, keeping Chrome's own sandbox enabled. Verify a real queued capture and the worker's advisory lock, rather than treating HTTP 200 as proof that video capture works.
 

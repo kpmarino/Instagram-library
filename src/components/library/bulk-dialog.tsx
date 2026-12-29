@@ -86,6 +86,13 @@ export function BulkDialog({
     invalid: 'Invalid',
     failed: 'Failed',
   }
+  const captureLabels = {
+    queued: 'Media capture queued',
+    pending: 'Media capture already queued',
+    'not-needed': '',
+    disabled: 'Media capture is disabled in Administration',
+    review: 'Existing capture needs review in the queue report',
+  }
   function revise(value: string) {
     setText(value)
     setReport(null)
@@ -110,7 +117,8 @@ export function BulkDialog({
             Paste your extracted links, one per line. Larger lists are queued in
             blocks of up to 100. Existing titles, notes and collection
             placements are kept. New links go into your selected collection.
-            Media is not downloaded.
+            Instagram media capture is queued automatically. Downloads and video
+            recording continue in the media capture queue.
           </DialogDescription>
         </DialogHeader>
         <form
@@ -253,6 +261,16 @@ export function BulkDialog({
                 {currentReport.counts.invalid} invalid ·{' '}
                 {currentReport.counts.failed} failed
               </p>
+              <p role="status" className="text-sm">
+                {results.filter((result) => result.capture === 'queued').length}{' '}
+                queued for media capture ·{' '}
+                {
+                  results.filter((result) => result.capture === 'pending')
+                    .length
+                }{' '}
+                already queued. Follow downloads and recordings in the media
+                capture queue. Pauses and access restrictions still apply.
+              </p>
               <ol
                 className="flex max-h-60 flex-col gap-3 overflow-y-auto overscroll-contain text-sm"
                 tabIndex={0}
@@ -269,6 +287,9 @@ export function BulkDialog({
                         {result.url}
                       </p>
                       {result.error && <p>{result.error}</p>}
+                      {result.capture && captureLabels[result.capture] && (
+                        <p>{captureLabels[result.capture]}</p>
+                      )}
                     </li>
                   ))}
               </ol>

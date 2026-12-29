@@ -49,7 +49,9 @@ Results combine all blocks, labelled Saved, Already saved, Invalid or Failed wit
 
 Choose View library after import to close the results and browse your saved links. Choose Edit list to correct invalid lines. Retry failed links prepares a list containing only failed URLs; choose Import links to submit it. Each URL saves independently, so earlier successful entries remain saved if a later one fails. Repeating a batch after an interruption is safe: duplicates preserve existing data.
 
-AI extraction takes place in your own external tool. The app does not access that AI, fetch source pages or download media.
+Bulk add automatically queues Instagram media capture as links are saved. The result for each link shows whether capture was queued, was already pending, is disabled, or needs review of an earlier attempt. Downloads and video recordings continue after the import dialog closes; track actual captured/attention/pending counts in the media capture queue. Existing pauses and Instagram access restrictions still apply.
+
+AI extraction takes place in your own external tool. The app does not access that AI. Its separate capture worker fetches eligible queued source posts and archives their available media.
 
 ## Attach and View Media
 

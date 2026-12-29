@@ -76,7 +76,7 @@ export async function moveItem(db: ReturnType<typeof getDb>, raw: unknown) {
   })
 }
 export async function saveToCollection(
-  db: ReturnType<typeof getDb>,
+  db: Pick<ReturnType<typeof getDb>, 'transaction'>,
   input: { url: string },
   collectionId: string | null,
 ) {
