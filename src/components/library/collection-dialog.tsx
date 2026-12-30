@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -8,7 +8,11 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog'
-import { CollectionPicker, type Collection } from './collection-picker'
+import {
+  CollectionPicker,
+  type Collection,
+  type CollectionPickerHandle,
+} from './collection-picker'
 import type { LinkItem } from './link-dialog'
 import { libraryRequest, ApiError } from './api'
 export function CollectionDialog({
@@ -27,6 +31,7 @@ export function CollectionDialog({
   onExpired: () => void
 }) {
   const [value, setValue] = useState(item?.collections?.[0]?.id ?? '')
+  const picker = useRef<CollectionPickerHandle>(null)
   const [creating, setCreating] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -49,6 +54,7 @@ export function CollectionDialog({
           </DialogDescription>
         </DialogHeader>
         <CollectionPicker
+          ref={picker}
           collections={collections}
           value={value}
           onChange={setValue}
@@ -65,21 +71,38 @@ export function CollectionDialog({
         <DialogFooter>
           <Button
             variant="outline"
-            disabled={busy || creating}
-            onClick={onClose}
+            disabled={busy || (!!item && creating)}
+            onClick={async () => {
+              if (item) return onClose()
+              if (!picker.current) return
+              setBusy(true)
+              setError('')
+              try {
+                await picker.current.commit()
+                onClose()
+              } catch (e) {
+                setError(
+                  e instanceof Error ? e.message : 'Unable to save collection.',
+                )
+              } finally {
+                setBusy(false)
+              }
+            }}
           >
             {item ? 'Cancel' : 'Done'}
           </Button>
           {item && (
             <Button
-              disabled={busy || creating}
+              disabled={busy}
               onClick={async () => {
                 setBusy(true)
                 setError('')
                 try {
+                  if (!picker.current) return
+                  const collectionId = await picker.current.commit()
                   await libraryRequest('', {
                     action: 'move-item',
-                    input: { id: item.id, collectionId: value || null },
+                    input: { id: item.id, collectionId: collectionId || null },
                   })
                   onMoved()
                 } catch (e) {

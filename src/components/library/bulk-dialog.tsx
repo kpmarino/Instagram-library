@@ -1,4 +1,8 @@
-import { CollectionPicker, type Collection } from './collection-picker'
+import {
+  CollectionPicker,
+  type Collection,
+  type CollectionPickerHandle,
+} from './collection-picker'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import {
@@ -45,6 +49,7 @@ export function BulkDialog({
   onExpired: () => void
 }) {
   const [collectionId, setCollectionId] = useState(initialCollectionId)
+  const picker = useRef<CollectionPickerHandle>(null)
   const [text, setText] = useState('')
   const [creating, setCreating] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -125,21 +130,32 @@ export function BulkDialog({
           className="flex flex-col gap-5"
           onSubmit={async (event) => {
             event.preventDefault()
-            if (running.current || creating || !plan || !plan.blocks.length)
+            if (
+              running.current ||
+              !picker.current ||
+              !plan ||
+              !plan.blocks.length
+            )
               return
             running.current = true
             setBusy(true)
             setError('')
-            const start = checkpoint ?? { completed: 0, results: plan.invalid }
-            setCheckpoint(start)
+            let importStarted = false
             try {
+              const resolvedCollectionId = await picker.current.commit()
+              const start = checkpoint ?? {
+                completed: 0,
+                results: plan.invalid,
+              }
+              setCheckpoint(start)
+              importStarted = true
               const result = await runBulkImport(
                 plan,
                 (blockText) =>
                   libraryRequest('', {
                     action: 'bulk-capture',
                     text: blockText,
-                    collectionId: collectionId || null,
+                    collectionId: resolvedCollectionId || null,
                   }),
                 setCheckpoint,
                 start,
@@ -148,7 +164,11 @@ export function BulkDialog({
               onImported()
             } catch (e) {
               if (e instanceof ApiError && e.status === 401) onExpired()
-              else {
+              else if (!importStarted) {
+                setError(
+                  'The collection could not be saved. Check the collection field and try again.',
+                )
+              } else {
                 setError(
                   e instanceof ApiError && [400, 413].includes(e.status)
                     ? `${e.message} Completed blocks are kept. Edit the list or resume to retry the current block.`
@@ -163,6 +183,7 @@ export function BulkDialog({
           }}
         >
           <CollectionPicker
+            ref={picker}
             collections={collections}
             value={collectionId}
             onChange={setCollectionId}
@@ -371,9 +392,7 @@ export function BulkDialog({
                 </Button>
                 <Button
                   type="submit"
-                  disabled={
-                    busy || creating || !!validation || count - invalid === 0
-                  }
+                  disabled={busy || !!validation || count - invalid === 0}
                 >
                   {busy && <Spinner data-icon="inline-start" />}
                   {busy

@@ -65,11 +65,11 @@ The saved `swaggy_nailbox` post with ID `DdpyCRfAWhg` has archived preview image
 
 ## Organize Collections and Filter Hashtags
 
-Choose New collection, enter a name such as Nails, and choose Create, then Done. Select its name in the collection navigation to browse it. All items shows your complete library; Unfiled shows posts without a collection.
+Choose New collection, type a name such as Nails in Collection, and leave the field or press Enter to save and select it. Choose Done to close; Done also waits for any pending save. Select its name in the collection navigation to browse it. All items shows your complete library; Unfiled shows posts without a collection.
 
 Choose Move on a card, select a collection and confirm Move. You can also create a destination in that dialog. Choose Unfiled to remove its collection placement. Move keeps the post's media, source information, notes and saved date together.
 
-During Bulk add, select an existing collection or enter a New collection name and choose Create before importing. The new collection is automatically selected. New links are filed there. Already-saved links retain their previous collection placement; use Move if you want to change it explicitly. Creating a collection saves it immediately, even if you cancel the batch.
+During Bulk add, open Collection to scroll existing names or type to search. To create one, enter a new name and leave the field, press Enter, or choose its Create option. The saved collection is selected automatically. Import links waits if that save is still in progress; if saving fails, correct the name and retry. An exact name match reuses the existing collection, including differences in letter case. Clear the field for Unfiled, or press Escape while editing to restore the previous choice. New links are filed there. Already-saved links retain their previous collection placement; use Move if you want to change it explicitly. Creating a collection saves it immediately, even if you cancel the batch.
 
 Use Filter by hashtag to match hashtags from captured captions. It combines with the selected collection and search. A link with no captured caption will not have source hashtags yet. Hashtags do not assign a collection automatically.
 
