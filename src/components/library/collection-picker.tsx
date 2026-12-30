@@ -15,6 +15,10 @@ import {
   ComboboxItem,
 } from '@/components/ui/combobox'
 import { libraryRequest, ApiError } from './api'
+import {
+  resolveCollectionChoice,
+  unfiledCollection,
+} from '@/domain/items/collection-choice'
 export type Collection = {
   id: string
   name: string
@@ -23,7 +27,7 @@ export type Collection = {
   pinned?: boolean
 }
 type Choice = { id: string; name: string; create?: boolean }
-const unfiled: Choice = { id: '', name: 'Unfiled' }
+const unfiled: Choice = unfiledCollection
 export type CollectionPickerHandle = { commit: () => Promise<string> }
 export const CollectionPicker = forwardRef<
   CollectionPickerHandle,
@@ -86,9 +90,7 @@ export const CollectionPicker = forwardRef<
     if (pending.current) return pending.current
     if (!dirty.current) return Promise.resolve(selectedId.current)
     const name = draft.current.trim()
-    const existing = !name
-      ? unfiled
-      : choices.find((c) => c.name.toLowerCase() === name.toLowerCase())
+    const existing = resolveCollectionChoice(name, choices)
     if (existing) {
       choose(existing)
       return Promise.resolve(existing.id)
@@ -202,7 +204,11 @@ export const CollectionPicker = forwardRef<
           <ComboboxList>
             {(item: Choice) => (
               <ComboboxItem key={item.id} value={item}>
-                {item.create ? `Create “${item.name}”` : item.name}
+                {item.create
+                  ? `Create “${item.name}”`
+                  : item.id
+                    ? item.name
+                    : 'Unfiled (no collection)'}
               </ComboboxItem>
             )}
           </ComboboxList>

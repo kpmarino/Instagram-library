@@ -62,15 +62,15 @@ No owner collections, notes, media or dedicated account profile were used by QA.
   named collection. A later duplicate import retained the moved collection,
   owner title and note, with no duplicate media queue entry.
 
-The final QA database had two imported posts and two durable capture entries.
+The initial workflow verification had two imported posts and two durable capture entries.
 SQL assertions verified correct membership, preserved owner metadata, one record
 per created name, and no 60/Discard QA/Ba collections.
 
-Final project checks passed: 311 tests across 39 files, TypeScript, production
+Final project checks passed: 315 tests across 40 files, TypeScript, production
 build, documentation lint/link checks, formatting and live PostgreSQL/API smoke
 checks. Browser scenarios above were exercised manually through the built-in
 browser, with database assertions; they are distinct from the automated unit/API
-suite. No real-phone software keyboard or native touch-device test was performed.
+suite. Mobile checks used desktop viewport emulation; a physical touch device and its software keyboard were unavailable. To check that platform, type a new name, tap Links and Import, then confirm the saved name and destination.
 
 ## Visual Comparison
 
@@ -89,3 +89,17 @@ the baseline. Browser viewport checks used the default desktop and 390 × 844.
 
 The small existing-system specification was faithfully verified. No material
 visual mismatch remains. No human design approval is implied.
+
+## PR Review Follow-Up
+
+Automated code review identified a saved-name collision with the synthetic
+Unfiled choice. The problem was reproduced through a real QA import: typing the
+saved name UNFILED resulted in no membership. Name resolution now checks saved
+IDs first; the explicit no-membership option is labelled Unfiled (no collection).
+Blank text and explicit option selection remain no-membership actions.
+
+Four automated regression tests cover saved Unfiled precedence, blank text,
+Unfiled fallback and normal trimmed/new names. Browser/API/SQL retests verified
+that both Import and Move target the saved UNFILED record when typed, while the
+explicit no-collection choice clears membership. The QA database then contained
+four imported test posts. No primary owner data was touched.
