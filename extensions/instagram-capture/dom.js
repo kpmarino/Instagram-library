@@ -234,6 +234,40 @@
       const frame = player?.parentElement || el.parentElement
       return frame === root || root.contains?.(frame) ? frame : root
     }
+    const sameFrame = (a, b) => {
+      if (frameOf(a) === frameOf(b)) return true
+      // Signed-in reels can layer their video and cover in separate, unlabelled
+      // wrappers. Match their visible media bounds without crossing slide or
+      // explicitly labelled player ownership.
+      if (
+        a.closest('li') !== b.closest('li') ||
+        a.closest('[aria-label="Video player"]') !==
+          b.closest('[aria-label="Video player"]')
+      )
+        return false
+      const x = a.getBoundingClientRect(),
+        y = b.getBoundingClientRect(),
+        width = Math.max(
+          0,
+          Math.min(x.right, y.right) - Math.max(x.left, y.left),
+        ),
+        height = Math.max(
+          0,
+          Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top),
+        ),
+        area = Math.min(x.width * x.height, y.width * y.height)
+      const containsCenter = (outer, inner) =>
+        (inner.left + inner.right) / 2 >= outer.left &&
+        (inner.left + inner.right) / 2 <= outer.right &&
+        (inner.top + inner.bottom) / 2 >= outer.top &&
+        (inner.top + inner.bottom) / 2 <= outer.bottom
+      return (
+        area > 0 &&
+        (width * height) / area >= 0.9 &&
+        containsCenter(x, y) &&
+        containsCenter(y, x)
+      )
+    }
     const videos = [...root.querySelectorAll('video')].filter((el) =>
       active(el, root),
     )
@@ -264,8 +298,7 @@
     const playerVideo = player?.querySelector('video')
     const videoElement =
       videos.find(
-        (el) =>
-          !anchor || frameOf(el) === frameOf(anchor) || player?.contains?.(el),
+        (el) => !anchor || sameFrame(el, anchor) || player?.contains?.(el),
       ) || (playerVideo && active(playerVideo, root) ? playerVideo : null)
     const target = player
       ? frameOf(player) || player

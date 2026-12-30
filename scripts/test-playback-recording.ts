@@ -43,6 +43,89 @@ async function context(html: string) {
 const media =
   '<main><video muted crossorigin="anonymous" src="https://a.cdninstagram.com/fixture.webm"></video></main>'
 try {
+  const restarting = await context(
+    media +
+      `<script>document.querySelector('video').addEventListener('ended', () => { document.querySelector('video').currentTime = 0 })</script>`,
+  )
+  const restartingPage = await restarting.newPage()
+  await restartingPage.goto(url, { waitUntil: 'load' })
+  await installPostDom(restartingPage)
+  const restartedRecording = await recordPlayback(
+    restartingPage,
+    url,
+    AbortSignal.timeout(30000),
+    async () => {},
+    Date.now() + 25000,
+  )
+  assert(
+    restartedRecording.file,
+    restartedRecording.reason ||
+      'A page rewind after ended must not invalidate complete playback',
+  )
+  await restarting.close()
+
+  const premature = await context(
+    media +
+      `<script>document.querySelector('video').addEventListener('play', () => { setTimeout(() => document.querySelector('video').dispatchEvent(new Event('ended')), 200) }, {once:true})</script>`,
+  )
+  const prematurePage = await premature.newPage()
+  await prematurePage.goto(url, { waitUntil: 'load' })
+  await installPostDom(prematurePage)
+  const earlyRecording = await recordPlayback(
+    prematurePage,
+    url,
+    AbortSignal.timeout(30000),
+    async () => {},
+    Date.now() + 25000,
+  )
+  assert(!earlyRecording.file)
+  assert.match(earlyRecording.reason || '', /before the expected end/)
+  await premature.close()
+
+  // The signed-in reel layout layers an unlabelled video and cover in separate
+  // wrappers. Equal visible bounds belong to one frame, despite different parents.
+  const layered = await context(
+    `<main><div style="position:relative;width:300px;height:300px"><div><video style="position:absolute;inset:0" muted crossorigin="anonymous" src="https://a.cdninstagram.com/fixture.webm"></video></div><div><img style="position:absolute;inset:0" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3C/svg%3E"></div></div></main>`,
+  )
+  const layeredPage = await layered.newPage()
+  await layeredPage.goto(url, { waitUntil: 'load' })
+  await installPostDom(layeredPage)
+  assert.equal(
+    await layeredPage.evaluate(
+      () => (globalThis as any).personalLibraryCapture.snapshot().videoPresent,
+    ),
+    true,
+    'A layered cover must not hide the video in the same visual frame',
+  )
+  const layeredRecording = await recordPlayback(
+    layeredPage,
+    url,
+    AbortSignal.timeout(30000),
+    async () => {},
+    Date.now() + 25000,
+  )
+  assert(
+    layeredRecording.file,
+    layeredRecording.reason || 'Layered recording failed',
+  )
+  assert(layeredRecording.file.bytes.length > 1000)
+  await layered.close()
+
+  const distinct = await context(
+    `<main><ul style="position:relative;width:300px;height:300px;list-style:none;padding:0"><li><img style="position:absolute;inset:0" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3C/svg%3E"></li><li><video style="position:absolute;inset:0" muted src="https://a.cdninstagram.com/fixture.webm"></video></li></ul></main>`,
+  )
+  const distinctPage = await distinct.newPage()
+  await distinctPage.goto(url, { waitUntil: 'load' })
+  await installPostDom(distinctPage)
+  assert.equal(
+    await distinctPage.evaluate(
+      () => (globalThis as any).personalLibraryCapture.snapshot().videoPresent,
+    ),
+    false,
+    'Overlapping elements in different carousel slides must stay separate',
+  )
+  await distinct.close()
+
   const ctx = await context(media)
   const page = await ctx.newPage()
   await page.goto(url, { waitUntil: 'load' })
