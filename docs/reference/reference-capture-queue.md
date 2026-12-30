@@ -205,6 +205,13 @@ The worker now attempts recording for actual active video slides during each que
 
 The selected player is paused, rewound to zero, set to normal speed with looping disabled, then played and recorded through its end before the worker advances. A recorded video is distinct from its optional cover. The recorder includes exposed audio tracks and records their presence in metadata; audio presence is not proof of audible source content. An unsupported/unknown duration, insufficient remaining time, encoding failure, changed player/source, playback jump, 15-second stall, source restriction, byte limit or operation abort prevents that recording from being accepted as completed. Existing cover files and successful earlier slides remain retained where the normal queue policy permits.
 
+Some signed-in reels place an unlabelled video and its overlaid cover in separate
+wrappers. Active-media selection can associate them when their visible bounds
+overlap by at least 90% of the smaller element and each contains the other's
+center. This fallback cannot cross carousel list items or labelled player
+ownership. Offscreen/clipped media still fails the existing visibility checks;
+an exposed cover alone remains insufficient evidence of a saved video.
+
 Limits remain 64 MiB per file, 128 MiB per post, 20 stored assets, the eight-minute traversal budget and ten-minute overall operation budget. Recording uses real playback time; long videos may need the manual recorder. Production polling remains at least one second. File types are checked from their bytes. Successfully recorded files use the `recorded-playback` asset role, their post URL as provenance, and `sourceMetadata.playbackRecording` with automatic/complete flags plus per-slide duration, audio presence and failure reasons. Whole-source completeness remains partial.
 
 A valid retained cover no longer skips acquisition when the actual video is missing. Previously processed video-needed issues are not silently requeued by a code update; explicitly selected retries use the new path. The existing manual tab recorder is unchanged and still uses the browser's permission picker and owner review. `npm run test:recording` runs sandboxed, fixture-only playback/encoding tests without screen, camera or microphone capture.
