@@ -160,3 +160,7 @@ At the owner’s explicit correction, bulk imports now schedule eligible Instagr
 ## Dedicated Signed-In Capture — December 30
 
 At the owner’s explicit request, an app-owned local Instagram profile can now be enabled for the same bulk and queue pipeline. Settings provides Open/Finish sign-in, truthful profile state and signed-out/saved mode controls. Both file and rendered recording paths use the shared profile factory while preserving source restrictions, pacing, storage limits and metadata. Setup is local-only and does not import built-in/personal browser state. See [setup](../../docs/how-to/how-to-use-signed-in-capture.md). Fixture/browser verification is separate from live account eligibility and human review.
+
+## Combined Collection Picker — December 30
+
+At the owner’s request, the bulk import and shared Create/Move dialogs now compose one shadcn Base UI combobox for search, scrolling and new names. Blur/Enter/Create saves and selects a new collection; exact case-insensitive matches reuse it. Import and Move await the same pending save, preventing stale or Unfiled placement. Implemented in the bulk-collection worktree for review; no schema/API change or primary database QA mutation. See [the library contract](../../docs/reference/reference-browser-library.md) and [verification](../.working/audits/2026-12-30-bulk-collection/README.md).
