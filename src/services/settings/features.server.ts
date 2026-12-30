@@ -76,6 +76,7 @@ export function featureForAction(action: string): FeatureName | undefined {
       'queue-block',
       'queue-finish-post',
       'catalog-import-control',
+      'capture-browser-finish',
     ].includes(action)
   )
     return undefined

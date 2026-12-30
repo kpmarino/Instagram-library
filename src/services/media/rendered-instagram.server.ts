@@ -1,5 +1,9 @@
 import { captureTiming } from '../../domain/media/capture-timing'
-import { chromium, type Browser, type BrowserContext } from 'playwright'
+import type { Browser } from 'playwright'
+import {
+  createCaptureBrowser,
+  type CaptureBrowser,
+} from './capture-profile.server'
 import { load } from 'cheerio'
 import {
   readRenderedCarousel,
@@ -127,6 +131,7 @@ export async function renderInstagramPost(
   options: {
     recordVideos?: boolean
     launch?: () => Promise<Browser>
+    createSession?: () => Promise<CaptureBrowser>
     timeoutMs?: number
     stepTimeoutMs?: number
     walkTimeoutMs?: number
@@ -138,27 +143,20 @@ export async function renderInstagramPost(
 ) {
   instagramPostId(url)
   signal.throwIfAborted()
-  let browser: Browser
+  let session: Awaited<ReturnType<typeof createCaptureBrowser>>
   try {
-    browser = await (
-      options.launch ??
-      (() =>
-        chromium.launch({
-          channel: process.env.CAPTURE_BROWSER_CHANNEL || 'chrome',
-          headless: true,
-          chromiumSandbox: true,
-          timeout: 15000,
-        }))
-    )()
-  } catch {
+    session = await (options.createSession?.() ??
+      createCaptureBrowser({ launch: options.launch }))
+  } catch (error) {
+    if (error instanceof CaptureStopped) throw error
     throw new CaptureStopped(
       'Capture browser could not start. Install Chrome or configure CAPTURE_BROWSER_CHANNEL, then resume.',
       'local-failure',
     )
   }
-  let context: BrowserContext | undefined
+  const context = session.context
   const abort = () => {
-    void browser.close().catch(() => {})
+    void session.close()
   }
   signal.addEventListener('abort', abort, { once: true })
   let stopped: CaptureStopped | undefined
@@ -167,11 +165,6 @@ export async function renderInstagramPost(
   }
   try {
     signal.throwIfAborted()
-    context = await browser.newContext({
-      acceptDownloads: false,
-      serviceWorkers: 'block',
-      viewport: { width: 1440, height: 1000 },
-    })
     const page = await context.newPage()
     page.setDefaultNavigationTimeout(30000)
     context.on('page', (popup) => {
@@ -267,7 +260,7 @@ export async function renderInstagramPost(
     })
     trace?.('render', 'started', CODE, {
       url: traceUrl(url),
-      browser: 'isolated',
+      browser: session.mode,
       timeoutMs: RENDER_TIMEOUT_MS,
     })
     await page.goto(url, { waitUntil: 'load' })
@@ -389,7 +382,7 @@ export async function renderInstagramPost(
   } catch (error) {
     if (stopped) throw stopped
     if (error instanceof CaptureStopped) throw error
-    if (!signal.aborted && (!context || !browser.isConnected()))
+    if (!signal.aborted && !session.connected())
       throw new CaptureStopped(
         'Capture browser stopped unexpectedly. Review local setup before resuming.',
         'local-failure',
@@ -402,8 +395,7 @@ export async function renderInstagramPost(
     )
   } finally {
     signal.removeEventListener('abort', abort)
-    await context?.close().catch(() => {})
-    await browser.close().catch(() => {})
+    await session.close()
   }
 }
 
@@ -412,8 +404,10 @@ export async function downloadRenderedPost(
   fetcher: typeof fetch = fetch,
   signal = AbortSignal.timeout(captureTiming.operationTimeoutMs),
   trace?: TraceRecorder,
+  options: Parameters<typeof renderInstagramPost>[3] = {},
 ): Promise<Awaited<ReturnType<typeof downloadPostMedia>>> {
   const post = await renderInstagramPost(url, signal, trace, {
+    ...options,
     recordVideos: true,
   })
   try {

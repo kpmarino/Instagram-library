@@ -56,10 +56,18 @@ After migrations and PostgreSQL/S3 startup, `npm run dev` starts the worker with
 
 ## Rendered Capture Runtime and Test
 
-`CAPTURE_BROWSER_CHANNEL` selects an installed Playwright Chromium browser channel for the capture worker; the default is `chrome`. `msedge` uses an installed Edge; `chromium` requires Playwright's Chromium installation. The browser runs headless in a fresh context with its sandbox enabled. No user profile path or remote-debugging connection is accepted by the worker. Browser startup failure pauses as a local failure rather than reverting to an initial-HTML capture.
+`CAPTURE_BROWSER_CHANNEL` selects an installed Playwright Chromium browser channel for the capture worker; the default is `chrome`. `msedge` uses an installed Edge; `chromium` requires Playwright's Chromium installation. The browser runs headless with its sandbox enabled. It uses fresh contexts by default, or the explicitly enabled app-owned profile. No personal browser profile or remote-debugging connection is accepted by the worker. Browser startup failure pauses as a local failure rather than reverting to an initial-HTML capture.
 
 `npm run test:render` exercises the actual renderer in Chrome against intercepted fixture pages. It verifies delayed JavaScript image insertion, exact signed-link byte downloads, render deadlines, deleted pages, access restriction, redirects, abort and cleanup without visiting Instagram or changing owner data. It requires the selected browser to be installed and allowed to launch by the host OS. `npm test` covers parser/policy and database integration without launching a browser. See the [queue contract](reference-capture-queue.md#rendered-page-acquisition).
 
 ## Carousel Timing Defaults
 
 Normal worker carousel actions pause a random 6–10 seconds after each Next/Previous click. DOM polling and the inter-file CDN gap are one second; the image stable interval is one second and terminal-control settling is two seconds. Per-slide readiness is bounded to ten seconds, traversal to eight minutes and the source/storage operation to ten minutes. These defaults live in `src/domain/media/capture-timing.ts`; no environment flag disables navigation pacing. Tests can inject a pause recorder at the internal adapter boundary, and the browser smoke includes a real sampled navigation pause. Owner-configured post/collection pacing and restriction stops remain separate.
+
+## Dedicated Capture Session
+
+`npm run capture:login` pauses the configured queue and opens the dedicated native Instagram sign-in window. Close it after signing in; source eligibility is checked during capture. The local Settings → Media capture controls provide Open, Finish and mode selection. See [account setup](../how-to/how-to-use-signed-in-capture.md).
+
+`CAPTURE_BROWSER_STATE_DIR` is server-only local storage configuration, defaulting to `.local-tools/capture-browser/` under the primary Git checkout (shared across worktrees). It must be a dedicated empty/app-owned directory; the Chrome profile is its `instagram-profile` child. Mode metadata and setup PID state contain no account credentials. Browser data stays private and ignored by Git.
+
+`npm run test:capture-session` exercises real Chrome against intercepted account-gated fixtures and an isolated embedded database. It proves session persistence and bulk/queue recording without personal cookies, live account credentials or source requests. The existing browser regression scripts remain required when changing acquisition behavior.

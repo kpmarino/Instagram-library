@@ -3,7 +3,10 @@ import { eq } from 'drizzle-orm'
 import type { getDb } from '../../db/client.server'
 import { archivedAssets, savedItems } from '../../db/schema'
 import type { MediaStore } from './storage.server'
-import { chromium } from 'playwright'
+import {
+  createCaptureBrowser,
+  type CaptureBrowser,
+} from './capture-profile.server'
 import { mkdtemp, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -30,16 +33,18 @@ export class PublishedVideoUnavailable extends CaptureStopped {
   }
 }
 
-export async function downloadPostVideos(url: string) {
+export async function downloadPostVideos(
+  url: string,
+  options: {
+    createSession?: () => Promise<CaptureBrowser>
+    fetcher?: typeof fetch
+  } = {},
+) {
   const code = instagramPostId(url)
-  const browser = await chromium.launch({
-    channel: process.env.CAPTURE_BROWSER_CHANNEL || 'chrome',
-    headless: true,
-    chromiumSandbox: true,
-  })
+  const session = await (options.createSession?.() ?? createCaptureBrowser())
+  const context = session.context
   let links: ReturnType<typeof postVideoLinks> = []
   try {
-    const context = await browser.newContext({ serviceWorkers: 'block' })
     const page = await context.newPage()
     context.on('page', (popup) => {
       if (popup !== page) void popup.close()
@@ -51,7 +56,7 @@ export async function downloadPostVideos(url: string) {
         (navigation && r.frame() !== page.mainFrame()) ||
         ['media', 'font'].includes(r.resourceType())
         ? route.abort()
-        : route.continue()
+        : route.fallback()
     })
     const response = await page.goto(url, { waitUntil: 'load', timeout: 30000 })
     if (!response?.ok()) {
@@ -83,7 +88,7 @@ export async function downloadPostVideos(url: string) {
     renderedPostSnapshot(await page.content(), url, undefined, true)
     if (!links.length) throw new PublishedVideoUnavailable()
   } finally {
-    await browser.close()
+    await session.close()
   }
   const directory = await mkdtemp(join(tmpdir(), 'instagram-video-'))
   const files = []
@@ -92,7 +97,7 @@ export async function downloadPostVideos(url: string) {
     for (const link of links) {
       if (files.length) await delay(1000)
       if (!isInstagramMediaUrl(link.url)) throw new Error('Invalid video host.')
-      const response = await fetch(link.url, {
+      const response = await (options.fetcher ?? fetch)(link.url, {
         redirect: 'error',
         credentials: 'omit',
         cache: 'no-store',
