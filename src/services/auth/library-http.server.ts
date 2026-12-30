@@ -33,11 +33,11 @@ import { verifyPassword } from './password.server'
 import { saveItem } from '../ingestion/save-item'
 import { listItems, editItem } from '../library/items.server'
 import { bulkSave } from '../ingestion/bulk-save'
+import { importLink } from '../ingestion/import-link.server'
 import {
   createCollection,
   manageCollection,
   moveItem,
-  saveToCollection,
   collectionIdInput,
   LibraryInputError,
 } from '../library/collections.server'
@@ -434,7 +434,7 @@ export async function handleLibrary(
       }
       return json(
         await bulkSave(body.text, (input) =>
-          saveToCollection(database, input, collectionId),
+          importLink(database, input, collectionId),
         ),
       )
     }

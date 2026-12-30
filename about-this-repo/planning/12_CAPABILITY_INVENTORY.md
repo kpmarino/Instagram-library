@@ -152,3 +152,7 @@ Implemented locally for review in the collection-settings worktree: collection t
 ## Global Collection Types and Compact Metadata UI — December 22
 
 Implemented locally for review: global collection-type creation/rename and type-owned metadata; multiple type assignments with conflict and value-impact safeguards; separate General/Metadata pages; single-line property rows with inline editing and Add; compact defaults and distinct helper/placeholder styling. Migration 0028 preserves prior labels/assignments and captured data. A read-only inspection and separate QA copy of 196 Food / 106 Nails posts informed verification. Primary runtime/database migration and human review remain pending.
+
+## Bulk Import Media Scheduling — December 29
+
+At the owner’s explicit correction, bulk imports now schedule eligible Instagram images and video capture through the existing durable queue as links are saved. Saving, initial filing and scheduling are atomic per link. Results distinguish queued/pending, disabled capture and prior-history review; active snapshots, owner metadata, existing stops and pacing are preserved. This supersedes the record-only bulk-import behavior described in earlier entries. Signed-in built-in-browser access is still separate from the isolated worker. See the [bulk contract](../../docs/reference/reference-browser-library.md#bulk-capture). PR and human review state are recorded separately.

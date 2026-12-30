@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { hashPassword } from '../src/services/auth/password.server'
 import { spawn } from 'node:child_process'
 import { setTimeout as delay } from 'node:timers/promises'
-import { Pool } from 'pg'
+import { Pool, type PoolClient } from 'pg'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 
@@ -17,11 +17,21 @@ const pool = new Pool({
 const db = drizzle(pool)
 const canonicalUrl = `https://example.org/library-smoke/${randomUUID()}`
 const bulkUrl = `https://example.org/library-bulk-smoke/${randomUUID()}`
+const instagramUrl = `https://www.instagram.com/reel/SMOKE${randomUUID().replaceAll('-', '')}/`
 let server: ReturnType<typeof spawn> | undefined
 let serverExited: Promise<void> | undefined
 let sessionHash: string | undefined
+let workerGuard: PoolClient | undefined
 const smokePassword = randomUUID()
 try {
+  workerGuard = await pool.connect()
+  const guard = await workerGuard.query(
+    'select pg_try_advisory_lock(741923) as acquired',
+  )
+  assert(
+    guard.rows[0].acquired,
+    'Use a dedicated test database with no capture worker running.',
+  )
   // Exercise real node-postgres migrations, including repeat application.
   await migrate(db, { migrationsFolder: './src/db/migrations' })
   await migrate(db, { migrationsFolder: './src/db/migrations' })
@@ -190,6 +200,28 @@ try {
   console.log(
     'Live bulk capture, mixed results, duplicate preservation and safe retry verified.',
   )
+  // The smoke server does not start a capture worker. Only scheduling is tested;
+  // no Instagram request is made. Run against a dedicated test database.
+  const imported = await library({ action: 'bulk-capture', text: instagramUrl })
+  assert.equal(imported.status, 200)
+  const importReport = await imported.json()
+  assert.equal(importReport.results[0].capture, 'queued')
+  const concurrent = await Promise.all([
+    library({ action: 'bulk-capture', text: instagramUrl }),
+    library({ action: 'bulk-capture', text: instagramUrl }),
+  ])
+  for (const response of concurrent) {
+    assert.equal(response.status, 200)
+    assert.equal((await response.json()).results[0].capture, 'pending')
+  }
+  const scheduled = await pool.query(
+    'select i.job_id from capture_job_items i join saved_items s on s.id=i.item_id where s.canonical_url=$1',
+    [instagramUrl],
+  )
+  assert.equal(scheduled.rowCount, 1)
+  console.log(
+    'Live bulk import, durable media scheduling and concurrent retry deduplication verified.',
+  )
   assert.equal((await library({ action: 'logout' })).status, 200)
   assert.equal((await library()).status, 401)
   console.log(
@@ -206,11 +238,24 @@ try {
       await pool.query('DELETE FROM owner_sessions WHERE token_hash = $1', [
         sessionHash,
       ])
-    await pool.query(
-      'DELETE FROM saved_items WHERE canonical_url IN ($1, $2)',
-      [canonicalUrl, bulkUrl],
+    const jobs = await pool.query(
+      'select distinct i.job_id from capture_job_items i join saved_items s on s.id=i.item_id where s.canonical_url=$1',
+      [instagramUrl],
     )
+    await pool.query(
+      'DELETE FROM saved_items WHERE canonical_url IN ($1, $2, $3)',
+      [canonicalUrl, bulkUrl, instagramUrl],
+    )
+    for (const row of jobs.rows)
+      await pool.query(
+        'DELETE FROM capture_jobs j WHERE j.id=$1 AND NOT EXISTS (SELECT 1 FROM capture_job_items i WHERE i.job_id=j.id)',
+        [row.job_id],
+      )
   } finally {
+    if (workerGuard) {
+      await workerGuard.query('select pg_advisory_unlock(741923)')
+      workerGuard.release()
+    }
     await pool.end()
   }
 }

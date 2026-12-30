@@ -10,7 +10,7 @@ import {
 } from '../../domain/settings/features'
 export class FeatureDisabled extends Error {}
 export async function readFeaturePolicy(
-  db: ReturnType<typeof getDb>,
+  db: Pick<ReturnType<typeof getDb>, 'select'>,
   requestUrl?: string,
 ) {
   const [settings] = await db

@@ -8,6 +8,7 @@ export const MAX_IMPORT_TEXT = 2000000
 export type BulkEntry = { line: number; url: string; error?: string }
 export type BulkResult = BulkEntry & {
   status: 'saved' | 'duplicate' | 'invalid' | 'failed'
+  capture?: 'queued' | 'pending' | 'not-needed' | 'disabled' | 'review'
 }
 export type BulkReport = {
   results: BulkResult[]
