@@ -57,3 +57,5 @@ These documents describe the current implementation. Future intent lives in [Pla
 - [Post Details Pattern](reference/reference-post-details.md)
 
 - [Capture debugging](reference/reference-capture-debugging.md): inspect normal capture attempts and source-code references in Administration.
+
+- [Dedicated signed-in capture setup](how-to/how-to-use-signed-in-capture.md)

@@ -35,6 +35,12 @@ import { listItems, editItem } from '../library/items.server'
 import { bulkSave } from '../ingestion/bulk-save'
 import { importLink } from '../ingestion/import-link.server'
 import {
+  readCaptureBrowserControl,
+  openCaptureBrowserControl,
+  changeCaptureBrowserMode,
+  finishCaptureBrowserControl,
+} from '../media/capture-profile-control.server'
+import {
   createCollection,
   manageCollection,
   moveItem,
@@ -210,9 +216,29 @@ export async function handleLibrary(
           runtime.authRequired ? digest(token) : 'local-development',
         ),
       )
+    if (body.action === 'capture-browser-open') {
+      assertFeaturePolicy(featurePolicy, 'capture')
+      return json(
+        await openCaptureBrowserControl(request.url, () =>
+          mutateCaptureQueue(database, 'queue-pause', {}),
+        ),
+      )
+    }
+    if (body.action === 'capture-browser-finish')
+      return json(await finishCaptureBrowserControl(request.url))
+    if (body.action === 'capture-browser-mode') {
+      assertFeaturePolicy(featurePolicy, 'capture')
+      const { enabled } = z
+        .object({ enabled: z.boolean() })
+        .strict()
+        .parse(body.input)
+      return json(await changeCaptureBrowserMode(request.url, enabled))
+    }
     if (request.method === 'GET') {
       const url = new URL(request.url)
       const view = url.searchParams.get('view')
+      if (view === 'capture-browser')
+        return json(await readCaptureBrowserControl(request.url))
       if (view === 'metadata-settings')
         return json(
           await readMetadataSettings(

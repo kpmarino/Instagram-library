@@ -1,6 +1,7 @@
 import { CollectionTypeSettings } from './collection-type-settings'
 import { MetadataSettings } from './metadata-settings'
 import { BrowserHelperGuide } from './browser-helper-guide'
+import { CaptureBrowserSettings } from './capture-browser-settings'
 import { CaptureActivity } from './capture-activity'
 import { PacingField } from './pacing-field'
 import { CapturePauseField } from './capture-pause-field'
@@ -253,6 +254,7 @@ export function SettingsPage() {
                   {section === 'activity' && <CaptureActivity />}
                   {section === 'capture' && (
                     <>
+                      <CaptureBrowserSettings />
                       <PacingField
                         label="Pause between objects"
                         value={p.postDelay}

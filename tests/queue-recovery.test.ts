@@ -677,7 +677,7 @@ it('uses the rendered downloader by default and persists its acquisition provena
   const spy = vi
     .spyOn(renderer, 'downloadRenderedPost')
     .mockImplementation(async (...args) => {
-      const source = await success(...args)
+      const source = await success(args[0], args[1], args[2], args[3])
       return {
         ...source,
         metadata: { ...source.metadata, renderedBrowser: true },
