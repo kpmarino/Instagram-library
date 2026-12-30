@@ -212,6 +212,10 @@ center. This fallback cannot cross carousel list items or labelled player
 ownership. Offscreen/clipped media still fails the existing visibility checks;
 an exposed cover alone remains insufficient evidence of a saved video.
 
+The recording end listener runs in the capture phase so the native end position
+is checked before normal page handlers rewind the player for replay. This keeps
+the existing near-end duration check; an early ended event is still rejected.
+
 Limits remain 64 MiB per file, 128 MiB per post, 20 stored assets, the eight-minute traversal budget and ten-minute overall operation budget. Recording uses real playback time; long videos may need the manual recorder. Production polling remains at least one second. File types are checked from their bytes. Successfully recorded files use the `recorded-playback` asset role, their post URL as provenance, and `sourceMetadata.playbackRecording` with automatic/complete flags plus per-slide duration, audio presence and failure reasons. Whole-source completeness remains partial.
 
 A valid retained cover no longer skips acquisition when the actual video is missing. Previously processed video-needed issues are not silently requeued by a code update; explicitly selected retries use the new path. The existing manual tab recorder is unchanged and still uses the browser's permission picker and owner review. `npm run test:recording` runs sandboxed, fixture-only playback/encoding tests without screen, camera or microphone capture.

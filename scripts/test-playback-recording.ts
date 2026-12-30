@@ -43,6 +43,45 @@ async function context(html: string) {
 const media =
   '<main><video muted crossorigin="anonymous" src="https://a.cdninstagram.com/fixture.webm"></video></main>'
 try {
+  const restarting = await context(
+    media +
+      `<script>document.querySelector('video').addEventListener('ended', () => { document.querySelector('video').currentTime = 0 })</script>`,
+  )
+  const restartingPage = await restarting.newPage()
+  await restartingPage.goto(url, { waitUntil: 'load' })
+  await installPostDom(restartingPage)
+  const restartedRecording = await recordPlayback(
+    restartingPage,
+    url,
+    AbortSignal.timeout(30000),
+    async () => {},
+    Date.now() + 25000,
+  )
+  assert(
+    restartedRecording.file,
+    restartedRecording.reason ||
+      'A page rewind after ended must not invalidate complete playback',
+  )
+  await restarting.close()
+
+  const premature = await context(
+    media +
+      `<script>document.querySelector('video').addEventListener('play', () => { setTimeout(() => document.querySelector('video').dispatchEvent(new Event('ended')), 200) }, {once:true})</script>`,
+  )
+  const prematurePage = await premature.newPage()
+  await prematurePage.goto(url, { waitUntil: 'load' })
+  await installPostDom(prematurePage)
+  const earlyRecording = await recordPlayback(
+    prematurePage,
+    url,
+    AbortSignal.timeout(30000),
+    async () => {},
+    Date.now() + 25000,
+  )
+  assert(!earlyRecording.file)
+  assert.match(earlyRecording.reason || '', /before the expected end/)
+  await premature.close()
+
   // The signed-in reel layout layers an unlabelled video and cover in separate
   // wrappers. Equal visible bounds belong to one frame, despite different parents.
   const layered = await context(

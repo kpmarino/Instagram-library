@@ -26,3 +26,16 @@ The new Chrome fixture failed against main with `videoPresent: false`. Its
 positive case now selects and records the layered video; a negative case keeps
 overlapping elements in separate carousel list items distinct. Live queue result,
 final checks and review state are recorded with delivery and the PR.
+
+## End-Event Follow-Up
+
+Live retry `50df0c61-01cf-4e57-9913-f493989c8d30` started recording and progressed
+past 60 seconds, then rejected the end with `Playback ended before the expected
+end.` No video from that attempt was accepted. A fixture with a page-owned ended
+handler that rewinds the video reproduced the same rejection.
+
+The recorder now handles the native ended event in the capture phase, before
+normal page replay handlers. Matching listener cleanup uses the same phase.
+Completion still requires the current position to be within the existing end
+tolerance. A second fixture dispatches an early ended event and verifies that it
+cannot produce an accepted file. The recording suite now covers ten scenarios.

@@ -83,7 +83,7 @@
         finishing = true
         state.complete = complete
         state.reason = complete ? '' : reason
-        video.removeEventListener('ended', ended)
+        video.removeEventListener('ended', ended, true)
         if (recorder.state !== 'inactive') recorder.stop()
       }
       recorder.ondataavailable = (event) => {
@@ -103,7 +103,9 @@
         video.pause()
         state.done = true
       }
-      video.addEventListener('ended', ended, { once: true })
+      // Read the native end position before the page's normal ended handlers
+      // rewind the same player for replay. Keep the existing completion check.
+      video.addEventListener('ended', ended, { once: true, capture: true })
       root.personalLibraryRecording = state
       recorder.start(1e3)
       return null
