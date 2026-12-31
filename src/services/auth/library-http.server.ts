@@ -317,6 +317,11 @@ export async function handleLibrary(
           z
             .enum(['all', 'incomplete', 'missing-video'])
             .parse(url.searchParams.get('archiveFilter') ?? 'all'),
+          {
+            groupBy: url.searchParams.get('groupBy') ?? 'none',
+            dateFrom: url.searchParams.get('dateFrom') ?? '',
+            dateTo: url.searchParams.get('dateTo') ?? '',
+          },
         ),
       )
     }

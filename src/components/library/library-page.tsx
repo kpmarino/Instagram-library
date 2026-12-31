@@ -1,3 +1,12 @@
+import { PostDateFilter } from './post-date-filter'
+import {
+  itemGroupOptions,
+  itemGroupLabel,
+  groupLibraryItems,
+  type ItemGroup,
+  type ItemGroupCount,
+  type PostDateRange,
+} from '@/domain/items/browsing'
 import { FullRefreshDialog } from './full-refresh-dialog'
 import { itemSortOptions, type ItemSort } from '@/domain/items/sorting'
 import { MoreHorizontal } from 'lucide-react'
@@ -57,7 +66,13 @@ export function LibraryPage() {
   const visibleItems = useRef<LinkItem[]>([])
   visibleItems.current = items
   async function refreshCapturedCards() {
+    if (captureNeedsReload.current) {
+      setPage(0)
+      setRevision((revision) => revision + 1)
+      return
+    }
     const snapshot = visibleItems.current
+    const requestQuery = currentLibraryQuery.current
     try {
       const results = await Promise.all(
         Array.from({ length: Math.ceil(snapshot.length / 250) }, (_, i) =>
@@ -69,6 +84,7 @@ export function LibraryPage() {
           }),
         ),
       )
+      if (requestQuery !== currentLibraryQuery.current) return
       const updates = new Map<string, LinkItem>(
         results
           .flatMap((x) => x.items)
@@ -95,11 +111,25 @@ export function LibraryPage() {
         action: 'items-bulk',
         input: { ids: [id], kind: 'edit', patch },
       })
+      setPage(0)
       setRevision((r) => r + 1)
     } catch (e) {
       setError((e as Error).message)
     }
   }
+  const [groupBy, setGroupBy] = useState<ItemGroup>('none')
+  const [groups, setGroups] = useState<ItemGroupCount[]>([])
+  const [loadedLibraryQuery, setLoadedLibraryQuery] = useState<string | null>(
+    null,
+  )
+  const [postDates, setPostDates] = useState<PostDateRange>({
+    from: '',
+    to: '',
+  })
+  // Queue polling retains the mount callback; read current browsing mode through a stable ref.
+  const captureNeedsReload = useRef(false)
+  captureNeedsReload.current =
+    groupBy !== 'none' || !!postDates.from || !!postDates.to
   const [sort, setSort] = useState<ItemSort>('saved-desc')
   const [browseMode, setBrowseMode] = useState('infinite')
   const [totalPages, setTotalPages] = useState(1)
@@ -141,7 +171,7 @@ export function LibraryPage() {
   const [collection, setCollection] = useState('all')
   const [hashtag, setHashtag] = useState('')
   const [hashtagMode, setHashtagMode] = useState<'exact' | 'similar'>('exact')
-  const libraryQuery = `q=${encodeURIComponent(query)}&collection=${collection}&hashtagMode=${hashtagMode}&hashtag=${encodeURIComponent(hashtag)}&filter=${filter}&mediaType=${mediaType}&archiveFilter=${archiveFilter}&sort=${sort}`
+  const libraryQuery = `q=${encodeURIComponent(query)}&collection=${collection}&hashtagMode=${hashtagMode}&hashtag=${encodeURIComponent(hashtag)}&filter=${filter}&mediaType=${mediaType}&archiveFilter=${archiveFilter}&sort=${sort}&groupBy=${groupBy}&dateFrom=${postDates.from}&dateTo=${postDates.to}`
   const currentLibraryQuery = useRef(libraryQuery)
   currentLibraryQuery.current = libraryQuery
   useEffect(() => {
@@ -154,6 +184,8 @@ export function LibraryPage() {
     filter,
     mediaType,
     archiveFilter,
+    postDates,
+    groupBy,
   ])
   const [hashtags, setHashtags] = useState<{ tag: string; count: number }[]>([])
   const [totals, setTotals] = useState({ all: 0, unfiled: 0 })
@@ -231,6 +263,7 @@ export function LibraryPage() {
     setBulkOpen(false)
     setDialog(undefined)
     setQuery('')
+    setPostDates({ from: '', to: '' })
     setPage(0)
     setRevision((r) => r + 1)
   }
@@ -278,6 +311,8 @@ export function LibraryPage() {
                   ]
                 : data.items,
             )
+            setLoadedLibraryQuery(libraryQuery)
+            setGroups(data.groups ?? [])
             setTotalPages(data.totalPages)
             setTotal(data.total)
             setHasMore(data.hasMore)
@@ -518,6 +553,15 @@ export function LibraryPage() {
                 }}
                 disabled={!authenticated}
               />
+              <PostDateFilter
+                value={postDates}
+                disabled={!authenticated}
+                onChange={(dates) => {
+                  setPostDates(dates)
+                  setPage(0)
+                  setNotice('')
+                }}
+              />
               <div
                 role="region"
                 aria-label="Library filters"
@@ -723,6 +767,24 @@ export function LibraryPage() {
                 )}
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <NativeSelect
+                    aria-label="Group library items"
+                    value={groupBy}
+                    onChange={(event) => {
+                      setGroupBy(event.target.value as ItemGroup)
+                      setPage(0)
+                      setSelected([])
+                    }}
+                  >
+                    {itemGroupOptions.map((option) => (
+                      <NativeSelectOption
+                        key={option.value}
+                        value={option.value}
+                      >
+                        {option.label}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                  <NativeSelect
                     aria-label="Sort library items"
                     value={sort}
                     onChange={(e) => {
@@ -774,7 +836,8 @@ export function LibraryPage() {
                     </Button>
                   </AlertDescription>
                 </Alert>
-              ) : loading && !(browseMode === 'infinite' && page > 0) ? (
+              ) : loadedLibraryQuery !== libraryQuery ||
+                (loading && !(browseMode === 'infinite' && page > 0)) ? (
                 <GallerySkeleton />
               ) : !items.length ? (
                 <Empty>
@@ -783,7 +846,11 @@ export function LibraryPage() {
                       {query ||
                       collection !== 'all' ||
                       hashtag ||
-                      archiveFilter !== 'all'
+                      archiveFilter !== 'all' ||
+                      postDates.from ||
+                      postDates.to ||
+                      filter !== 'all' ||
+                      mediaType !== 'all'
                         ? 'No matching items'
                         : 'No saved links yet'}
                     </EmptyTitle>
@@ -791,68 +858,103 @@ export function LibraryPage() {
                       {query ||
                       collection !== 'all' ||
                       hashtag ||
-                      archiveFilter !== 'all'
+                      archiveFilter !== 'all' ||
+                      postDates.from ||
+                      postDates.to ||
+                      filter !== 'all' ||
+                      mediaType !== 'all'
                         ? 'Try another filter, or add links to this collection.'
                         : 'Add a link to start your library.'}
                     </EmptyDescription>
                   </EmptyHeader>
                 </Empty>
               ) : (
-                <div
-                  className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 min-[112rem]:grid-cols-5"
-                  aria-label="Photo library"
-                >
-                  {items.map((item, index) => (
-                    <PhotoCard
-                      key={item.id}
-                      item={item}
-                      eager={index < 3}
-                      selected={selected.includes(item.id)}
-                      onSelect={() =>
-                        setSelected((xs) =>
-                          xs.includes(item.id)
-                            ? xs.filter((x) => x !== item.id)
-                            : [...xs, item.id].sort((a, b) => {
-                                const order = new Map(
-                                  items.map((x, i) => [x.id, i]),
-                                )
-                                return (
-                                  (order.get(a) ?? -1) - (order.get(b) ?? -1)
-                                )
-                              }),
-                        )
+                <div aria-label="Photo library" className="flex flex-col gap-6">
+                  {(groupBy === 'none'
+                    ? [{ key: null, items }]
+                    : groupLibraryItems(items)
+                  ).map((group) => (
+                    <section
+                      key={
+                        group.key === null ? 'unknown' : `value:${group.key}`
                       }
-                      onHashtag={(tag, mode) => {
-                        setQuery('')
-                        setHashtag(tag)
-                        setHashtagMode(mode)
-                        setCollection('all')
-                      }}
-                      onPatch={(patch) => void patchItem(item.id, patch)}
-                      onRefreshCapture={
-                        item.canonicalUrl.includes('instagram.com/')
-                          ? () => void refreshCapture([item.id])
-                          : undefined
+                      aria-label={
+                        groupBy === 'none'
+                          ? 'Saved items'
+                          : itemGroupLabel(groupBy, group.key)
                       }
-                      refreshBusy={refreshBusy}
-                      pacingEnabled={pacingEnabled}
-                      onPacingChange={setPacingEnabled}
-                      onBrowserCapture={
-                        item.canonicalUrl.includes('instagram.com/')
-                          ? () => setFullRefreshIds([item.id])
-                          : undefined
-                      }
-                      onDetails={() => {
-                        setPreferVideo(false)
-                        setMediaItem(item)
-                      }}
-                      onVideoDetails={() => {
-                        setPreferVideo(true)
-                        setMediaItem(item)
-                      }}
-                      onMove={() => setCollectionDialog(item)}
-                      onEdit={() => setDialog(item)}
-                    />
+                      className="flex flex-col gap-3"
+                    >
+                      {groupBy !== 'none' && (
+                        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b pb-2">
+                          <h2 className="min-w-0 break-words text-base font-semibold">
+                            {itemGroupLabel(groupBy, group.key)}
+                          </h2>
+                          <span className="text-xs text-muted-foreground">
+                            {group.items.length} of{' '}
+                            {groups.find((entry) => entry.key === group.key)
+                              ?.count ?? group.items.length}{' '}
+                            items loaded
+                          </span>
+                        </div>
+                      )}
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 min-[112rem]:grid-cols-5">
+                        {group.items.map((item) => (
+                          <PhotoCard
+                            key={item.id}
+                            item={item}
+                            eager={items.indexOf(item) < 3}
+                            selected={selected.includes(item.id)}
+                            onSelect={() =>
+                              setSelected((xs) =>
+                                xs.includes(item.id)
+                                  ? xs.filter((x) => x !== item.id)
+                                  : [...xs, item.id].sort((a, b) => {
+                                      const order = new Map(
+                                        items.map((x, i) => [x.id, i]),
+                                      )
+                                      return (
+                                        (order.get(a) ?? -1) -
+                                        (order.get(b) ?? -1)
+                                      )
+                                    }),
+                              )
+                            }
+                            onHashtag={(tag, mode) => {
+                              setQuery('')
+                              setHashtag(tag)
+                              setHashtagMode(mode)
+                              setCollection('all')
+                              setPage(0)
+                            }}
+                            onPatch={(patch) => void patchItem(item.id, patch)}
+                            onRefreshCapture={
+                              item.canonicalUrl.includes('instagram.com/')
+                                ? () => void refreshCapture([item.id])
+                                : undefined
+                            }
+                            refreshBusy={refreshBusy}
+                            pacingEnabled={pacingEnabled}
+                            onPacingChange={setPacingEnabled}
+                            onBrowserCapture={
+                              item.canonicalUrl.includes('instagram.com/')
+                                ? () => setFullRefreshIds([item.id])
+                                : undefined
+                            }
+                            onDetails={() => {
+                              setPreferVideo(false)
+                              setMediaItem(item)
+                            }}
+                            onVideoDetails={() => {
+                              setPreferVideo(true)
+                              setMediaItem(item)
+                            }}
+                            onMove={() => setCollectionDialog(item)}
+                            onEdit={() => setDialog(item)}
+                          />
+                        ))}
+                      </div>
+                    </section>
                   ))}
                 </div>
               )}

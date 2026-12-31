@@ -1,3 +1,5 @@
+import { itemGroupInput, postDateRangeInput } from '../../domain/items/browsing'
+import { instagramPostDate } from './post-date.server'
 import { itemSortInput } from '../../domain/items/sorting'
 import { missingInstagramVideo } from './missing-videos.server'
 import { LibraryInputError } from './collections.server'
@@ -49,7 +51,14 @@ export async function listItems(
   visibleIds?: string[],
   mediaType = 'all',
   archiveFilter = 'all',
+  browsing: { groupBy?: string; dateFrom?: string; dateTo?: string } = {},
 ) {
+  const groupBy = itemGroupInput.parse(browsing.groupBy ?? 'none')
+  const dates = postDateRangeInput.parse({
+    from: browsing.dateFrom ?? '',
+    to: browsing.dateTo ?? '',
+  })
+  const postDate = instagramPostDate()
   const order = libraryItemOrder(sort)
   const requestedIds = visibleIds
     ? z.array(z.uuid()).min(1).max(250).parse(visibleIds)
@@ -72,7 +81,31 @@ export async function listItems(
   >`ARRAY(SELECT DISTINCT lower(m[2]) FROM regexp_matches(coalesce(saved_items.metadata_overrides->>'caption',saved_items.caption, ''), '(^|[^[:alnum:]_])#([[:alnum:]_]+)', 'g') AS m UNION SELECT jsonb_array_elements_text(saved_items.manual_hashtags) ORDER BY 1)`
   const classification = sql`coalesce(saved_items.source_metadata->>'mediaClassification',case when saved_items.content_type='video' then 'video-or-mixed' when saved_items.content_type='mixed' then 'mixed' when saved_items.content_type='image' and not (saved_items.source_metadata ? 'publicCapture') then 'image-only' else 'unknown' end)`
   const hasVideo = sql`exists(select 1 from archived_assets where item_id=saved_items.id and disabled_at is null and mime_type like 'video/%')`
+  const groupKey =
+    groupBy === 'author'
+      ? sql<
+          string | null
+        >`nullif(lower(regexp_replace(trim(coalesce(saved_items.metadata_overrides->>'creator', saved_items.creator, '')), '^@', '')), '')`
+      : groupBy === 'month'
+        ? sql<string | null>`substring(${postDate},1,7)`
+        : groupBy === 'status'
+          ? sql<string | null>`${savedItems.workflow}`
+          : groupBy === 'archive'
+            ? sql<string | null>`${savedItems.archiveStatus}`
+            : groupBy === 'media'
+              ? sql<
+                  string | null
+                >`case when ${classification} in ('video-only','mixed','video-or-mixed') or ${hasVideo} then 'video' when ${classification} = 'image-only' then 'non-video' else 'unknown' end`
+              : groupBy === 'hashtag'
+                ? sql<string | null>`(${hashtags})[1]`
+                : sql<string | null>`null::text`
+  if (groupBy !== 'none')
+    order.unshift(
+      sql`${groupKey} ${groupBy === 'month' ? sql`desc` : sql`asc`} nulls last`,
+    )
   const where = and(
+    dates.from ? sql`${postDate} >= ${dates.from}` : undefined,
+    dates.to ? sql`${postDate} <= ${dates.to}` : undefined,
     isNull(savedItems.deletedAt),
     archiveVisibility(),
     archiveFilter === 'missing-video'
@@ -113,6 +146,8 @@ export async function listItems(
   )
   const rows = await db
     .select({
+      groupKey,
+      postDate,
       id: savedItems.id,
       canonicalUrl: savedItems.canonicalUrl,
       title: savedItems.title,
@@ -204,7 +239,19 @@ export async function listItems(
       )
     selectionIds = selected.map((x) => x.id)
   }
+  const groups =
+    groupBy === 'none'
+      ? []
+      : await db
+          .select({ key: groupKey, count: sql<number>`count(*)::int` })
+          .from(savedItems)
+          .where(where)
+          .groupBy(groupKey)
+          .orderBy(
+            sql`${groupKey} ${groupBy === 'month' ? sql`desc` : sql`asc`} nulls last`,
+          )
   return {
+    groups,
     selectionIds,
     items: requestedIds ? rows : rows.slice(0, 25),
     hasMore: rows.length > 25,

@@ -18,6 +18,8 @@ import type { RelatedLink } from '@/domain/items/related-links'
 import { RelatedLinksEditor, type RelatedLinkRow } from './related-links-editor'
 
 export type LinkItem = {
+  groupKey?: string | null
+  postDate?: string | null
   contentType?: string | null
   mediaClassification?: string | null
   id: string
