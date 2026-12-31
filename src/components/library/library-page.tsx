@@ -66,12 +66,13 @@ export function LibraryPage() {
   const visibleItems = useRef<LinkItem[]>([])
   visibleItems.current = items
   async function refreshCapturedCards() {
-    if (groupBy !== 'none' || postDates.from || postDates.to) {
+    if (captureNeedsReload.current) {
       setPage(0)
       setRevision((revision) => revision + 1)
       return
     }
     const snapshot = visibleItems.current
+    const requestQuery = currentLibraryQuery.current
     try {
       const results = await Promise.all(
         Array.from({ length: Math.ceil(snapshot.length / 250) }, (_, i) =>
@@ -83,6 +84,7 @@ export function LibraryPage() {
           }),
         ),
       )
+      if (requestQuery !== currentLibraryQuery.current) return
       const updates = new Map<string, LinkItem>(
         results
           .flatMap((x) => x.items)
@@ -124,6 +126,10 @@ export function LibraryPage() {
     from: '',
     to: '',
   })
+  // Queue polling retains the mount callback; read current browsing mode through a stable ref.
+  const captureNeedsReload = useRef(false)
+  captureNeedsReload.current =
+    groupBy !== 'none' || !!postDates.from || !!postDates.to
   const [sort, setSort] = useState<ItemSort>('saved-desc')
   const [browseMode, setBrowseMode] = useState('infinite')
   const [totalPages, setTotalPages] = useState(1)

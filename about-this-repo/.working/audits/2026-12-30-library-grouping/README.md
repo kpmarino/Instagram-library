@@ -39,3 +39,9 @@ An isolated PostgreSQL database `instagram_grouping_qa_20261230` contained 34 di
 ## Checks and Review
 
 Full automated suite: 321 tests across 41 files passed. Typecheck, production build and live PostgreSQL API smoke passed. Docs and format checks passed. The disposable QA server/database/environment are removed after verification. Agent self-review only at this point; human and external PR review are pending. No new migration or acquisition scope.
+
+## PR Review Correction
+
+PR #11 code review identified a retained mount callback in capture polling: enabling grouping after mount still allowed the original callback to take the flat items-read path. Reproduced in a second disposable three-post database by mounting the flat gallery, choosing Author, then changing a completed fixture job to cancelled without running a worker. The next poll changed the heading to Unknown author. Corrected the parent callback to read a stable ref containing the current grouped/date-constrained reload requirement. Also ignore late flat card reads after the library query changes.
+
+Restarted the preview with the correction and repeated the same real polling sequence: Author stayed @author with three posts. Then applied March 1, 2024 in flat mode, changed one fixture's captured date to March 2 and changed job progress; the next poll reloaded the date-constrained list and removed that post (two matching cards). No source requests, worker or production mutation occurred. Full 321-test suite and typecheck passed again; build/docs/format checks repeated before publishing the correction. Code/security re-review of the corrected head is requested separately; human approval remains pending.
