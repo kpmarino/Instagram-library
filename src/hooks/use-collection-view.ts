@@ -27,12 +27,18 @@ export function useCollectionView(collection: string) {
     }
   }, [views, ready])
   const view = views[collection] ?? defaultCollectionView
-  function setView(patch: Partial<CollectionView>) {
+  function setView(
+    patch:
+      | Partial<CollectionView>
+      | ((view: CollectionView) => Partial<CollectionView>),
+  ) {
     setViews((current) => ({
       ...current,
       [collection]: {
         ...(current[collection] ?? defaultCollectionView),
-        ...patch,
+        ...(typeof patch === 'function'
+          ? patch(current[collection] ?? defaultCollectionView)
+          : patch),
       },
     }))
   }

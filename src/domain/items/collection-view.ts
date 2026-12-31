@@ -3,7 +3,15 @@ import { itemGroupInput } from './browsing'
 import { itemSortInput } from './sorting'
 
 export const collectionViewsKey = 'personal-library:collection-views:v1'
-const viewInput = z.object({ groupBy: itemGroupInput, sort: itemSortInput })
+const collapseInput = z.object({
+  defaultOpen: z.boolean(),
+  exceptions: z.array(z.string()).max(5000),
+})
+const viewInput = z.object({
+  groupBy: itemGroupInput,
+  sort: itemSortInput,
+  collapsedGroups: z.partialRecord(itemGroupInput, collapseInput).optional(),
+})
 export type CollectionView = z.infer<typeof viewInput>
 export type CollectionViews = Record<string, CollectionView>
 export const defaultCollectionView: CollectionView = {
@@ -48,5 +56,46 @@ export function instagramAuthorProfile(
     return `https://www.instagram.com/${handle}/`
   } catch {
     return null
+  }
+}
+
+// Exceptions invert the saved default, so All also applies to groups on later pages.
+export function collectionGroupOpen(view: CollectionView, key: string | null) {
+  const state = view.collapsedGroups?.[view.groupBy]
+  const open = state?.defaultOpen ?? true
+  return state?.exceptions.includes(JSON.stringify(key)) ? !open : open
+}
+export function collectionGroupPatch(
+  view: CollectionView,
+  key: string | null,
+  open: boolean,
+): Partial<CollectionView> {
+  const state = view.collapsedGroups?.[view.groupBy] ?? {
+    defaultOpen: true,
+    exceptions: [],
+  }
+  const id = JSON.stringify(key)
+  return {
+    collapsedGroups: {
+      ...view.collapsedGroups,
+      [view.groupBy]: {
+        defaultOpen: state.defaultOpen,
+        exceptions: [
+          ...state.exceptions.filter((value) => value !== id),
+          ...(open === state.defaultOpen ? [] : [id]),
+        ],
+      },
+    },
+  }
+}
+export function collectionAllGroupsPatch(
+  view: CollectionView,
+  open: boolean,
+): Partial<CollectionView> {
+  return {
+    collapsedGroups: {
+      ...view.collapsedGroups,
+      [view.groupBy]: { defaultOpen: open, exceptions: [] },
+    },
   }
 }

@@ -16,6 +16,8 @@ export function LibraryGroup({
   author,
   sourceUrl,
   children,
+  open,
+  onOpenChange,
 }: {
   label: string
   grouped: boolean
@@ -24,11 +26,14 @@ export function LibraryGroup({
   author?: string | null
   sourceUrl: string
   children: ReactNode
+  open: boolean
+  onOpenChange: (open: boolean) => void
 }) {
   if (!grouped) return <section aria-label={label}>{children}</section>
   return (
     <Collapsible
-      defaultOpen
+      open={open}
+      onOpenChange={onOpenChange}
       render={<section aria-label={label} />}
       className="flex flex-col gap-3"
     >

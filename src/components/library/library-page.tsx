@@ -1,3 +1,8 @@
+import {
+  collectionGroupOpen,
+  collectionGroupPatch,
+  collectionAllGroupsPatch,
+} from '@/domain/items/collection-view'
 import { useCollectionView } from '@/hooks/use-collection-view'
 import { LibraryGroup } from './library-group'
 import { PostDateFilter } from './post-date-filter'
@@ -120,7 +125,8 @@ export function LibraryPage() {
     }
   }
   const [collection, setCollection] = useState('all')
-  const { groupBy, sort, setView } = useCollectionView(collection)
+  const collectionView = useCollectionView(collection)
+  const { groupBy, sort, setView } = collectionView
   const [groups, setGroups] = useState<ItemGroupCount[]>([])
   const [loadedLibraryQuery, setLoadedLibraryQuery] = useState<string | null>(
     null,
@@ -818,6 +824,36 @@ export function LibraryPage() {
                       Infinite scrolling
                     </NativeSelectOption>
                   </NativeSelect>
+                  {groupBy !== 'none' && (
+                    <div
+                      role="group"
+                      aria-label="Group visibility"
+                      className="flex gap-2"
+                    >
+                      <Button
+                        variant="outline"
+                        disabled={!authenticated}
+                        onClick={() =>
+                          setView((view) =>
+                            collectionAllGroupsPatch(view, false),
+                          )
+                        }
+                      >
+                        Collapse all
+                      </Button>
+                      <Button
+                        variant="outline"
+                        disabled={!authenticated}
+                        onClick={() =>
+                          setView((view) =>
+                            collectionAllGroupsPatch(view, true),
+                          )
+                        }
+                      >
+                        Expand all
+                      </Button>
+                    </div>
+                  )}
                 </div>
               </div>
               {notice && (
@@ -878,6 +914,12 @@ export function LibraryPage() {
                     <LibraryGroup
                       key={JSON.stringify([collection, groupBy, group.key])}
                       grouped={groupBy !== 'none'}
+                      open={collectionGroupOpen(collectionView, group.key)}
+                      onOpenChange={(open) =>
+                        setView((view) =>
+                          collectionGroupPatch(view, group.key, open),
+                        )
+                      }
                       label={
                         groupBy === 'none'
                           ? 'Saved items'
