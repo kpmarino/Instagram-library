@@ -1,3 +1,4 @@
+import { AuthorProfileLink } from './author-profile-link'
 import {
   Video,
   Heart,
@@ -51,7 +52,12 @@ export function ItemDetails({ item }: { item: LinkItem }) {
   return (
     <div className="flex flex-col gap-3 text-sm">
       <p className="font-medium">{itemName(item)}</p>
-      {item.title && item.creator && <p>@{item.creator}</p>}
+      {item.title && item.creator && (
+        <AuthorProfileLink
+          author={item.creator}
+          sourceUrl={item.canonicalUrl}
+        />
+      )}
       <p className="text-muted-foreground">
         {item.collections?.map((c) => c.name).join(', ') || 'Unfiled'} ·{' '}
         {item.archiveStatus === 'archived'

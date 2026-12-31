@@ -1,3 +1,4 @@
+import { AuthorProfileLink } from './author-profile-link'
 import { ExternalLink } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -35,9 +36,10 @@ export function PostMetadata({
         <div className="min-w-0">
           <dt className="text-xs text-muted-foreground">Author</dt>
           <dd className="mt-1 break-words font-medium">
-            {item.creator
-              ? `@${item.creator.replace(/^@/, '')}`
-              : 'Unknown author'}
+            <AuthorProfileLink
+              author={item.creator}
+              sourceUrl={item.canonicalUrl}
+            />
           </dd>
         </div>
         <div className="min-w-0">

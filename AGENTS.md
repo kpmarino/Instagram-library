@@ -6,7 +6,7 @@ AI-assisted commits must include `AI-assisted-by: OpenAI Codex` in the commit me
 
 Keep source-independent domain logic outside TanStack route files. Use PostgreSQL with Drizzle migrations and S3-compatible storage for media. Do not implement Instagram scraping or AI enrichment without expanding the agreed scope. Do not expose server credentials in client bundles.
 
-Run `npm test`, `npm run typecheck`, and `npm run build` for functional changes. Keep migrations and architecture docs aligned with schema changes. Preserve user metadata on duplicate ingestion.
+For localhost development/UAT, run focused checks and exercise changed workflows before handing over. Once the owner authorizes the full process, run `npm test`, `npm run typecheck`, and `npm run build` for functional changes. Keep migrations and architecture docs aligned with schema changes. Preserve user metadata on duplicate ingestion.
 
 ## Documentation
 
@@ -27,3 +27,7 @@ Use installed shadcn/ui components first, then compose/style their documented va
 5. Document the pattern and verification evidence, run required project checks and commit locally. Report limitations and actual review state; skill use or automated testing does not constitute human design approval.
 
 Do not pause for a design approval unless the user requests a review-before-implementation workflow or a factual decision is required. Direct user instructions remain authoritative.
+
+## Localhost UAT Workflow
+
+Run localhost from the active feature branch/worktree for owner testing, with its branch shown in the app. Local commits and publishing the feature branch are permitted. During feature iteration, defer PR creation, automated code/security review, CI/release work and merging until the owner explicitly approves the full process. Keep verification focused on the changed behavior; never present untested behavior as verified. After UAT approval, perform full checks/review and create/merge the PR within the owner's authorization. Do not switch localhost back to main automatically.

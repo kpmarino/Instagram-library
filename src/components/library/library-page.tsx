@@ -1,3 +1,5 @@
+import { useCollectionView } from '@/hooks/use-collection-view'
+import { LibraryGroup } from './library-group'
 import { PostDateFilter } from './post-date-filter'
 import {
   itemGroupOptions,
@@ -117,7 +119,8 @@ export function LibraryPage() {
       setError((e as Error).message)
     }
   }
-  const [groupBy, setGroupBy] = useState<ItemGroup>('none')
+  const [collection, setCollection] = useState('all')
+  const { groupBy, sort, setView } = useCollectionView(collection)
   const [groups, setGroups] = useState<ItemGroupCount[]>([])
   const [loadedLibraryQuery, setLoadedLibraryQuery] = useState<string | null>(
     null,
@@ -130,7 +133,6 @@ export function LibraryPage() {
   const captureNeedsReload = useRef(false)
   captureNeedsReload.current =
     groupBy !== 'none' || !!postDates.from || !!postDates.to
-  const [sort, setSort] = useState<ItemSort>('saved-desc')
   const [browseMode, setBrowseMode] = useState('infinite')
   const [totalPages, setTotalPages] = useState(1)
   const [total, setTotal] = useState(0)
@@ -168,7 +170,6 @@ export function LibraryPage() {
     }
   }, [authenticated])
   const [collections, setCollections] = useState<Collection[]>([])
-  const [collection, setCollection] = useState('all')
   const [hashtag, setHashtag] = useState('')
   const [hashtagMode, setHashtagMode] = useState<'exact' | 'similar'>('exact')
   const libraryQuery = `q=${encodeURIComponent(query)}&collection=${collection}&hashtagMode=${hashtagMode}&hashtag=${encodeURIComponent(hashtag)}&filter=${filter}&mediaType=${mediaType}&archiveFilter=${archiveFilter}&sort=${sort}&groupBy=${groupBy}&dateFrom=${postDates.from}&dateTo=${postDates.to}`
@@ -770,7 +771,7 @@ export function LibraryPage() {
                     aria-label="Group library items"
                     value={groupBy}
                     onChange={(event) => {
-                      setGroupBy(event.target.value as ItemGroup)
+                      setView({ groupBy: event.target.value as ItemGroup })
                       setPage(0)
                       setSelected([])
                     }}
@@ -788,7 +789,7 @@ export function LibraryPage() {
                     aria-label="Sort library items"
                     value={sort}
                     onChange={(e) => {
-                      setSort(e.target.value as ItemSort)
+                      setView({ sort: e.target.value as ItemSort })
                       setPage(0)
                       setSelected([])
                     }}
@@ -874,30 +875,28 @@ export function LibraryPage() {
                     ? [{ key: null, items }]
                     : groupLibraryItems(items)
                   ).map((group) => (
-                    <section
-                      key={
-                        group.key === null ? 'unknown' : `value:${group.key}`
-                      }
-                      aria-label={
+                    <LibraryGroup
+                      key={JSON.stringify([collection, groupBy, group.key])}
+                      grouped={groupBy !== 'none'}
+                      label={
                         groupBy === 'none'
                           ? 'Saved items'
                           : itemGroupLabel(groupBy, group.key)
                       }
-                      className="flex flex-col gap-3"
+                      loaded={group.items.length}
+                      count={
+                        groups.find((entry) => entry.key === group.key)
+                          ?.count ?? group.items.length
+                      }
+                      author={groupBy === 'author' ? group.key : undefined}
+                      sourceUrl={
+                        group.items.find((item) =>
+                          /^https:\/\/(www\.)?instagram\.com\//.test(
+                            item.canonicalUrl,
+                          ),
+                        )?.canonicalUrl ?? ''
+                      }
                     >
-                      {groupBy !== 'none' && (
-                        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b pb-2">
-                          <h2 className="min-w-0 break-words text-base font-semibold">
-                            {itemGroupLabel(groupBy, group.key)}
-                          </h2>
-                          <span className="text-xs text-muted-foreground">
-                            {group.items.length} of{' '}
-                            {groups.find((entry) => entry.key === group.key)
-                              ?.count ?? group.items.length}{' '}
-                            items loaded
-                          </span>
-                        </div>
-                      )}
                       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 min-[112rem]:grid-cols-5">
                         {group.items.map((item) => (
                           <PhotoCard
@@ -954,7 +953,7 @@ export function LibraryPage() {
                           />
                         ))}
                       </div>
-                    </section>
+                    </LibraryGroup>
                   ))}
                 </div>
               )}
